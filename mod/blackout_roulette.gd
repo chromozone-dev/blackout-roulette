@@ -13,7 +13,7 @@
 ## the lobby has (core/lobby.gd), and tells everyone whether items are on ("items").
 extends Node
 
-const VERSION := "0.2.0"
+const VERSION := "0.3.0"
 const GAME_VERSION := "v2.2.0.6"
 const PACKET_CATEGORY := "BlackoutRoulette"
 
@@ -27,6 +27,7 @@ const Autoplay = preload("game/autoplay.gd")
 const Lobby = preload("core/lobby.gd")
 const Moonshine = preload("core/moonshine.gd")
 const MoonshineItem = preload("game/items/moonshine_item.gd")
+const RulesMenu = preload("game/rules_menu.gd")
 
 ## Game script -> our subclass of it.
 const HOOKS := {
@@ -47,6 +48,11 @@ var settings: Settings
 var referee: Referee
 var tab: Tab = Tab.new()
 var hud: Hud
+var rules_menu: RulesMenu
+## The rules in play this match (for the F1 view): ours as host, the host's hello as client.
+var _match_rules := {}
+var _match_threshold := 0.5
+var _match_label := ""
 var args := {}
 var hooks_ok := 0
 var last_activity_msec := 0
@@ -80,14 +86,34 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.tab_source = tab
 	add_child(hud)
+	rules_menu = RulesMenu.new()
+	add_child(rules_menu)
 	if args.has("screenshots"):
 		hud.screenshots_left = 8 if args.screenshots is bool else int(args.screenshots)
 		hud.screenshot_tab = true
 	if args.has("seed"):
 		rng.seed = hash(str(args.seed))
 	get_tree().node_added.connect(_on_node_added)
+	if args.has("rules-menu"):
+		_preview_rules_menu()
 	if args.has("bots"):
 		_start_bots()
+
+
+## F1: the rules. In a match, the ones in play (read-only); anywhere else, your own to edit.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1):
+		return
+	get_viewport().set_input_as_handled()
+	if rules_menu.is_open():
+		rules_menu.close()
+	elif table.in_match():
+		if _match_rules.is_empty():
+			hud.show_note("No Blackout Roulette rules from the host yet.", 4.0)
+		else:
+			rules_menu.open_view(_match_rules, _match_threshold, _match_label)
+	else:
+		rules_menu.open_editor(settings)
 
 
 # --- Reports from the hooks (every client calls these; only the host referees) -----------------
@@ -216,8 +242,11 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 		"hello":
 			_hello_received = true
 			_refresh_names()
-			log_line("host runs Blackout Roulette %s, %s rules" % [dict.get("version", "?"), dict.get("preset", "?")])
-			_show_banner(String(dict.get("preset", "standard")))
+			_match_label = String(dict.get("label", dict.get("preset", "standard")))
+			_match_rules = dict.get("rules", {}) if dict.get("rules", {}) is Dictionary else {}
+			_match_threshold = float(dict.get("threshold", 0.5))
+			log_line("host runs Blackout Roulette %s, %s rules" % [dict.get("version", "?"), _match_label])
+			_show_banner(_match_label)
 		"call":
 			_apply_call(dict.get("call", {}))
 
@@ -328,9 +357,15 @@ func _refereeing() -> bool:
 func _start_referee() -> void:
 	referee = Referee.new(settings.rules(), settings.brave_blank_threshold)
 	referee.set_players(table.sockets())
-	log_line("refereeing %d players with %s rules" % [table.sockets().size(), settings.preset])
-	_broadcast("hello", {"version": VERSION, "preset": settings.preset})
-	_show_banner(settings.preset)
+	_match_rules = referee.config
+	_match_threshold = settings.brave_blank_threshold
+	_match_label = settings.label()
+	log_line("refereeing %d players with %s rules" % [table.sockets().size(), _match_label])
+	_broadcast("hello", {
+		"version": VERSION, "preset": settings.preset, "label": _match_label,
+		"rules": _match_rules, "threshold": _match_threshold,
+	})
+	_show_banner(_match_label)
 
 
 func _host_event(event: Dictionary) -> void:
@@ -361,7 +396,7 @@ func _apply_call(call: Dictionary) -> void:
 func _show_banner(preset: String) -> void:
 	hud.show_call({
 		"rule": "banner", "title": "LAST CALL", "subject": -1, "drinks": [], "handout": {},
-		"detail": "BLACKOUT ROULETTE · %s RULES\nHOLD TAB TO SEE THE TAB" % preset.to_upper(),
+		"detail": "BLACKOUT ROULETTE · %s RULES\nHOLD TAB FOR THE TAB · F1 FOR THE RULES" % preset.to_upper(),
 	})
 
 
@@ -383,8 +418,17 @@ func _refresh_names() -> void:
 # --- Match lifecycle -----------------------------------------------------------------------
 
 func _on_node_added(node: Node) -> void:
-	if node.name == "mp_main" and node.get_parent() == get_tree().root:
+	if node.get_parent() != get_tree().root:
+		return
+	if node.scene_file_path.ends_with("mp_lobby.tscn"):
+		rules_menu.close()
+		hud.set_hint("F1  ·  LAST CALL RULES")
+	elif node.name == "mp_main":
 		log_line("multiplayer match scene loaded")
+		rules_menu.close()
+		hud.set_hint("")
+		_match_rules = {}
+		_match_label = ""
 		referee = null
 		tab.clear()
 		hud.clear()
@@ -457,6 +501,27 @@ func _start_bots() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	get_tree().change_scene_to_file("res://multiplayer/scenes/mp_main.tscn")
+
+
+## --blackout-rules-menu (testing): screenshot the rules menu; the editor from the main menu,
+## then (with --blackout-bots) the match view once the host's rules are in.
+func _preview_rules_menu() -> void:
+	if not args.has("bots"):
+		await get_tree().create_timer(4.0).timeout
+		rules_menu.open_editor(settings)
+		await get_tree().create_timer(0.5).timeout
+		await hud._screenshot("rules_editor")
+		rules_menu.close()
+		if args.has("quit"):
+			get_tree().quit()
+		return
+	while _match_rules.is_empty():
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(6.0).timeout
+	rules_menu.open_view(_match_rules, _match_threshold, _match_label)
+	await get_tree().create_timer(0.5).timeout
+	await hud._screenshot("rules_view")
+	rules_menu.close()
 
 
 # --- Helpers -------------------------------------------------------------------------------

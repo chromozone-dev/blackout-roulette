@@ -8,7 +8,8 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 - **House rules:** Brave Blank (beat the odds on yourself, everyone else drinks), Bottoms Up
   (beer = chug), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
 - **Moonshine**, a new item: 50% to regain 2 charges, otherwise lose 1. A shot either way.
-- **Presets:** Casual, Standard, Degenerate, Sober.
+- **Presets:** Casual, Standard, Degenerate, Sober. Press **F1** to change any rule; in a match
+  F1 shows the rules in play.
 - **The host referees.** Friends without the mod can still join; they just don't see calls.
   New items only appear when every player has the same mod version.
 

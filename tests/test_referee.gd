@@ -192,3 +192,71 @@ func test_closing_time_is_announced_at_the_final_round() -> void:
 func test_sober_is_all_water() -> void:
 	var r := ref("sober")
 	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "water:1"}, "beer becomes water")
+
+
+# --- Cold Feet, Misfire ---------------------------------------------------------------------
+
+func test_cold_feet_when_a_blank_was_likelier() -> void:
+	var r := ref("standard", 1, 2) # 33% live
+	var c := find(shot(r, 1, 2, "blank"), "cold_feet")
+	eq(drinks_of(c), {1: "sip:1"}, "the shooter drinks")
+	ok(String(c.detail).contains("67%"), "detail shows the blank odds: " + String(c.detail))
+
+
+func test_cold_feet_whatever_the_shell() -> void:
+	var r := ref("standard", 1, 2)
+	ok(rules_of(shot(r, 1, 2, "live")).has("cold_feet"), "a lucky live still had cold feet")
+
+
+func test_no_cold_feet_at_even_odds_or_when_checked() -> void:
+	eq(rules_of(shot(ref("standard", 1, 1), 1, 2, "blank")), [], "50% is fair game")
+	var r := ref("standard", 1, 2)
+	item(r, 1, Referee.ITEM_MAGNIFIER, "live")
+	eq(rules_of(shot(r, 1, 2, "live")), [], "they checked")
+
+
+func test_misfire_only_when_nothing_else_covers_it() -> void:
+	var r := ref("degenerate", 2, 1) # 67% live: no cold feet
+	eq(rules_of(shot(r, 1, 2, "blank")), ["misfire"], "blank at someone else")
+	r = ref("degenerate", 1, 2)
+	ok(not rules_of(shot(r, 1, 2, "blank")).has("misfire"), "cold feet already called it")
+	r = ref("degenerate", 2, 1)
+	ok(not rules_of(shot(r, 1, 2, "blank", true)).has("misfire"), "wasted saw already called it")
+	eq(rules_of(shot(ref("standard", 2, 1), 1, 2, "blank")), [], "off in standard")
+
+
+# --- First Blood, Kill Shot, By a Thread ------------------------------------------------------
+
+func test_first_blood_once_per_round() -> void:
+	var r := ref("degenerate", 3, 0)
+	eq(drinks_of(find(shot(r, 0, 2, "live"), "first_blood")), {2: "sip:2"}, "first charge lost")
+	ok(find(shot(r, 1, 3, "live"), "first_blood").is_empty(), "only the first")
+	r.handle({"type": "load", "lives": 2, "blanks": 0, "round_index": 1, "final_round": false})
+	ok(not find(shot(r, 1, 3, "live"), "first_blood").is_empty(), "again next round")
+
+
+func test_kill_shot_hands_out() -> void:
+	var r := ref("standard", 2, 1)
+	var c := find(shot(r, 0, 2, "live", false, 0), "kill_shot")
+	eq(int(c.subject), 0, "the shooter")
+	eq(c.drinks, [], "nothing on the tab")
+	eq(c.handout, {"kind": "sip", "count": 2}, "hands out 2 sips")
+	ok(find(shot(ref("standard", 2, 1), 2, 2, "live", false, 0), "kill_shot").is_empty(), "not for shooting yourself")
+
+
+func test_by_a_thread_on_the_last_charge() -> void:
+	var r := ref()
+	var c := find(r.handle({"type": "round_won", "winner": 2, "health": 1, "max_health": 4}), "by_a_thread")
+	eq(c.handout, {"kind": "sip", "count": 2}, "winner hands out")
+	eq(rules_of(r.handle({"type": "round_won", "winner": 2, "health": 2, "max_health": 4})), [], "2 charges is comfortable")
+
+
+# --- Rules menu ---------------------------------------------------------------------------
+
+func test_overrides_between_keeps_only_changes() -> void:
+	var cfg := Rules.standard()
+	eq(Rules.overrides_between("standard", cfg), {}, "nothing changed")
+	cfg.flatline.kind = "chug"
+	cfg.misfire.enabled = true
+	eq(Rules.overrides_between("standard", cfg), {"flatline": {"kind": "chug"}, "misfire": {"enabled": true}}, "just the changes")
+	eq(Rules.build("standard", Rules.overrides_between("standard", cfg)), cfg, "round trip")

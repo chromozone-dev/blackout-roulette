@@ -48,6 +48,11 @@ func rules() -> Dictionary:
 	return Rules.build(preset, overrides)
 
 
+## "standard", or "standard (tweaked)" once the host has changed rules on top of the preset.
+func label() -> String:
+	return preset + (" (tweaked)" if not Rules.overrides_between(preset, rules()).is_empty() else "")
+
+
 func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:

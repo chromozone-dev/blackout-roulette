@@ -38,6 +38,7 @@ var shells := ShellTracker.new()
 var round_index := -1
 var final_round := false
 var _self_blank_streak := {}
+var _blood_drawn := false # this round
 
 
 func _init(rules: Dictionary = Rules.standard(), threshold: float = 0.5) -> void:
@@ -69,6 +70,7 @@ func _on_load(e: Dictionary) -> Array[Dictionary]:
 	var idx := int(e.get("round_index", 0))
 	if idx != round_index:
 		round_index = idx
+		_blood_drawn = false
 		final_round = bool(e.get("final_round", false))
 		if final_round and _on("closing_time"):
 			out.append(_call("closing_time", -1, "FINAL ROUND. EVERY SIP COUNTS x%d." % int(config.closing_time.count), []))
@@ -91,18 +93,33 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	else:
 		_self_blank_streak[shooter] = 0
 
+	var pct := roundi(p * 100.0)
 	if at_self and not informed:
-		var pct := roundi(p * 100.0)
 		if not live and p > brave_threshold and _on("brave_blank"):
 			out.append(_call("brave_blank", shooter, "{subject} TOOK A %d%% SHOT AT THEMSELF AND LIVED." % pct, _others(shooter)))
 		elif live and p >= brave_threshold and _on("hubris"):
 			out.append(_call("hubris", shooter, "{subject} BET ON A %d%% BLANK AND LOST." % (100 - pct), [shooter]))
+
+	# Cold Feet mirrors Brave Blank: a blank was more likely, so the brave play was yourself.
+	var cold_feet := not at_self and not informed and p < 1.0 - brave_threshold and _on("cold_feet")
+	if cold_feet:
+		var odds := "A SURE BLANK" if pct == 0 else "A %d%% BLANK" % (100 - pct)
+		out.append(_call("cold_feet", shooter, "{subject} PASSED ON %s." % odds, [shooter]))
 
 	if sawed:
 		if not live and _on("wasted_saw"):
 			out.append(_call("wasted_saw", shooter, "ALL THAT SAWING FOR A BLANK, {subject}.", [shooter]))
 		elif live and not at_self and _on("sawed_off"):
 			out.append(_call("sawed_off", target, "{subject} TOOK A SAWED-OFF ROUND.", [target]))
+
+	# One call per mistake: Cold Feet and Wasted Saw already cover a blank fired at someone.
+	if not at_self and not live and not cold_feet and not (sawed and _on("wasted_saw")) and _on("misfire"):
+		out.append(_call("misfire", shooter, "{subject} FIRED A BLANK AT SOMEONE ELSE.", [shooter]))
+
+	if live and not _blood_drawn:
+		_blood_drawn = true
+		if _on("first_blood"):
+			out.append(_call("first_blood", target, "{subject} LOST THE FIRST CHARGE OF THE ROUND.", [target]))
 
 	if live and _on("took_a_live") and not (sawed and not at_self and _on("sawed_off")):
 		out.append(_call("took_a_live", target, "{subject} TOOK A LIVE ROUND.", [target]))
@@ -119,15 +136,15 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if int(_self_blank_streak.get(shooter, 0)) == 3:
 		_self_blank_streak[shooter] = 0
 		if _on("untouchable"):
-			var c := _call("untouchable", shooter, "THREE BLANKS IN A ROW. {subject} HANDS OUT %s." % _label("untouchable"), [])
-			c.handout = {"kind": config.untouchable.kind, "count": _count("untouchable")}
-			out.append(c)
+			out.append(_handout("untouchable", shooter, "THREE BLANKS IN A ROW. {subject} HANDS OUT %s."))
 
 	if live and int(e.get("target_health_after", 1)) <= 0:
 		if _on("flatline"):
 			out.append(_call("flatline", target, "{subject} IS OUT OF CHARGES.", [target]))
 		if _on("last_rites"):
 			out.append(_call("last_rites", target, "A TOAST TO {subject}.", _others(target)))
+		if not at_self and _on("kill_shot"):
+			out.append(_handout("kill_shot", shooter, "{subject} TOOK THE LAST CHARGE AND HANDS OUT %s."))
 
 	shells.advance(shell)
 	return out
@@ -185,10 +202,16 @@ func _on_jam(e: Dictionary) -> Array[Dictionary]:
 
 
 func _on_round_won(e: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var winner := int(e.winner)
-	if winner < 0 or not _on("clean_sweep") or int(e.health) < int(e.max_health):
-		return []
-	return [_call("clean_sweep", winner, "{subject} WON THE ROUND WITHOUT A SCRATCH.", _others(winner))]
+	if winner < 0:
+		return out
+	var health := int(e.health)
+	if health >= int(e.max_health) and _on("clean_sweep"):
+		out.append(_call("clean_sweep", winner, "{subject} WON THE ROUND WITHOUT A SCRATCH.", _others(winner)))
+	elif health == 1 and _on("by_a_thread"):
+		out.append(_handout("by_a_thread", winner, "{subject} WON ON THEIR LAST CHARGE AND HANDS OUT %s."))
+	return out
 
 
 func _on(id: String) -> bool:
@@ -214,6 +237,14 @@ func _others(socket: int) -> Array[int]:
 		if s != socket:
 			out.append(s)
 	return out
+
+
+## A call where the subject names who drinks out loud (not on the tab). `detail` has a %s for
+## the drinks.
+func _handout(id: String, subject: int, detail: String) -> Dictionary:
+	var c := _call(id, subject, detail % _label(id), [])
+	c.handout = {"kind": config[id].kind, "count": _count(id)}
+	return c
 
 
 func _call(id: String, subject: int, detail: String, sockets: Array) -> Dictionary:

@@ -24,6 +24,7 @@ var _card_box: VBoxContainer
 var _tab_panel: PanelContainer
 var _tab_box: VBoxContainer
 var _note: Label
+var _hint: Label
 var _beep: AudioStreamPlayer
 var _tab_pinned_until := 0.0
 
@@ -49,6 +50,14 @@ func _ready() -> void:
 	_build_card()
 	_build_tab()
 	_build_note()
+	_hint = _label("", SIZE_NOTE, DIM)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.offset_left = 14
+	_hint.offset_top = -30
+	_hint.offset_bottom = -10
+	_hint.offset_right = 300
+	add_child(_hint)
 
 
 func clear() -> void:
@@ -73,6 +82,12 @@ func show_note(text: String, seconds: float = 6.0) -> void:
 	t.tween_interval(seconds)
 	t.tween_property(_note, "modulate:a", 0.0, 0.8)
 	t.tween_callback(func(): _note.visible = false)
+
+
+## A standing line in the bottom-left corner ("" hides it).
+func set_hint(text: String) -> void:
+	_hint.text = text
+	_hint.visible = text != ""
 
 
 ## Show the tab for a while (end of match), on top of the hold-Tab behaviour.

@@ -9,9 +9,10 @@ const Drinks = preload("drinks.gd")
 
 ## Display order (settings, docs).
 const ORDER := [
-	"brave_blank", "hubris", "bottoms_up", "moonshine", "flatline", "last_rites", "took_a_live",
-	"sawed_off", "wasted_saw", "smokers_cough", "self_own", "pickpocket", "jammed",
-	"reversal", "prophecy", "untouchable", "clean_sweep", "closing_time",
+	"brave_blank", "hubris", "cold_feet", "misfire", "bottoms_up", "moonshine", "flatline",
+	"last_rites", "took_a_live", "first_blood", "kill_shot", "sawed_off", "wasted_saw",
+	"smokers_cough", "self_own", "pickpocket", "jammed", "reversal", "prophecy", "untouchable",
+	"clean_sweep", "by_a_thread", "closing_time",
 ]
 
 ## title: shown in the callout. who: subject = the player the rule is about, others = everyone
@@ -24,6 +25,14 @@ const INFO := {
 	"hubris": {
 		"title": "HUBRIS", "who": "subject",
 		"desc": "Shoot yourself at even odds or worse, without checking the shell, and take a live.",
+	},
+	"cold_feet": {
+		"title": "COLD FEET", "who": "subject",
+		"desc": "Shoot someone else when a blank was more likely, without checking the shell.",
+	},
+	"misfire": {
+		"title": "MISFIRE", "who": "subject",
+		"desc": "Shoot someone else with a blank.",
 	},
 	"bottoms_up": {
 		"title": "BOTTOMS UP", "who": "subject",
@@ -44,6 +53,14 @@ const INFO := {
 	"took_a_live": {
 		"title": "TOOK A LIVE", "who": "subject",
 		"desc": "Get hit by a live round.",
+	},
+	"first_blood": {
+		"title": "FIRST BLOOD", "who": "subject",
+		"desc": "Be the first to lose a charge in a round.",
+	},
+	"kill_shot": {
+		"title": "KILL SHOT", "who": "handout",
+		"desc": "Take someone's last charge: hand out drinks.",
 	},
 	"sawed_off": {
 		"title": "SAWED OFF", "who": "subject",
@@ -85,6 +102,10 @@ const INFO := {
 		"title": "CLEAN SWEEP", "who": "others",
 		"desc": "Win a round without losing a charge.",
 	},
+	"by_a_thread": {
+		"title": "BY A THREAD", "who": "handout",
+		"desc": "Win a round on your last charge: hand out drinks.",
+	},
 	"closing_time": {
 		"title": "CLOSING TIME", "who": "none",
 		"desc": "Final round: every sip counts double.",
@@ -104,11 +125,15 @@ static func standard() -> Dictionary:
 	return {
 		"brave_blank": rule(true, Drinks.SIP, 1),
 		"hubris": rule(true, Drinks.SIP, 1),
+		"cold_feet": rule(true, Drinks.SIP, 1),
+		"misfire": rule(false, Drinks.SIP, 1),
 		"bottoms_up": rule(true, Drinks.CHUG),
 		"moonshine": rule(true, Drinks.SHOT, 1),
 		"flatline": rule(true, Drinks.SHOT, 1),
 		"last_rites": rule(false, Drinks.SIP, 1),
 		"took_a_live": rule(false, Drinks.SIP, 1),
+		"first_blood": rule(false, Drinks.SIP, 1),
+		"kill_shot": rule(true, Drinks.SIP, 2),
 		"sawed_off": rule(true, Drinks.SIP, 2),
 		"wasted_saw": rule(true, Drinks.SIP, 2),
 		"smokers_cough": rule(true, Drinks.SIP, 1),
@@ -119,6 +144,7 @@ static func standard() -> Dictionary:
 		"prophecy": rule(false, Drinks.SIP, 1),
 		"untouchable": rule(true, Drinks.SIP, 3),
 		"clean_sweep": rule(true, Drinks.SIP, 2),
+		"by_a_thread": rule(true, Drinks.SIP, 2),
 		"closing_time": rule(true, Drinks.SIP, 2), # count = the sip multiplier
 	}
 
@@ -135,6 +161,8 @@ static func casual() -> Dictionary:
 	r.wasted_saw.count = 1
 	r.untouchable.count = 2
 	r.clean_sweep.count = 1
+	r.kill_shot.count = 1
+	r.by_a_thread.count = 1
 	r.closing_time.enabled = false
 	return r
 
@@ -187,3 +215,20 @@ static func build(preset_name: String, overrides: Dictionary = {}) -> Dictionary
 		if o.has("count") and (o.count is int or o.count is float) and int(o.count) >= 1:
 			r[id].count = int(o.count)
 	return r
+
+
+## The overrides that turn `preset_name` into `config` (only what differs), for saving what
+## the host set in the rules menu.
+static func overrides_between(preset_name: String, config: Dictionary) -> Dictionary:
+	var base := preset(preset_name)
+	var out := {}
+	for id in config:
+		if not base.has(id):
+			continue
+		var diff := {}
+		for key in ["enabled", "kind", "count"]:
+			if config[id].get(key) != base[id].get(key):
+				diff[key] = config[id][key]
+		if not diff.is_empty():
+			out[id] = diff
+	return out
