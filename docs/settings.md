@@ -1,6 +1,6 @@
 # Host settings
 
-Press **F1** outside a match (the lobby shows a reminder) to change your rules: the preset,
+Press **F1** in the multiplayer lobby to change your rules: the preset,
 Moonshine, the Brave Blank odds, and every rule's drink. Changes save as you go and apply to
 the matches you host. In a match, F1 shows the host's rules for that match, read-only.
 

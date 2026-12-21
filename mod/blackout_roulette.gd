@@ -53,6 +53,7 @@ var rules_menu: RulesMenu
 var _match_rules := {}
 var _match_threshold := 0.5
 var _match_label := ""
+var _lobby: Node = null # the multiplayer lobby scene while it's open (F1 edits rules there)
 var args := {}
 var hooks_ok := 0
 var last_activity_msec := 0
@@ -104,7 +105,6 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1):
 		return
-	get_viewport().set_input_as_handled()
 	if rules_menu.is_open():
 		rules_menu.close()
 	elif table.in_match():
@@ -112,8 +112,11 @@ func _input(event: InputEvent) -> void:
 			hud.show_note("No Blackout Roulette rules from the host yet.", 4.0)
 		else:
 			rules_menu.open_view(_match_rules, _match_threshold, _match_label)
-	else:
+	elif _in_lobby():
 		rules_menu.open_editor(settings)
+	else:
+		return # main menu, singleplayer: F1 is the game's
+	get_viewport().set_input_as_handled()
 
 
 # --- Reports from the hooks (every client calls these; only the host referees) -----------------
@@ -417,12 +420,28 @@ func _refresh_names() -> void:
 
 # --- Match lifecycle -----------------------------------------------------------------------
 
+func _on_lobby_exiting(lobby: Node) -> void:
+	if _lobby != lobby: # a newer lobby already took over
+		return
+	_lobby = null
+	rules_menu.close()
+	hud.set_hint("")
+
+
+func _in_lobby() -> bool:
+	return _lobby != null and is_instance_valid(_lobby) and _lobby.is_inside_tree()
+
+
 func _on_node_added(node: Node) -> void:
 	if node.get_parent() != get_tree().root:
 		return
 	if node.scene_file_path.ends_with("mp_lobby.tscn"):
+		_lobby = node
 		rules_menu.close()
 		hud.set_hint("F1  ·  LAST CALL RULES")
+		# The hint and the editor belong to the lobby: leaving it any way (match, main menu,
+		# singleplayer) takes them down.
+		node.tree_exiting.connect(_on_lobby_exiting.bind(node), CONNECT_ONE_SHOT)
 	elif node.name == "mp_main":
 		log_line("multiplayer match scene loaded")
 		rules_menu.close()

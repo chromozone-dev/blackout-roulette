@@ -32,7 +32,7 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   `LIQUID_CANDIDATES`). `-Flags no-liquid` turns the shader off to compare performance.
   Pass `source_color` uniforms as `Color`, never `Vector3`: a Vector3 skips the sRGB-to-linear
   conversion and renders far too light (this was most of the milky-white Moonshine).
-- **Rules menu (F1):** `game/rules_menu.gd`. Outside a match it edits `settings` (saved as
+- **Rules menu (F1):** `game/rules_menu.gd`. In the lobby it edits `settings` (saved as
   overrides on the preset via `Rules.overrides_between`); in a match it shows the host's rules,
   sent in `hello`. New rules: add to `Rules.ORDER`, `INFO`, `standard()`, the referee, a test,
   and docs/rules.md; the menu picks them up. `-Flags rules-menu` screenshots both views.
