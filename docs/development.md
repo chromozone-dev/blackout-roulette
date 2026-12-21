@@ -1,6 +1,12 @@
 # Development
 
 ```powershell
+./tools/install.ps1                      # install from this repo's mod/ (game found in Steam)
+./tools/uninstall.ps1                    # remove it
+./tools/package.ps1                      # the release zip, in dist/
+```
+
+```powershell
 ./tools/get-godot.ps1                    # Godot 4.1.1 (the game's engine) into .tools/, once
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
 
@@ -20,6 +26,27 @@ network, and you are the host. Without `-Autoplay` the bots only move on the gam
 
 Logs: `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackout_roulette.log` (the mod: hooks,
 events, every call) and `logs\godot.log` next to it (the game, script errors).
+
+## Releases
+
+Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`
+bumps the minor version, `fix:` the patch, anything else (`chore:`, `docs:`, `test:`) isn't
+released. Pull request titles are checked, since squash merges use them as the commit.
+
+- **CI** (`.github/workflows/ci.yml`): tests and builds the zip on every push and PR; the zip is
+  a workflow artifact for a week.
+- **Release PR** (`release-please.yml`): keeps a PR open that bumps `VERSION` in
+  `mod/blackout_roulette.gd` and updates `CHANGELOG.md`. Merge it to release.
+- **Release** (`release.yml`): on the new `v*` tag, tests, builds the zip, attaches it to the
+  GitHub release and uploads it to Nexus Mods as a new version of the main file.
+
+The zip (`tools/package.ps1`) holds the mod and `Install.cmd`/`Uninstall.cmd`, which run
+`packaging/install.ps1` and `packaging/uninstall.ps1`: the same scripts `tools/install.ps1`
+uses. `override.cfg` needs the mod's absolute path, so it can't ship prebuilt in the zip.
+
+Nexus setup, once: create the mod page and upload the first zip by hand (the API only adds
+versions to an existing file). Then, on the repo's `nexus-mods` environment, set the secret
+`NEXUSMODS_API_KEY` and the variables `NEXUS_MOD_ID` and `NEXUS_FILE_ID` (Files tab → Advanced).
 
 ## How it works
 
@@ -57,7 +84,8 @@ mod/
   assets/moonshine.glb   built by tools/build-assets.ps1
 assets/src/              Blender and Pillow scripts for the models
 tests/                   unit tests (Godot 4.1.1 headless)
-tools/                   install, uninstall, launch, test, get-godot, build-assets
+tools/                   install, uninstall, launch, test, package, get-godot, build-assets
+packaging/               the release zip's installer (Install.cmd, Uninstall.cmd) and README
 ```
 
 The decompiled game for reference lives outside the repo in `E:\Projects\_buckshot-reference`

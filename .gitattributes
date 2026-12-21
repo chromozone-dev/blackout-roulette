@@ -1,0 +1,2 @@
+# The .cmd installers must keep Windows line endings.
+*.cmd text eol=crlf

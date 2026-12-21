@@ -1,0 +1,45 @@
+# Runs the unit tests and builds the release zip on every push to main and every pull request.
+# The zip is kept as a workflow artifact for a week, to try a build before it's released.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test and package
+    # tools/ downloads the Windows build of Godot 4.1.1 (the game's engine) for the tests.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: .tools/godot
+          key: godot-4.1.1-win64
+
+      - name: Test
+        run: ./tools/test.ps1
+
+      - name: Package
+        id: package
+        run: ./tools/package.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BlackoutRoulette-${{ steps.package.outputs.version }}
+          path: ${{ steps.package.outputs.zip }}
+          retention-days: 7

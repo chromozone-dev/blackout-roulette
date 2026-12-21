@@ -15,18 +15,16 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 
 ## Install (every player)
 
-Windows, Buckshot Roulette on Steam:
-
-```powershell
-./tools/install.ps1      # copies the mod into the game folder and adds override.cfg
-./tools/uninstall.ps1    # removes both
-```
+Windows, Buckshot Roulette on Steam. Download the latest `BlackoutRoulette-<version>.zip`,
+extract it anywhere and double-click **Install.cmd**. It finds the game, copies the mod in and
+adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A **LAST CALL** card names the host's rules when a
-match starts. Game not in a Steam library? See [docs/settings.md](docs/settings.md#game-folder).
+match starts. Everyone needs the same version for Moonshine to appear.
 
 ## More
 
 - [docs/rules.md](docs/rules.md): every rule and what each preset does
 - [docs/settings.md](docs/settings.md): the host's settings file
-- [docs/development.md](docs/development.md): tests, bot matches, how the mod works
+- [docs/development.md](docs/development.md): installing from the repo, tests, bot matches,
+  releases, how the mod works

@@ -30,6 +30,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 
 ## Game folder
 
-`tools/install.ps1` finds the game in your Steam libraries. If it's somewhere else, set
-`BUCKSHOT_GAME_DIR` or create `local.json` next to this repo's README with
+`Install.cmd` finds the game in your Steam libraries, and asks for the folder with
+`Buckshot Roulette.exe` if it can't. You can also set `BUCKSHOT_GAME_DIR`. From the repo,
+`tools/install.ps1` also reads `local.json` next to the README:
 `{"gameDir": "D:/path/to/Buckshot Roulette_windows"}`.

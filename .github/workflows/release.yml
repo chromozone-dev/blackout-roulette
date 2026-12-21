@@ -1,0 +1,112 @@
+# Builds a release, attaches it to the GitHub release, and uploads it to Nexus Mods.
+#
+# To release: merge the open release PR (release-please.yml). That bumps VERSION, tags
+# v<version>, creates the GitHub release and starts this workflow on the tag. (Publishing a
+# v<version> release by hand also starts it.)
+#
+# Actions → Release → Run workflow on a v* tag re-runs it; untick "upload" to only test and build.
+#
+# Setup: environment "nexus-mods", deployments limited to v* tags.
+#   secrets    NEXUSMODS_API_KEY   https://www.nexusmods.com/settings/api-keys
+#   variables  NEXUS_MOD_ID        the mod page's id
+#              NEXUS_FILE_ID       the main file's id (Files tab → Advanced). The API can only add
+#                                  versions to an existing file, so upload the first zip by hand.
+#   Until NEXUS_FILE_ID is set, the Nexus step is skipped and only the GitHub release gets the zip.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Attach the zip to the release and upload it to Nexus Mods'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write  # attach the zip to the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and upload
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    environment: nexus-mods
+    env:
+      TAG: ${{ github.ref_name }}
+      UPLOAD: ${{ github.event_name == 'release' || inputs.upload }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: .tools/godot
+          key: godot-4.1.1-win64
+
+      - name: Test
+        run: ./tools/test.ps1
+
+      - name: Package
+        id: package
+        run: ./tools/package.ps1
+
+      - name: Check the version matches the tag
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          if ("v$env:VERSION" -ne $env:TAG) {
+            "::error::The mod is version $env:VERSION, but the tag is $env:TAG. Bump VERSION in mod/blackout_roulette.gd."
+            exit 1
+          }
+
+      - name: Attach the zip to the release
+        if: env.UPLOAD == 'true'
+        env:
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: gh release upload $env:TAG $env:ZIP --clobber
+
+      - name: Release notes for Nexus
+        id: notes
+        if: env.UPLOAD == 'true' && vars.NEXUS_FILE_ID != ''
+        run: |
+          $notes = gh release view $env:TAG --json body --jq .body
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $delimiter = "EOF_$([guid]::NewGuid().ToString('N'))"
+          @("body<<$delimiter", ($notes -join "`n"), $delimiter) | Add-Content -Path $env:GITHUB_OUTPUT -Encoding utf8
+          "zip_name=$(Split-Path '${{ steps.package.outputs.zip }}' -Leaf)" | Add-Content -Path $env:GITHUB_OUTPUT -Encoding utf8
+
+      - name: Upload to Nexus Mods
+        if: env.UPLOAD == 'true' && vars.NEXUS_FILE_ID != ''
+        uses: Nexus-Mods/upload-action@v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          mod_id: ${{ vars.NEXUS_MOD_ID }}
+          file_id: ${{ vars.NEXUS_FILE_ID }}
+          filename: ${{ steps.package.outputs.zip }}
+          version: ${{ steps.package.outputs.version }}
+          display_name: ${{ steps.notes.outputs.zip_name }}
+          description: Blackout Roulette ${{ steps.package.outputs.version }}. Extract anywhere and run Install.cmd.
+          changelog: ${{ steps.notes.outputs.body }}
+          archive_existing_version: 'true'
+          update_mod_version: 'true'
+
+      - name: Summary
+        if: env.UPLOAD == 'true'
+        run: |
+          "Attached $(Split-Path '${{ steps.package.outputs.zip }}' -Leaf) to $env:TAG." >> $env:GITHUB_STEP_SUMMARY
+          if ('${{ vars.NEXUS_FILE_ID }}' -eq '') {
+            $message = "Nexus Mods upload skipped: NEXUS_FILE_ID isn't set. Upload this zip to the mod page by hand once, then set NEXUS_MOD_ID and NEXUS_FILE_ID on the nexus-mods environment."
+            "::warning::$message"
+            $message >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "Uploaded to https://www.nexusmods.com/buckshotroulette/mods/${{ vars.NEXUS_MOD_ID }}" >> $env:GITHUB_STEP_SUMMARY
+          }
