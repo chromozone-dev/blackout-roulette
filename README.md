@@ -7,7 +7,9 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 
 - **House rules:** Brave Blank (beat the odds on yourself, everyone else drinks), Bottoms Up
   (beer = chug), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
-- **Moonshine**, a new item: 50% to regain 2 charges, otherwise lose 1. A shot either way.
+- **New items:** Moonshine (50% to regain 2 charges, otherwise lose 1; a shot either way),
+  Liquid Courage (the next live you fire at yourself costs a shot, not a charge) and Round on
+  the House (a charge back, everyone else drinks).
 - **Presets:** Casual, Standard, Degenerate, Sober. Press **F1** in the lobby to change any
   rule; in a match F1 shows the rules in play.
 - **The host referees.** Friends without the mod can still join; they just don't see calls.
@@ -20,7 +22,7 @@ extract it anywhere and double-click **Install.cmd**. It finds the game, copies 
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A **LAST CALL** card names the host's rules when a
-match starts. Everyone needs the same version for Moonshine to appear.
+match starts. Everyone needs the same version for the new items to appear.
 
 ## More
 

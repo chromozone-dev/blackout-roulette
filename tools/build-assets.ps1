@@ -1,11 +1,15 @@
-# Rebuilds the mod's 3D assets from assets/src with Blender (headless) and Pillow:
-#   mod/assets/moonshine.glb        loaded by the mod at runtime
-#   assets/build/moonshine.blend    open it in Blender to look at or tweak by hand
-#   assets/build/moonshine_preview.png
-# Set BLENDER_EXE if Blender isn't in the usual places.
+# Rebuilds the mod's 3D assets from assets/src with Blender (headless) and Pillow. For each
+# model (moonshine, courage, house):
+#   mod/assets/<model>.glb          loaded by the mod at runtime
+#   assets/build/<model>.blend      open it in Blender to look at or tweak by hand
+#   assets/build/<model>_preview.png
+# Pass -Only courage to rebuild one. Set BLENDER_EXE if Blender isn't in the usual places.
 [CmdletBinding()]
-param()
+param([string[]]$Only = @())
 . "$PSScriptRoot/common.ps1"
+
+$models = @('moonshine', 'courage', 'house')
+if ($Only.Count) { $models = $Only }
 
 $blender = $env:BLENDER_EXE
 if (-not $blender) {
@@ -18,10 +22,12 @@ if (-not $blender) {
 }
 if (-not $blender) { throw 'Blender not found. Set BLENDER_EXE.' }
 
+$src = Join-Path $RepoRoot 'assets/src'
 $build = Join-Path $RepoRoot 'assets/build'
-python (Join-Path $RepoRoot 'assets/src/moonshine_textures.py') $build
-if ($LASTEXITCODE) { throw 'texture build failed (pip install pillow?)' }
-
-& $blender -b --factory-startup --python (Join-Path $RepoRoot 'assets/src/moonshine_model.py') -- `
-    $build (Join-Path $RepoRoot 'mod/assets/moonshine.glb') (Join-Path $build 'moonshine_preview.png') (Join-Path $build 'moonshine.blend')
-if ($LASTEXITCODE) { throw 'Blender build failed' }
+foreach ($m in $models) {
+    python (Join-Path $src "$($m)_textures.py") $build
+    if ($LASTEXITCODE) { throw "$m textures failed (pip install pillow?)" }
+    & $blender -b --factory-startup --python (Join-Path $src "$($m)_model.py") -- `
+        $build (Join-Path $RepoRoot "mod/assets/$m.glb") (Join-Path $build "$($m)_preview.png") (Join-Path $build "$m.blend")
+    if ($LASTEXITCODE) { throw "$m model failed" }
+}

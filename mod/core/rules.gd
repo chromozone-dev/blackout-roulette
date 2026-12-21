@@ -9,7 +9,8 @@ const Drinks = preload("drinks.gd")
 
 ## Display order (settings, docs).
 const ORDER := [
-	"brave_blank", "hubris", "cold_feet", "misfire", "bottoms_up", "moonshine", "flatline",
+	"brave_blank", "hubris", "cold_feet", "misfire", "bottoms_up", "moonshine", "liquid_courage",
+	"round_on_the_house", "flatline",
 	"last_rites", "took_a_live", "first_blood", "kill_shot", "sawed_off", "wasted_saw",
 	"smokers_cough", "self_own", "pickpocket", "jammed", "reversal", "prophecy", "untouchable",
 	"clean_sweep", "by_a_thread", "closing_time",
@@ -41,6 +42,14 @@ const INFO := {
 	"moonshine": {
 		"title": "MOONSHINE", "who": "subject",
 		"desc": "Drink the moonshine (a Blackout Roulette item): take a shot, whatever it does to you.",
+	},
+	"liquid_courage": {
+		"title": "LIQUID COURAGE", "who": "subject",
+		"desc": "Liquid Courage (a Blackout Roulette item) saves you from a live you fired at yourself: drink instead of losing the charge.",
+	},
+	"round_on_the_house": {
+		"title": "ROUND ON THE HOUSE", "who": "others",
+		"desc": "Someone uses Round on the House (a Blackout Roulette item): everyone else drinks.",
 	},
 	"flatline": {
 		"title": "FLATLINE", "who": "subject",
@@ -129,6 +138,8 @@ static func standard() -> Dictionary:
 		"misfire": rule(false, Drinks.SIP, 1),
 		"bottoms_up": rule(true, Drinks.CHUG),
 		"moonshine": rule(true, Drinks.SHOT, 1),
+		"liquid_courage": rule(true, Drinks.SHOT, 1),
+		"round_on_the_house": rule(true, Drinks.SIP, 2),
 		"flatline": rule(true, Drinks.SHOT, 1),
 		"last_rites": rule(false, Drinks.SIP, 1),
 		"took_a_live": rule(false, Drinks.SIP, 1),
@@ -155,6 +166,8 @@ static func casual() -> Dictionary:
 	r.hubris.enabled = false
 	r.bottoms_up = rule(true, Drinks.SIP, 3)
 	r.moonshine = rule(true, Drinks.SIP, 3)
+	r.liquid_courage = rule(true, Drinks.SIP, 3)
+	r.round_on_the_house.count = 1
 	r.flatline = rule(true, Drinks.SIP, 3)
 	r.self_own = rule(true, Drinks.SIP, 2)
 	r.sawed_off.count = 1

@@ -7,7 +7,7 @@ INSTALL (every player)
      copies the mod into <game>\mods\BlackoutRoulette and writes <game>\override.cfg.
   3. Launch Buckshot Roulette from Steam as usual.
 
-  Everyone at the table needs the same version for Moonshine to appear. Players without the
+  Everyone at the table needs the same version for the new items to appear. Players without the
   mod can still join; they just don't see the drink calls.
 
 IN GAME

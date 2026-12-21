@@ -6,8 +6,9 @@ extends Node
 
 const STALL_SECONDS := 90.0
 ## Items the bots use. Stolen items are limited to ones with no follow-up choice.
-const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10]
+const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12]
+const OURS := [7, 11, 12] # core/items.gd
 
 var mod # blackout_roulette.gd
 var table # table.gd
@@ -81,10 +82,10 @@ func _use_item(p) -> bool:
 			choices.append(node)
 	if choices.is_empty():
 		return false
-	if mod.args.has("moonshine"): # testing: drink it whenever there's some
-		var jars := choices.filter(func(n): return int(n.get_child(1).item_id) == 7)
-		if not jars.is_empty():
-			choices = jars
+	if mod.args.has("new-items"): # testing: use ours whenever there are some
+		var ours := choices.filter(func(n): return int(n.get_child(1).item_id) in OURS)
+		if not ours.is_empty():
+			choices = ours
 	var node = choices[rng.randi_range(0, choices.size() - 1)]
 	var id := int(node.get_child(1).item_id)
 	mod.log_line("autoplay: %s uses item %d" % [table.name_of(s), id])
@@ -109,6 +110,7 @@ func _item_makes_sense(s: int, id: int) -> bool:
 		3: return _random_other(s) >= 0
 		8: return _stealable_from_others(s) != null
 		10: return table.sockets().size() > 2
+		11: return not mod.courage.has(s)
 	return true
 
 
@@ -118,7 +120,8 @@ func _shoot(p) -> void:
 	for q in table.all_props():
 		if int(q.health_current) > 0:
 			alive.append(int(q.socket_number))
-	var target := s if rng.randf() < 0.4 else int(alive[rng.randi_range(0, alive.size() - 1)])
+	var self_chance := 0.9 if mod.courage.has(s) else 0.4 # brave bots test Liquid Courage
+	var target := s if rng.randf() < self_chance else int(alive[rng.randi_range(0, alive.size() - 1)])
 	mod.log_line("autoplay: %s shoots %s" % [table.name_of(s), table.name_of(target)])
 	table.packets().PipeData({
 		"packet category": "MP_PacketVerification",

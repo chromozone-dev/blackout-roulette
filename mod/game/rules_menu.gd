@@ -8,6 +8,7 @@ extends CanvasLayer
 const Rules = preload("../core/rules.gd")
 const Drinks = preload("../core/drinks.gd")
 const Lobby = preload("../core/lobby.gd")
+const Items = preload("../core/items.gd")
 const Hud = preload("hud.gd")
 
 const MAX_COUNT := 10
@@ -20,15 +21,16 @@ const ITEMS_TEXT := {
 	Lobby.AUTO: "AUTO", Lobby.ON: "ALWAYS", Lobby.OFF: "OFF",
 }
 const ITEMS_HELP := {
-	Lobby.AUTO: "Moonshine is in the briefcase only when every player has the same Blackout Roulette version.",
-	Lobby.ON: "Moonshine is always in the briefcase. A player without the mod will break when someone drinks it.",
-	Lobby.OFF: "No Moonshine, ever.",
+	Lobby.AUTO: "New items are in the briefcase only when every player has the same Blackout Roulette version.",
+	Lobby.ON: "New items are always in the briefcase. A player without the mod will break when someone uses one.",
+	Lobby.OFF: "No new items, ever.",
 }
 const IDLE_HELP := "Point at a rule to see what it does."
 
 var settings # game/settings.gd while editing
 var _config := {}
 var _threshold := 0.5
+var _items_in_play: Array = [] # the view: new items the host put in the briefcase
 var _editable := false
 var _mouse_before := Input.MOUSE_MODE_VISIBLE
 
@@ -64,9 +66,10 @@ func open_editor(s) -> void:
 	_open()
 
 
-## The rules of the match in progress, read-only.
-func open_view(config: Dictionary, threshold: float, label: String) -> void:
+## The rules of the match in progress, read-only. `items`: the new items in play (keys).
+func open_view(config: Dictionary, threshold: float, label: String, items: Array = []) -> void:
 	settings = null
+	_items_in_play = items.duplicate()
 	_editable = false
 	_config = config.duplicate(true)
 	_threshold = threshold
@@ -109,9 +112,13 @@ func _refresh() -> void:
 		var preset_text: String = settings.preset.to_upper() + (" (TWEAKED)" if not settings.overrides.is_empty() else "")
 		_top.add_child(_setting("PRESET", preset_text, _next_preset,
 			"Casual: sips only. Standard: your house rules. Degenerate: everything on, harder. Sober: water. Picking one resets the rules below."))
-		_top.add_child(_setting("MOONSHINE", ITEMS_TEXT.get(settings.items, "AUTO"), _next_items, ITEMS_HELP.get(settings.items, "")))
+		_top.add_child(_setting("NEW ITEMS", ITEMS_TEXT.get(settings.items, "AUTO"), _next_items, ITEMS_HELP.get(settings.items, "")))
 	_top.add_child(_setting("BRAVE BLANK ABOVE", "%d%%" % roundi(_threshold * 100), _next_threshold,
 		"Brave Blank needs the odds of a live above this. Cold Feet is the mirror: a blank above it."))
+	_list.add_child(_section("IN THE BRIEFCASE" if _editable else "IN THE BRIEFCASE THIS MATCH"))
+	for key in Items.ORDER:
+		_list.add_child(_item_row(key))
+	_list.add_child(_section("DRINKS"))
 	for id in Rules.ORDER:
 		if _config.has(id):
 			_list.add_child(_rule_row(id))
@@ -155,6 +162,41 @@ func _rule_row(id: String) -> Control:
 		if b is Control and b != title:
 			b.mouse_entered.connect(func(): _help.text = _describe(id))
 	return row
+
+
+func _section(text: String) -> Control:
+	var l := _text(text, Hud.EDGE.lightened(0.35), Hud.SIZE_NOTE)
+	l.custom_minimum_size.y = 22
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	return l
+
+
+## A new item: in the briefcase or not. Editing, the host's own switch; viewing, whether it's in
+## this match.
+func _item_row(key: String) -> Control:
+	var on: bool = settings.item_enabled(key) if _editable else key in _items_in_play
+	var help := "%s. %s" % [Items.ITEM_HELP[key], "In the briefcase." if on else "Left out."]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.mouse_entered.connect(func(): _help.text = help)
+	var toggle := _button("ON" if on else "OFF", func(): _toggle_item(key))
+	toggle.custom_minimum_size.x = 44
+	toggle.add_theme_color_override("font_color", Hud.YOU if on else Hud.DIM)
+	toggle.add_theme_color_override("font_disabled_color", Hud.YOU if on else Hud.DIM)
+	toggle.mouse_entered.connect(func(): _help.text = help)
+	row.add_child(toggle)
+	var title := _text(Items.name_of(key), Hud.TEXT if on else Hud.DIM, Hud.SIZE_DETAIL)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	return row
+
+
+func _toggle_item(key: String) -> void:
+	if not _editable:
+		return
+	settings.toggle_item(key)
+	_save()
 
 
 func _count_box(id: String, text: String, lo: int, hi: int) -> Control:

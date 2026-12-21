@@ -1,14 +1,15 @@
 ## Hook: reports item use before the game applies it, so health and turn order are still the
 ## "before" values. The packet reaches every player instance; only the user's one reports.
-## Also plays Moonshine (item 7), which the game has no multiplayer code for.
+## Also plays our items (core/items.gd), which the game has no code for.
 extends "res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd"
 
+const Items = preload("../../core/items.gd")
 const Moonshine = preload("../../core/moonshine.gd")
 
-## Into the use animation: when the charges change (the jar comes down) and when the borrowed
+## Into the use animation: when the charges change (the drink comes down) and when the borrowed
 ## beer sound is cut (before its shotgun rack).
-const MOONSHINE_EFFECT_AT := 1.4
-const MOONSHINE_SOUND_UNTIL := 1.95
+const EFFECT_AT := 1.4
+const SOUND_UNTIL := 1.95
 
 
 func ReceivePacket_InteractWithItem(packet : Dictionary):
@@ -28,31 +29,39 @@ func ReceivePacket_InteractWithItem_Secondary(packet : Dictionary):
 
 
 func ChangeGameStateWithItem(item_id : int, packet : Dictionary = {}):
-	if active_id == Moonshine.ID:
+	if Items.is_ours(active_id):
 		properties.stat_number_of_items_used += 1
-		_drink_moonshine(Moonshine.delta_of(packet))
+		_drink(active_id, packet)
 		return
 	await super(item_id, packet)
 
 
-## Runs on every machine for the drinker's instance. The host rolled `delta` (core/moonshine.gd).
-func _drink_moonshine(delta: int) -> void:
+## Runs on every machine for the drinker's instance, so every player ends up in the same state.
+func _drink(id: int, packet: Dictionary) -> void:
+	var mod = get_node_or_null("/root/BlackoutRoulette")
+	var delta := 0
+	if id == Items.MOONSHINE:
+		delta = Moonshine.delta_of(packet) # the host rolled it (core/moonshine.gd)
+	elif id == Items.ROUND_ON_THE_HOUSE:
+		delta = Items.house_heal(int(properties.health_current), int(properties.health_on_round_start))
+	elif id == Items.LIQUID_COURAGE and mod != null:
+		# Right away, not when the drink lands: the host must know before the next shot.
+		mod.courage.drink(int(properties.socket_number))
 	var first_person: bool = properties.is_active
 	var animator: AnimationPlayer = animator_items_firstperson if first_person else animator_items_thirdperson
-	var anim := ("use item id %d first person" if first_person else "use item id %d third person") % Moonshine.ID
+	var anim := ("use item id %d first person" if first_person else "use item id %d third person") % id
 	var waited := 0.0
 	while animator.current_animation != anim and waited < 4.0:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-	var mod = get_node_or_null("/root/BlackoutRoulette")
 	if mod != null:
-		mod.debug_snapshots("moonshine_%s" % properties.user_name, range(23).map(func(i): return i * 0.1))
-	await get_tree().create_timer(MOONSHINE_EFFECT_AT, false).timeout
+		mod.debug_snapshots("%s_%s" % [Items.key_of(id), properties.user_name], range(23).map(func(i): return i * 0.1))
+	await get_tree().create_timer(EFFECT_AT, false).timeout
 	if delta != 0:
 		properties.health_current = maxi(int(properties.health_current) + delta, 1)
 		if delta > 0:
 			properties.health_counter.healing_health = true
 		properties.health_counter.UpdateDisplay()
-	await get_tree().create_timer(MOONSHINE_SOUND_UNTIL - MOONSHINE_EFFECT_AT, false).timeout
+	await get_tree().create_timer(SOUND_UNTIL - EFFECT_AT, false).timeout
 	var speaker = properties.item_manager.speaker_fp_initial_interaction if first_person else properties.item_manager.speaker_tp_initial_interaction
 	speaker.stop()

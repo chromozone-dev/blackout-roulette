@@ -3,7 +3,8 @@
 ##
 ## Events (Dictionaries with a "type"):
 ##   load       {lives, blanks, round_index, final_round}
-##   shot       {shooter, target, shell, sawed, target_health_after}
+##   shot       {shooter, target, shell, sawed, saved, target_health_after}
+##              (saved: Liquid Courage took the hit, so the live cost no charge)
 ##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell, next_socket,
 ##               moonshine_delta, moonshine_good}
 ##   jam        {user, target}
@@ -23,10 +24,12 @@ const ITEM_JAMMER := 3
 const ITEM_CIGARETTES := 4
 const ITEM_BEER := 5
 const ITEM_PHONE := 6
-const ITEM_MOONSHINE := 7 ## ours (core/moonshine.gd)
+const ITEM_MOONSHINE := 7 ## ours (core/items.gd), as are 11 and 12
 const ITEM_ADRENALINE := 8
 const ITEM_INVERTER := 9
 const ITEM_REMOTE := 10
+const ITEM_LIQUID_COURAGE := 11
+const ITEM_ROUND_ON_THE_HOUSE := 12
 
 ## Brave Blank needs the odds of a live to be strictly above this; Hubris at or above it.
 var brave_threshold := 0.5
@@ -83,6 +86,9 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	var target := int(e.target)
 	var shell := String(e.shell)
 	var live := shell == ShellTracker.LIVE
+	var saved := live and bool(e.get("saved", false))
+	# A live that costs a charge. Liquid Courage's saves don't: none of the "you got hit" rules.
+	var hit := live and not saved
 	var sawed := bool(e.get("sawed", false))
 	var at_self := shooter == target
 	var p := shells.p_live(shooter)
@@ -97,7 +103,7 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if at_self and not informed:
 		if not live and p > brave_threshold and _on("brave_blank"):
 			out.append(_call("brave_blank", shooter, "{subject} TOOK A %d%% SHOT AT THEMSELF AND LIVED." % pct, _others(shooter)))
-		elif live and p >= brave_threshold and _on("hubris"):
+		elif hit and p >= brave_threshold and _on("hubris"):
 			out.append(_call("hubris", shooter, "{subject} BET ON A %d%% BLANK AND LOST." % (100 - pct), [shooter]))
 
 	# Cold Feet mirrors Brave Blank: a blank was more likely, so the brave play was yourself.
@@ -116,15 +122,18 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if not at_self and not live and not cold_feet and not (sawed and _on("wasted_saw")) and _on("misfire"):
 		out.append(_call("misfire", shooter, "{subject} FIRED A BLANK AT SOMEONE ELSE.", [shooter]))
 
-	if live and not _blood_drawn:
+	if saved and _on("liquid_courage"):
+		out.append(_call("liquid_courage", shooter, "LIVE ROUND. LIQUID COURAGE KEPT {subject} STANDING.", [shooter]))
+
+	if hit and not _blood_drawn:
 		_blood_drawn = true
 		if _on("first_blood"):
 			out.append(_call("first_blood", target, "{subject} LOST THE FIRST CHARGE OF THE ROUND.", [target]))
 
-	if live and _on("took_a_live") and not (sawed and not at_self and _on("sawed_off")):
+	if hit and _on("took_a_live") and not (sawed and not at_self and _on("sawed_off")):
 		out.append(_call("took_a_live", target, "{subject} TOOK A LIVE ROUND.", [target]))
 
-	if live and shells.inverted_by.has(target) and _on("self_own"):
+	if hit and shells.inverted_by.has(target) and _on("self_own"):
 		out.append(_call("self_own", target, "{subject} INVERTED THAT SHELL. IT WAS LIVE.", [target]))
 
 	if _on("prophecy"):
@@ -138,7 +147,7 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 		if _on("untouchable"):
 			out.append(_handout("untouchable", shooter, "THREE BLANKS IN A ROW. {subject} HANDS OUT %s."))
 
-	if live and int(e.get("target_health_after", 1)) <= 0:
+	if hit and int(e.get("target_health_after", 1)) <= 0:
 		if _on("flatline"):
 			out.append(_call("flatline", target, "{subject} IS OUT OF CHARGES.", [target]))
 		if _on("last_rites"):
@@ -172,6 +181,14 @@ func _on_item(e: Dictionary) -> Array[Dictionary]:
 		ITEM_MOONSHINE:
 			if _on("moonshine"):
 				out.append(_call("moonshine", user, _moonshine_detail(e), [user]))
+		ITEM_LIQUID_COURAGE:
+			# Nobody drinks yet: the bill comes when it saves them. Tell the table it's coming.
+			if _on("liquid_courage"):
+				out.append(_call("liquid_courage", user, "{subject} IS FEELING BRAVE.", []))
+		ITEM_ROUND_ON_THE_HOUSE:
+			if _on("round_on_the_house"):
+				var healed := int(e.health) < int(e.max_health)
+				out.append(_call("round_on_the_house", user, "{subject} BUYS A ROUND%s." % (" AND GETS A CHARGE BACK" if healed else ""), _others(user)))
 		ITEM_PHONE:
 			shells.phone_call(user, int(e.get("phone_index", -1)), String(e.get("phone_shell", "")))
 		ITEM_INVERTER:

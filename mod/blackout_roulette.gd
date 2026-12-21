@@ -8,7 +8,7 @@
 ## to everyone over the game's own P2P channel. Clients only display. Nothing in the game's
 ## protocol changes, so players without the mod can still join (they just don't see calls).
 ##
-## New items (Moonshine) are different: everyone needs the mod to see and play them. Modded
+## New items (core/items.gd) are different: everyone needs the mod to see and play them. Modded
 ## clients tell the host they're here ("ack"); the host only hands items out once everyone in
 ## the lobby has (core/lobby.gd), and tells everyone whether items are on ("items").
 extends Node
@@ -26,7 +26,9 @@ const Hud = preload("game/hud.gd")
 const Autoplay = preload("game/autoplay.gd")
 const Lobby = preload("core/lobby.gd")
 const Moonshine = preload("core/moonshine.gd")
-const MoonshineItem = preload("game/items/moonshine_item.gd")
+const Items = preload("core/items.gd")
+const Courage = preload("core/courage.gd")
+const ItemInstaller = preload("game/items/item_installer.gd")
 const RulesMenu = preload("game/rules_menu.gd")
 
 ## Game script -> our subclass of it.
@@ -36,6 +38,7 @@ const HOOKS := {
 	"res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd": "game/hooks/item_interaction.gd",
 	"res://multiplayer/scripts/global scripts/MP_RoundManager.gd": "game/hooks/round_manager.gd",
 	"res://multiplayer/scripts/global scripts/MP_WinManager.gd": "game/hooks/win_manager.gd",
+	"res://multiplayer/scripts/global scripts/MP_GameStateManager.gd": "game/hooks/game_state.gd",
 }
 
 ## Seconds from the game event to the callout, so it lands with the animation.
@@ -58,9 +61,13 @@ var args := {}
 var hooks_ok := 0
 var last_activity_msec := 0
 
-## Items: installed on this machine, and (host's word) in play this match.
-var items_installed := false
+## Items: installed on this machine (keys, core/items.gd), and (host's word) in play this match.
+var items_installed: Array = []
 var items_on := false
+var _items_in_play: Array = [] # keys the host hands out this match
+## Who has Liquid Courage in them (every player tracks it; the host's copy decides).
+var courage := Courage.new()
+var _courage_round := -1
 var _items_reason := ""
 var _acks := {}           # host: steam id -> mod version of each modded client
 var _acked_by_host := false # client: the host has our ack
@@ -111,7 +118,7 @@ func _input(event: InputEvent) -> void:
 		if _match_rules.is_empty():
 			hud.show_note("No Blackout Roulette rules from the host yet.", 4.0)
 		else:
-			rules_menu.open_view(_match_rules, _match_threshold, _match_label)
+			rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play)
 	elif _in_lobby():
 		rules_menu.open_editor(settings)
 	else:
@@ -125,6 +132,9 @@ func report_load() -> void:
 	_touch()
 	_loads += 1
 	_refresh_names()
+	if table.round_index() != _courage_round:
+		_courage_round = table.round_index()
+		courage.clear()
 	if _loads <= 2:
 		debug_snapshots("table_load%d" % _loads, [0.2])
 	if not table.is_host():
@@ -141,13 +151,13 @@ func report_load() -> void:
 	})
 
 
-func report_shot(shooter: int, target: int, shell: String, sawed: bool) -> void:
+func report_shot(shooter: int, target: int, shell: String, sawed: bool, saved: bool = false) -> void:
 	_touch()
 	if not _refereeing():
 		return
 	var tp = table.props(target)
 	_host_event({
-		"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed,
+		"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed, "saved": saved,
 		"target_health_after": int(tp.health_current) if tp != null else 1,
 	})
 
@@ -171,10 +181,17 @@ func report_item(user_props, packet: Dictionary) -> void:
 	})
 
 
-## From the packet manager hook, for every packet the host sends or pipes to itself: rolls the
-## Moonshine outcome onto the game's item packet so every player applies the same result.
+## From the packet manager hook, for every packet the host sends or pipes to itself: stamps
+## the host's decisions on the game's packets so every player applies the same result. The
+## Moonshine roll goes on its item packet; whether Liquid Courage saves a shot on the shot.
 func stamp_item_packet(packet: Dictionary) -> void:
-	if not Moonshine.is_use_packet(packet) or packet.has(Moonshine.PACKET_KEY) or not table.is_host():
+	if not table.is_host():
+		return
+	if Courage.is_shoot_packet(packet) and not packet.has(Courage.PACKET_KEY):
+		if courage.stamp(packet):
+			log_line("liquid courage saves %s" % table.name_of(int(packet.shooter_socket_self)))
+		return
+	if not Moonshine.is_use_packet(packet) or packet.has(Moonshine.PACKET_KEY):
 		return
 	var p = table.props(int(packet.get("socket_number", -1)))
 	if p == null:
@@ -236,11 +253,13 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 			var me := int(table.steam().STEAM_ID)
 			_acked_by_host = me in dict.get("acked", []).map(func(i): return int(i))
 			var on := bool(dict.get("on", false))
-			if on != items_on or _items_reason == "":
-				log_line("host says items are %s: %s" % ["on" if on else "off", dict.get("reason", "")])
-				if on and not items_on:
-					hud.show_note("Moonshine is in the briefcase this match.", 6.0)
+			var keys: Array = dict.get("keys", []) if dict.get("keys", []) is Array else []
+			if on != items_on or _items_reason == "" or keys != _items_in_play:
+				log_line("host says items are %s: %s %s" % ["on" if on else "off", dict.get("reason", ""), keys])
+				if on and not keys.is_empty() and (not items_on or keys != _items_in_play):
+					hud.show_note(_in_the_briefcase(keys), 6.0)
 			items_on = on
+			_items_in_play = keys
 			_items_reason = String(dict.get("reason", ""))
 		"hello":
 			_hello_received = true
@@ -285,9 +304,9 @@ func _broadcast(alias: String, payload: Dictionary) -> void:
 
 # --- Items ---------------------------------------------------------------------------------
 
-## From game/items/moonshine_item.gd once this machine can show and play Moonshine.
-func on_items_installed() -> void:
-	items_installed = true
+## From game/items/item_installer.gd once this machine can show and play these items (keys).
+func on_items_installed(keys: Array) -> void:
+	items_installed = keys
 	if table.is_host():
 		_update_items()
 	else:
@@ -311,37 +330,51 @@ func _update_items() -> void:
 		return
 	var members: Array = table.steam().LOBBY_MEMBERS.map(func(m): return int(m.steam_id))
 	var d := Lobby.decide(settings.items, VERSION, int(table.steam().HOST_ID), members, _acks, bool(table.vars().mp_debugging))
-	var on: bool = d.items and items_installed
-	var reason: String = d.reason if items_installed else "Moonshine didn't install on the host"
-	if on != items_on or reason != _items_reason:
-		log_line("items %s: %s" % ["on" if on else "off", reason])
+	var keys: Array = items_installed.filter(func(k): return not k in settings.disabled_items)
+	if args.get("new-items") is String: # testing: --blackout-new-items=round_on_the_house,moonshine
+		keys = keys.filter(func(k): return k in String(args["new-items"]).split(","))
+	var on: bool = d.items and not keys.is_empty()
+	var reason: String = d.reason
+	if items_installed.is_empty():
+		reason = "the new items didn't install on the host"
+	elif keys.is_empty():
+		reason = "every new item is switched off in settings"
+	if on != items_on or reason != _items_reason or keys != _items_in_play:
+		log_line("items %s: %s %s" % ["on" if on else "off", reason, keys])
 	items_on = on
+	_items_in_play = keys if on else []
 	_items_reason = reason
 	_items_missing = d.missing + d.mismatched
 	var gs = table.game_state()
 	if gs != null:
 		for r in gs.MAIN_item_resource_array:
-			if r.id == Moonshine.ID:
-				r.distribution_enabled = on
-				if args.has("moonshine"): # testing: lots of it
-					r.max_amount_on_table = 3
-	_broadcast("items", {"on": on, "reason": reason, "acked": _acks.keys()})
+			var key := Items.key_of(int(r.id))
+			if key != "":
+				r.distribution_enabled = key in _items_in_play
+				if args.has("new-items"): # testing: lots of them
+					r.max_amount_on_table = 2
+	_broadcast("items", {"on": on, "reason": reason, "acked": _acks.keys(), "keys": _items_in_play})
 
 
 var _items_missing: Array = []
 
-## Host, at the first load: say why there's no Moonshine, if there isn't.
+## Host, at the first load: say which new items are in, or why there aren't any.
 func _note_items_for_host() -> void:
 	if items_on:
-		hud.show_note("Moonshine is in the briefcase this match.", 6.0)
+		hud.show_note(_in_the_briefcase(_items_in_play), 6.0)
 		return
 	if settings.items == Lobby.OFF:
 		return
 	var who: Array = _items_missing.map(func(id): return _member_name(int(id)))
-	var text := "No Moonshine this match: %s" % _items_reason
+	var text := "No new items this match: %s" % _items_reason
 	if not who.is_empty():
 		text += " (%s)" % ", ".join(who)
 	hud.show_note(text + ".", 10.0)
+
+
+static func _in_the_briefcase(keys: Array) -> String:
+	var names: Array = keys.map(func(k): return Items.label_of(k))
+	return "New in the briefcase this match: %s." % ", ".join(names)
 
 
 func _member_name(steam_id: int) -> String:
@@ -454,14 +487,17 @@ func _on_node_added(node: Node) -> void:
 		hud.names = {}
 		_hello_received = false
 		_loads = 0
-		items_installed = false
+		items_installed = []
 		items_on = false
+		_items_in_play = []
+		courage.clear()
+		_courage_round = -1
 		_items_reason = ""
 		_items_missing = []
 		_acks.clear()
 		_acked_by_host = false
 		_touch()
-		var installer := MoonshineItem.new()
+		var installer := ItemInstaller.new()
 		installer.mod = self
 		installer.table = table
 		node.add_child.call_deferred(installer)
@@ -510,7 +546,7 @@ func _start_bots() -> void:
 	if args.has("rounds"):
 		custom.number_of_rounds = clampi(int(args.rounds), 1, 3)
 	custom.skipping_intro = true
-	if args.has("moonshine"): # testing: the briefcase only holds Moonshine
+	if args.has("new-items"): # testing: the briefcase only holds our items
 		for r in custom.get("round_property_array", []):
 			for ip in r.get("item_properties", []):
 				ip.is_ingame = false
@@ -537,7 +573,7 @@ func _preview_rules_menu() -> void:
 	while _match_rules.is_empty():
 		await get_tree().create_timer(0.5).timeout
 	await get_tree().create_timer(6.0).timeout
-	rules_menu.open_view(_match_rules, _match_threshold, _match_label)
+	rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play)
 	await get_tree().create_timer(0.5).timeout
 	await hud._screenshot("rules_view")
 	rules_menu.close()
@@ -545,7 +581,7 @@ func _preview_rules_menu() -> void:
 
 # --- Helpers -------------------------------------------------------------------------------
 
-## Testing (--blackout-moonshine without screenshots): the slowest frame over a drink.
+## Testing (--blackout-new-items without screenshots): the slowest frame over a drink.
 func _measure_frames(name: String) -> void:
 	_worst_frame_ms = 0.0
 	var Liquid = load((get_script() as Script).resource_path.get_base_dir().path_join("game/fx/liquid.gd"))
@@ -565,15 +601,15 @@ func _process(delta: float) -> void:
 	_worst_frame_ms = maxf(_worst_frame_ms, delta * 1000.0)
 
 
-## Testing (--blackout-moonshine with --blackout-screenshots): screenshots at the given seconds
+## Testing (--blackout-new-items with --blackout-screenshots): screenshots at the given seconds
 ## from now, at most a few batches per match.
 var _snapshot_batches := 0
 var _worst_frame_ms := 0.0
 func debug_snapshots(name: String, at: Array) -> void:
-	if args.has("moonshine") and not args.has("screenshots"):
+	if args.has("new-items") and not args.has("screenshots"):
 		_measure_frames(name)
 		return
-	if not (args.has("moonshine") and args.has("screenshots")) or _snapshot_batches >= 8:
+	if not (args.has("new-items") and args.has("screenshots")) or _snapshot_batches >= 8:
 		return
 	_snapshot_batches += 1
 	var start := Time.get_ticks_msec()

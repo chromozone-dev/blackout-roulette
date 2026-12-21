@@ -1,6 +1,8 @@
 extends "res://tests/test_case.gd"
 
 const Moonshine = preload("res://mod/core/moonshine.gd")
+const Items = preload("res://mod/core/items.gd")
+const Courage = preload("res://mod/core/courage.gd")
 const Lobby = preload("res://mod/core/lobby.gd")
 const Referee = preload("res://mod/core/referee.gd")
 const Rules = preload("res://mod/core/rules.gd")
@@ -61,3 +63,81 @@ func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
 	ok("LOSES" in c.detail, c.detail)
 	c = find(Referee.new(Rules.casual()).handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": 0}), "moonshine")
 	eq(drinks_of(c), {0: "sip:3"}, "casual: 3 sips")
+
+
+func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
+	var ids := {}
+	for key in Items.ORDER:
+		var id := int(Items.CATALOG[key].id)
+		ok(not ids.has(id), "%s has its own id" % key)
+		ids[id] = key
+		ok(id < Items.SLOTS, "%s fits in the item counts" % key)
+		eq(Items.key_of(id), key, "key_of %d" % id)
+		ok(Rules.INFO.has(key), "%s has a drink rule" % key)
+		ok(Items.ITEM_HELP.has(key), "%s has menu help" % key)
+	eq(Items.CATALOG.size(), Items.ORDER.size(), "every item is in ORDER")
+	ok(not Items.is_ours(5), "beer isn't ours")
+
+
+func test_round_on_the_house_heals_one_up_to_the_cap() -> void:
+	eq(Items.house_heal(2, 4), 1, "+1")
+	eq(Items.house_heal(4, 4), 0, "already full")
+	eq(Items.house_heal(5, 4), 0, "over the cap (moonshine) stays")
+
+
+func _shot(shooter: int, target: int, shell: String) -> Dictionary:
+	return {"packet alias": "shoot user", "shooter_socket_self": shooter, "shooter_socket_target": target, "shooter_shell": shell}
+
+
+func test_courage_saves_one_self_inflicted_live() -> void:
+	var c := Courage.new()
+	c.drink(1)
+	var p := _shot(1, 2, "live")
+	ok(not c.stamp(p), "shooting someone else isn't saved")
+	ok(c.has(1), "and keeps the courage")
+	p = _shot(1, 1, "blank")
+	ok(not c.stamp(p), "a blank needs no saving")
+	ok(c.has(1), "and keeps the courage")
+	p = _shot(1, 1, "live")
+	ok(c.stamp(p), "a live at yourself is saved")
+	ok(Courage.saved(p), "the packet says so")
+	ok(not c.has(1), "courage spent")
+	ok(not c.stamp(p), "stamped once")
+	ok(not Courage.saved(_shot(2, 2, "live")), "unstamped packets aren't saved")
+	var q := _shot(2, 2, "live")
+	ok(not c.stamp(q), "no courage, no save")
+	eq(q.get(Courage.PACKET_KEY), false, "but it's stamped, so a second stamp can't change it")
+
+
+func test_courage_ends_with_the_round() -> void:
+	var c := Courage.new()
+	c.drink(0)
+	c.clear()
+	ok(not c.has(0), "gone")
+	ok(not c.stamp(_shot(0, 0, "live")), "not saved")
+
+
+func test_referee_courage_save_replaces_the_hit_rules() -> void:
+	var r := Referee.new(Rules.degenerate())
+	r.set_players([0, 1, 2])
+	r.handle({"type": "load", "lives": 3, "blanks": 1, "round_index": 0})
+	var drink := r.handle({"type": "item", "user": 1, "item": Items.LIQUID_COURAGE, "health": 2, "max_health": 4})
+	var c := find(drink, "liquid_courage")
+	ok(not c.is_empty(), "announced")
+	eq(c.drinks, [], "nobody drinks yet")
+	var calls := r.handle({"type": "shot", "shooter": 1, "target": 1, "shell": "live", "saved": true, "target_health_after": 2})
+	eq(drinks_of(find(calls, "liquid_courage")), {1: "shot:1"}, "the save costs a shot")
+	for rule in ["hubris", "took_a_live", "first_blood", "flatline", "last_rites"]:
+		ok(find(calls, rule).is_empty(), "no %s on a save" % rule)
+	calls = r.handle({"type": "shot", "shooter": 2, "target": 2, "shell": "live", "target_health_after": 1})
+	ok(not find(calls, "first_blood").is_empty(), "the first real hit is still first blood")
+
+
+func test_referee_round_on_the_house() -> void:
+	var r := Referee.new(Rules.standard())
+	r.set_players([0, 1, 2])
+	var c := find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 2, "max_health": 4}), "round_on_the_house")
+	eq(drinks_of(c), {1: "sip:2", 2: "sip:2"}, "everyone else drinks")
+	ok("CHARGE BACK" in c.detail, c.detail)
+	c = find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 4, "max_health": 4}), "round_on_the_house")
+	ok(not "CHARGE BACK" in c.detail, "full health: " + c.detail)

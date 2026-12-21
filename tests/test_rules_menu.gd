@@ -43,3 +43,14 @@ func test_view_is_read_only() -> void:
 	var buttons: Array = m._list.find_children("*", "Button", true, false)
 	ok(not buttons.is_empty() and buttons.all(func(b): return b.disabled), "every rule button is disabled")
 	m.free()
+
+
+func test_item_switches_save() -> void:
+	var s := Settings.new()
+	var m := _menu(s)
+	_button(m, "LIQUID COURAGE", 0).pressed.emit() # first match: the item row, above the drinks
+	eq(s.disabled_items, ["liquid_courage"], "switched off")
+	ok(not s.item_enabled("liquid_courage"), "off")
+	_button(m, "LIQUID COURAGE", 0).pressed.emit()
+	eq(s.disabled_items, [], "back on")
+	m.free()

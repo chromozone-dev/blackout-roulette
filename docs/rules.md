@@ -11,6 +11,8 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 | `misfire` | Misfire | Shoot someone else with a blank (unless Cold Feet or Wasted Saw already called it) | You | off | off | 2 sips |
 | `bottoms_up` | Bottoms Up | Use a beer (stolen ones too) | You | 3 sips | chug | chug |
 | `moonshine` | Moonshine | Drink the Moonshine (new item; only when everyone has the mod), good batch or bad | You | 3 sips | shot | shot |
+| `liquid_courage` | Liquid Courage | Your Liquid Courage (new item) saves you from a live you fired at yourself: no charge lost, drink instead. Drinking the flask is only announced | You | 3 sips | shot | shot |
+| `round_on_the_house` | Round on the House | Someone uses Round on the House (new item; they get a charge back) | Others | 1 sip | 2 sips | 3 sips |
 | `flatline` | Flatline | Lose your last charge | You | 3 sips | shot | chug |
 | `last_rites` | Last Rites | Someone loses their last charge | Others | off | off | 2 sips |
 | `took_a_live` | Took a Live | Get hit by a live round | You | off | off | 2 sips |
@@ -30,6 +32,18 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 | `closing_time` | Closing Time | The final round: every sip counts double | — | off | x2 | x2 |
 
 **Sober** is Standard with every drink turned into water (a chug or a shot becomes one sip of water).
+
+## New items
+
+Only when every player has the same mod version (see [settings.md](settings.md)).
+
+- **Moonshine**: 50% to regain 2 charges, otherwise lose 1. It can't take your last charge.
+- **Liquid Courage**: the next live round you fire at yourself this round costs no charge (you
+  still black out for a moment). It doesn't help when someone else shoots you, and it's gone at
+  the end of the round. You can't drink a second while the first is unspent. A save still counts
+  as a live for the odds, but not for Hubris, Took a Live, First Blood, Self-Own or Flatline.
+- **Round on the House**: regain 1 charge (up to what you started the round with); everyone
+  else drinks.
 
 ## What counts as "checked"
 

@@ -6,16 +6,15 @@
 ## rolls and stamps the result on the item packet so every player applies the same outcome.
 extends RefCounted
 
-const ID := 7
+const Items = preload("items.gd")
+
+const ID := Items.MOONSHINE
 ## Key the host adds to the game's "interact with item" packet. Players without the mod never
 ## see item 7 (items stay off unless everyone has the mod), and would ignore the key anyway.
 const PACKET_KEY := "blackout_moonshine"
 const GOOD_CHANCE := 0.5
 const GOOD := 2
 const BAD := -1
-
-const NAME := "MOONSHINE"
-const DESCRIPTION := "50% CHANCE TO REGAIN 2 CHARGES.\nIF NOT, LOSE 1. CAN'T KILL YOU.\nTAKE A SHOT EITHER WAY."
 
 
 ## The change in charges. `roll` is uniform in [0, 1). Never heals past `max_health` (the

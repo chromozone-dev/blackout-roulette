@@ -5,7 +5,9 @@
 #                                                    drive them with the debug keys
 #   ./tools/launch.ps1 -Bots -Autoplay -Rounds 1 -Quit -Wait
 #                                                    unattended test match; prints the mod log
-#   -Moonshine                                       testing: more Moonshine, and autoplay drinks it
+#   -NewItems                                        testing: the briefcase only holds our items (Moonshine,
+#                                                    Liquid Courage, Round on the House) and autoplay uses them
+#   -Flags new-items=round_on_the_house              the same with only the items named (keys in core/items.gd)
 #   -Flags no-liquid,liquid-swatches                 any other --blackout-* testing flags
 #   -Screenshots 8                                   save the first 8 callouts (and the final tab) to
 #                                                    %APPDATA%\Godot\app_userdata\Buckshot Roulette\screenshots
@@ -18,7 +20,7 @@ param(
     [int]$Seed = -1,
     [switch]$Quit,
     [int]$Screenshots = 0,
-    [switch]$Moonshine,
+    [switch]$NewItems,
     [switch]$Wait,
     [string[]]$Flags = @(),
     [int]$TimeoutSeconds = 900,
@@ -35,7 +37,7 @@ if ($Autoplay) { $modArgs += '--blackout-autoplay' }
 if ($Rounds -gt 0) { $modArgs += "--blackout-rounds=$Rounds" }
 if ($Seed -ge 0) { $modArgs += "--blackout-seed=$Seed" }
 if ($Quit) { $modArgs += '--blackout-quit' }
-if ($Moonshine) { $modArgs += '--blackout-moonshine' }
+if ($NewItems) { $modArgs += '--blackout-new-items' }
 if ($Screenshots -gt 0) { $modArgs += "--blackout-screenshots=$Screenshots" }
 foreach ($f in $Flags) { $modArgs += "--blackout-$f" }
 $argList = @()

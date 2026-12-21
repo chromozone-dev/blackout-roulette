@@ -5,19 +5,22 @@
 ##   {
 ##     "preset": "standard",            casual | standard | degenerate | sober
 ##     "brave_blank_threshold": 0.5,     Brave Blank needs the odds of a live above this
-##     "items": "auto",                  Moonshine: auto (only if everyone has the mod) | on | off
+##     "items": "auto",                  new items: auto (only if everyone has the mod) | on | off
+##     "disabled_items": ["moonshine"],  new items to leave out (keys in core/items.gd)
 ##     "rules": { "flatline": {"kind": "chug"}, "last_rites": {"enabled": true} }
 ##   }
 extends RefCounted
 
 const Rules = preload("../core/rules.gd")
 const Lobby = preload("../core/lobby.gd")
+const Items = preload("../core/items.gd")
 
 const PATH := "user://blackout_roulette.json"
 
 var preset := "standard"
 var brave_blank_threshold := 0.5
 var items := Lobby.AUTO
+var disabled_items: Array = []
 var overrides := {}
 var error := ""
 
@@ -39,9 +42,22 @@ static func load_or_create():
 		s.brave_blank_threshold = float(t)
 	if data.get("items", "") in Lobby.MODES:
 		s.items = data.items
+	if data.get("disabled_items", null) is Array:
+		s.disabled_items = data.disabled_items.filter(func(k): return Items.CATALOG.has(k))
 	if data.get("rules", null) is Dictionary:
 		s.overrides = data.rules
 	return s
+
+
+func item_enabled(key: String) -> bool:
+	return not key in disabled_items
+
+
+func toggle_item(key: String) -> void:
+	if key in disabled_items:
+		disabled_items.erase(key)
+	else:
+		disabled_items.append(key)
 
 
 func rules() -> Dictionary:
@@ -61,5 +77,6 @@ func save() -> void:
 		"preset": preset,
 		"brave_blank_threshold": brave_blank_threshold,
 		"items": items,
+		"disabled_items": disabled_items,
 		"rules": overrides,
 	}, "  "))

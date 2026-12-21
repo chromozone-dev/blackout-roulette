@@ -16,3 +16,6 @@ assets/build/
 
 # Release zips (tools/package.ps1)
 dist/
+
+# Python bytecode from the asset scripts
+__pycache__/

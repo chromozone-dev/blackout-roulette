@@ -14,9 +14,9 @@
 ./tools/launch.ps1 -Install -Bots        # local match vs 3 bots, no lobby
 ./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait
                                          # unattended test match; prints the mod log
-./tools/launch.ps1 -Install -Bots -Autoplay -Moonshine -Screenshots 1 -Wait
-                                         # Moonshine-only briefcase; screenshots of each drink
-./tools/build-assets.ps1                 # rebuild mod/assets/moonshine.glb (Blender, Pillow)
+./tools/launch.ps1 -Install -Bots -Autoplay -NewItems -Screenshots 1 -Wait
+                                         # only our items in the briefcase; screenshots of each drink
+./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
 ```
@@ -52,26 +52,30 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
 
 - `override.cfg` next to the exe adds an autoload, `mod/blackout_roulette.gd`. Godot reads
   `override.cfg` at startup, so the game files themselves are never modified.
-- On startup the mod swaps five of the game's multiplayer scripts for subclasses
+- On startup the mod swaps six of the game's multiplayer scripts for subclasses
   (`mod/game/hooks/`, via `take_over_path`). They report shots, item use, loads, round wins and the
   end of the match, then call the original code.
 - `mod/core/` is the referee, pure GDScript with no game nodes. It works out each player's odds
   and what they know (magnifying glass, burner phone, inverters), and turns events into calls.
   It's unit-tested in `tests/`.
-- **Moonshine** takes the game's unused item slot 7 (singleplayer's expired medicine, which
-  multiplayer ships but never hands out, and which has no multiplayer animations).
-  `mod/game/items/moonshine_item.gd` builds everything at runtime from the beer: the table scene,
-  the hand props and the use animations (the beer's, minus the shotgun rack). The host rolls
-  the outcome and stamps it on the game's own item packet, so every player applies the same one.
+- **New items** are listed in `mod/core/items.gd`. Moonshine takes the game's unused item slot 7
+  (singleplayer's expired medicine, which multiplayer ships but never hands out); Liquid Courage
+  and Round on the House get new ids 11 and 12. The game sizes most per-id arrays from its item
+  list, which the installer extends; the game-state hook widens the one fixed-size array.
+  `mod/game/items/drink_item.gd` builds each item at runtime from the beer: the table scene, the
+  hand props and the use animations (the beer's, minus the shotgun rack). Anything random or
+  hidden is decided by the host and stamped on the game's own packets, so every player applies
+  the same result: the Moonshine roll on the item packet, a Liquid Courage save on the shot.
 - **Sloshing liquid** (`mod/game/fx/liquid.gd`, math in `mod/core/liquid_math.gd`): the
   liquid mesh fills the whole container and a shader cuts it off at a surface plane, drawing
   the inside faces seen through the cut as the liquid's top. A damped spring tilts that plane
   when the container accelerates, and its height is chosen so the amount stays the same at any
   tilt. `fill` is animated to drain it. Any container works: give its mesh a material named
   `liquid` that fills the inside, then `Liquid.new().pour_into(mesh_instance, Liquid.material(...), fill)`.
-- **Assets:** `assets/src/` holds the scripts that make the model: `moonshine_textures.py`
-  (Pillow: label and lid) and `moonshine_model.py` (headless Blender: the jar, GLB export, a
-  preview render and `assets/build/moonshine.blend` to open and tweak by hand).
+- **Assets:** `assets/src/` holds the scripts that make the models: `<model>_textures.py`
+  (Pillow) and `<model>_model.py` (headless Blender: the model, GLB export, a preview render and
+  `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask)
+  and `house` (the tray and shot glass). `blender_kit.py` and `texkit.py` hold the shared parts.
 - `mod/game/table.gd` is the only place that knows the game's node layout. After a game update,
   check it, the hook targets in `blackout_roulette.gd`, and the method signatures in `hooks/`.
 
@@ -79,9 +83,9 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
 mod/
   blackout_roulette.gd   autoload: hooks, host refereeing, networking, match lifecycle
   core/                  rules engine (drinks, rules + presets, shell tracker, referee, tab),
-                         moonshine (the roll), lobby (are items on?)
+                         items (the catalog), moonshine (the roll), courage, lobby (are items on?)
   game/                  game-bound: table (game access), hud, settings, autoplay, hooks/, items/
-  assets/moonshine.glb   built by tools/build-assets.ps1
+  assets/*.glb           built by tools/build-assets.ps1
 assets/src/              Blender and Pillow scripts for the models
 tests/                   unit tests (Godot 4.1.1 headless)
 tools/                   install, uninstall, launch, test, package, get-godot, build-assets

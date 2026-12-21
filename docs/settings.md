@@ -1,7 +1,7 @@
 # Host settings
 
 Press **F1** in the multiplayer lobby to change your rules: the preset,
-Moonshine, the Brave Blank odds, and every rule's drink. Changes save as you go and apply to
+the new items, the Brave Blank odds, and every rule's drink. Changes save as you go and apply to
 the matches you host. In a match, F1 shows the host's rules for that match, read-only.
 
 The menu writes the file below, which you can also edit by hand.
@@ -14,6 +14,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
   "preset": "standard",
   "brave_blank_threshold": 0.5,
   "items": "auto",
+  "disabled_items": ["round_on_the_house"],
   "rules": {
     "flatline": { "kind": "chug" },
     "last_rites": { "enabled": true, "count": 2 }
@@ -25,8 +26,10 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 `enabled`, `kind` (`sip`, `shot`, `chug`, `finish`, `water`) and `count`. Rule ids are in
 [rules.md](rules.md).
 
-`items` is `auto` (Moonshine only when every player has the same mod version), `off`, or `on`
-(always, even if someone seems to be missing the mod: their game will break when someone drinks).
+`items` is `auto` (new items only when every player has the same mod version), `off`, or `on`
+(always, even if someone seems to be missing the mod: their game will break when someone uses
+one). `disabled_items` leaves single items out of the briefcase: `moonshine`, `liquid_courage`,
+`round_on_the_house`.
 
 ## Game folder
 
