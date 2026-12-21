@@ -1,0 +1,31 @@
+# Blackout Roulette
+
+**Last Call**, a drinking-game mode for **Buckshot Roulette** multiplayer (v2.2.0.6).
+
+The mod tracks the real odds and what each player knows, and calls out who drinks the moment it
+happens, on everyone's screen. Hold **Tab** for the match's bar tab.
+
+- **House rules:** Brave Blank (beat the odds on yourself, everyone else drinks), Bottoms Up
+  (beer = chug), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
+- **Moonshine**, a new item: 50% to regain 2 charges, otherwise lose 1. A shot either way.
+- **Presets:** Casual, Standard, Degenerate, Sober.
+- **The host referees.** Friends without the mod can still join; they just don't see calls.
+  New items only appear when every player has the same mod version.
+
+## Install (every player)
+
+Windows, Buckshot Roulette on Steam:
+
+```powershell
+./tools/install.ps1      # copies the mod into the game folder and adds override.cfg
+./tools/uninstall.ps1    # removes both
+```
+
+Then launch the game from Steam as usual. A **LAST CALL** card names the host's rules when a
+match starts. Game not in a Steam library? See [docs/settings.md](docs/settings.md#game-folder).
+
+## More
+
+- [docs/rules.md](docs/rules.md): every rule and what each preset does
+- [docs/settings.md](docs/settings.md): the host's settings file
+- [docs/development.md](docs/development.md): tests, bot matches, how the mod works

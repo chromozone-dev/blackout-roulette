@@ -1,0 +1,15 @@
+# Godot 4.1.1 downloaded by tools/get-godot.ps1
+.tools/
+
+# Godot editor/import cache for the dev project
+.godot/
+*.import
+
+# Machine-specific settings (see docs/settings.md)
+local.json
+
+# Never commit the game's files or decompiled code
+**/_buckshot-reference/
+
+# Built by tools/build-assets.ps1 (the .glb in mod/assets is committed)
+assets/build/

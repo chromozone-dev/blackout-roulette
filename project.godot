@@ -1,0 +1,12 @@
+; Dev project so the repo opens in Godot 4.1.1 (the game's engine version) and the tests can run.
+; The mod itself is mod/; it is loaded by the game through override.cfg, not exported from here.
+
+config_version=5
+
+[application]
+
+config/name="Blackout Roulette (dev)"
+
+[editor]
+
+run/main_run_args=""

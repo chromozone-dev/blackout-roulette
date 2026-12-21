@@ -1,0 +1,531 @@
+## Blackout Roulette: the "Last Call" drinking-game mode for Buckshot Roulette multiplayer.
+##
+## Loaded by the game as an autoload named BlackoutRoulette, through an override.cfg next to
+## the game's exe (tools/install.ps1 writes it). On startup it swaps a few of the game's
+## multiplayer scripts for subclasses (game/hooks) that report what happens at the table.
+##
+## The host referees: it turns those reports into drink calls (core/referee.gd) and sends them
+## to everyone over the game's own P2P channel. Clients only display. Nothing in the game's
+## protocol changes, so players without the mod can still join (they just don't see calls).
+##
+## New items (Moonshine) are different: everyone needs the mod to see and play them. Modded
+## clients tell the host they're here ("ack"); the host only hands items out once everyone in
+## the lobby has (core/lobby.gd), and tells everyone whether items are on ("items").
+extends Node
+
+const VERSION := "0.2.0"
+const GAME_VERSION := "v2.2.0.6"
+const PACKET_CATEGORY := "BlackoutRoulette"
+
+const Referee = preload("core/referee.gd")
+const Tab = preload("core/tab.gd")
+const Rules = preload("core/rules.gd")
+const Table = preload("game/table.gd")
+const Settings = preload("game/settings.gd")
+const Hud = preload("game/hud.gd")
+const Autoplay = preload("game/autoplay.gd")
+const Lobby = preload("core/lobby.gd")
+const Moonshine = preload("core/moonshine.gd")
+const MoonshineItem = preload("game/items/moonshine_item.gd")
+
+## Game script -> our subclass of it.
+const HOOKS := {
+	"res://multiplayer/scripts/MP_PacketManager.gd": "game/hooks/packet_manager.gd",
+	"res://multiplayer/scripts/user scripts/MP_ShotgunInteraction.gd": "game/hooks/shotgun_interaction.gd",
+	"res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd": "game/hooks/item_interaction.gd",
+	"res://multiplayer/scripts/global scripts/MP_RoundManager.gd": "game/hooks/round_manager.gd",
+	"res://multiplayer/scripts/global scripts/MP_WinManager.gd": "game/hooks/win_manager.gd",
+}
+
+## Seconds from the game event to the callout, so it lands with the animation.
+const DELAY := {"load": 1.0, "shot": 0.5, "item": 2.4, "jam": 1.2, "round_won": 2.0}
+
+const LOG_PATH := "user://blackout_roulette.log"
+
+var table: Table
+var settings: Settings
+var referee: Referee
+var tab: Tab = Tab.new()
+var hud: Hud
+var args := {}
+var hooks_ok := 0
+var last_activity_msec := 0
+
+## Items: installed on this machine, and (host's word) in play this match.
+var items_installed := false
+var items_on := false
+var _items_reason := ""
+var _acks := {}           # host: steam id -> mod version of each modded client
+var _acked_by_host := false # client: the host has our ack
+var rng := RandomNumberGenerator.new()
+
+var _log: FileAccess
+var _hello_received := false
+var _loads := 0
+
+
+func _enter_tree() -> void:
+	_log = FileAccess.open(LOG_PATH, FileAccess.WRITE)
+	args = _parse_args()
+	log_line("Blackout Roulette %s starting (built for Buckshot Roulette %s)" % [VERSION, GAME_VERSION])
+	_install_hooks()
+
+
+func _ready() -> void:
+	table = Table.new(get_tree())
+	settings = Settings.load_or_create()
+	if settings.error != "":
+		log_line(settings.error)
+	log_line("rules: %s preset, brave blank above %d%%" % [settings.preset, roundi(settings.brave_blank_threshold * 100)])
+	hud = Hud.new()
+	hud.tab_source = tab
+	add_child(hud)
+	if args.has("screenshots"):
+		hud.screenshots_left = 8 if args.screenshots is bool else int(args.screenshots)
+		hud.screenshot_tab = true
+	if args.has("seed"):
+		rng.seed = hash(str(args.seed))
+	get_tree().node_added.connect(_on_node_added)
+	if args.has("bots"):
+		_start_bots()
+
+
+# --- Reports from the hooks (every client calls these; only the host referees) -----------------
+
+func report_load() -> void:
+	_touch()
+	_loads += 1
+	_refresh_names()
+	if _loads <= 2:
+		debug_snapshots("table_load%d" % _loads, [0.2])
+	if not table.is_host():
+		if _loads == 1:
+			_warn_if_host_unmodded()
+		return
+	if referee == null:
+		_start_referee()
+		_note_items_for_host()
+	var counts: Array[int] = table.visible_counts()
+	_host_event({
+		"type": "load", "lives": counts[0], "blanks": counts[1],
+		"round_index": table.round_index(), "final_round": table.is_final_round(),
+	})
+
+
+func report_shot(shooter: int, target: int, shell: String, sawed: bool) -> void:
+	_touch()
+	if not _refereeing():
+		return
+	var tp = table.props(target)
+	_host_event({
+		"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed,
+		"target_health_after": int(tp.health_current) if tp != null else 1,
+	})
+
+
+func report_item(user_props, packet: Dictionary) -> void:
+	_touch()
+	if not _refereeing():
+		return
+	var item := int(packet.item_id)
+	var user := int(packet.socket_number)
+	_host_event({
+		"type": "item", "user": user, "item": item,
+		"stolen_from": int(packet.item_socket_number) if packet.get("stealing_item", false) else -1,
+		"chamber": String(packet.get("current_shell_in_chamber", "")),
+		"health": int(user_props.health_current), "max_health": int(user_props.health_on_round_start),
+		"phone_index": _to_int(packet.get("phone_verbal_index", -1)),
+		"phone_shell": String(packet.get("phone_verbal_shell", "")),
+		"next_socket": table.next_turn_socket(user) if item == Referee.ITEM_REMOTE else -1,
+		"moonshine_delta": Moonshine.delta_of(packet),
+		"moonshine_good": Moonshine.good_of(packet),
+	})
+
+
+## From the packet manager hook, for every packet the host sends or pipes to itself: rolls the
+## Moonshine outcome onto the game's item packet so every player applies the same result.
+func stamp_item_packet(packet: Dictionary) -> void:
+	if not Moonshine.is_use_packet(packet) or packet.has(Moonshine.PACKET_KEY) or not table.is_host():
+		return
+	var p = table.props(int(packet.get("socket_number", -1)))
+	if p == null:
+		return
+	Moonshine.stamp(packet, int(p.health_current), int(p.health_on_round_start), rng.randf())
+	log_line("moonshine for %s: %+d" % [table.name_of(int(packet.socket_number)), Moonshine.delta_of(packet)])
+
+
+func report_jam(user: int, target: int) -> void:
+	_touch()
+	if _refereeing():
+		_host_event({"type": "jam", "user": user, "target": target})
+
+
+func report_round_won(winner: int) -> void:
+	_touch()
+	if not _refereeing():
+		return
+	var wp = table.props(winner)
+	if wp == null:
+		return
+	_host_event({
+		"type": "round_won", "winner": winner,
+		"health": int(wp.health_current), "max_health": int(wp.health_on_round_start),
+	})
+
+
+func on_match_end() -> void:
+	_touch()
+	_refresh_names()
+	var lines: Array[String] = []
+	for s in tab.ranking(table.sockets()):
+		lines.append("%s: %s" % [table.name_of(s), tab.summary(s) if tab.summary(s) != "" else "clean"])
+	log_line("match over. the tab: " + "; ".join(lines))
+	get_tree().create_timer(8.5).timeout.connect(func(): hud.pin_tab(16.0))
+	if args.has("quit"):
+		get_tree().create_timer(14.0).timeout.connect(func():
+			log_line("quitting after the match (--blackout-quit)")
+			get_tree().quit())
+
+
+# --- Network -------------------------------------------------------------------------------
+
+## From the packet manager hook: the host's calls and item status (on clients), and clients'
+## acks (on the host). `sender` is the Steam id it came from (meaningless for local pipes).
+func receive_packet(dict: Dictionary, sender: int = 0) -> void:
+	_touch()
+	match String(dict.get("packet alias", "")):
+		"ack":
+			if table.is_host() and sender != 0 and int(dict.get("steam_id", 0)) == sender:
+				var first := not _acks.has(sender)
+				_acks[sender] = String(dict.get("version", "?"))
+				if first:
+					log_line("%s has Blackout Roulette %s" % [_member_name(sender), _acks[sender]])
+				_update_items()
+		"items":
+			if table.is_host():
+				return
+			var me := int(table.steam().STEAM_ID)
+			_acked_by_host = me in dict.get("acked", []).map(func(i): return int(i))
+			var on := bool(dict.get("on", false))
+			if on != items_on or _items_reason == "":
+				log_line("host says items are %s: %s" % ["on" if on else "off", dict.get("reason", "")])
+				if on and not items_on:
+					hud.show_note("Moonshine is in the briefcase this match.", 6.0)
+			items_on = on
+			_items_reason = String(dict.get("reason", ""))
+		"hello":
+			_hello_received = true
+			_refresh_names()
+			log_line("host runs Blackout Roulette %s, %s rules" % [dict.get("version", "?"), dict.get("preset", "?")])
+			_show_banner(String(dict.get("preset", "standard")))
+		"call":
+			_apply_call(dict.get("call", {}))
+
+
+## Client to host. The host reads it in its packet manager hook like any other packet.
+func _send_to_host(alias: String, payload: Dictionary) -> void:
+	var packets = table.packets()
+	if packets == null:
+		return
+	var dict := {
+		"packet category": PACKET_CATEGORY,
+		"packet alias": alias,
+		"sent_from": "client",
+		"packet_id": -1,
+	}
+	dict.merge(payload)
+	packets.send_p2p_packet(int(table.steam().HOST_ID), dict)
+
+
+func _broadcast(alias: String, payload: Dictionary) -> void:
+	var packets = table.packets()
+	if packets == null:
+		return
+	var dict := {
+		"packet category": PACKET_CATEGORY,
+		"packet alias": alias,
+		"sent_from": "host",
+		"packet_id": -1,
+	}
+	dict.merge(payload)
+	packets.send_p2p_packet(0, dict) # does nothing in bot mode (no peers)
+
+
+# --- Items ---------------------------------------------------------------------------------
+
+## From game/items/moonshine_item.gd once this machine can show and play Moonshine.
+func on_items_installed() -> void:
+	items_installed = true
+	if table.is_host():
+		_update_items()
+	else:
+		_ack_until_heard()
+
+
+## Client: tell the host we're here until it confirms (packets can beat the host's scene load).
+func _ack_until_heard() -> void:
+	for i in 20:
+		if _acked_by_host or not table.in_match():
+			return
+		_send_to_host("ack", {"version": VERSION, "steam_id": int(table.steam().STEAM_ID)})
+		await get_tree().create_timer(1.5).timeout
+	if not _acked_by_host:
+		log_line("the host never confirmed our ack (it may not have the mod)")
+
+
+## Host: decide, apply to the item pool, tell everyone.
+func _update_items() -> void:
+	if not table.is_host() or not table.in_match():
+		return
+	var members: Array = table.steam().LOBBY_MEMBERS.map(func(m): return int(m.steam_id))
+	var d := Lobby.decide(settings.items, VERSION, int(table.steam().HOST_ID), members, _acks, bool(table.vars().mp_debugging))
+	var on: bool = d.items and items_installed
+	var reason: String = d.reason if items_installed else "Moonshine didn't install on the host"
+	if on != items_on or reason != _items_reason:
+		log_line("items %s: %s" % ["on" if on else "off", reason])
+	items_on = on
+	_items_reason = reason
+	_items_missing = d.missing + d.mismatched
+	var gs = table.game_state()
+	if gs != null:
+		for r in gs.MAIN_item_resource_array:
+			if r.id == Moonshine.ID:
+				r.distribution_enabled = on
+				if args.has("moonshine"): # testing: lots of it
+					r.max_amount_on_table = 3
+	_broadcast("items", {"on": on, "reason": reason, "acked": _acks.keys()})
+
+
+var _items_missing: Array = []
+
+## Host, at the first load: say why there's no Moonshine, if there isn't.
+func _note_items_for_host() -> void:
+	if items_on:
+		hud.show_note("Moonshine is in the briefcase this match.", 6.0)
+		return
+	if settings.items == Lobby.OFF:
+		return
+	var who: Array = _items_missing.map(func(id): return _member_name(int(id)))
+	var text := "No Moonshine this match: %s" % _items_reason
+	if not who.is_empty():
+		text += " (%s)" % ", ".join(who)
+	hud.show_note(text + ".", 10.0)
+
+
+func _member_name(steam_id: int) -> String:
+	for p in table.all_props():
+		if int(p.user_id) == steam_id:
+			return String(p.user_name)
+	return str(steam_id)
+
+
+# --- Refereeing (host) ---------------------------------------------------------------------
+
+func _refereeing() -> bool:
+	return referee != null and table.is_host()
+
+
+func _start_referee() -> void:
+	referee = Referee.new(settings.rules(), settings.brave_blank_threshold)
+	referee.set_players(table.sockets())
+	log_line("refereeing %d players with %s rules" % [table.sockets().size(), settings.preset])
+	_broadcast("hello", {"version": VERSION, "preset": settings.preset})
+	_show_banner(settings.preset)
+
+
+func _host_event(event: Dictionary) -> void:
+	referee.set_players(table.sockets())
+	var calls: Array[Dictionary] = referee.handle(event)
+	log_line("event %s -> %s" % [JSON.stringify(event), str(calls.map(func(c): return c.rule))])
+	for call in calls:
+		call["delay"] = float(DELAY.get(event.type, 0.5))
+		_broadcast("call", {"call": call})
+		_apply_call(call)
+
+
+# --- Presentation (everyone) ---------------------------------------------------------------
+
+func _apply_call(call: Dictionary) -> void:
+	if call.is_empty():
+		return
+	tab.add_call(call)
+	var who: Array = call.get("drinks", []).map(func(d): return "%s %s %d" % [table.name_of(int(d.socket)), d.kind, int(d.count)])
+	log_line("CALL %s (%s): %s" % [call.rule, String(call.get("detail", "")).replace("{subject}", table.name_of(int(call.get("subject", -1)))), ", ".join(who)])
+	var delay := float(call.get("delay", 0.0))
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(func(): hud.show_call(call))
+	else:
+		hud.show_call(call)
+
+
+func _show_banner(preset: String) -> void:
+	hud.show_call({
+		"rule": "banner", "title": "LAST CALL", "subject": -1, "drinks": [], "handout": {},
+		"detail": "BLACKOUT ROULETTE · %s RULES\nHOLD TAB TO SEE THE TAB" % preset.to_upper(),
+	})
+
+
+func _warn_if_host_unmodded() -> void:
+	await get_tree().create_timer(8.0).timeout
+	if not _hello_received and table.in_match():
+		log_line("no hello from the host: they aren't running Blackout Roulette")
+		hud.show_note("The host isn't running Blackout Roulette, so there are no drink calls this match.", 10.0)
+
+
+func _refresh_names() -> void:
+	var names := {}
+	for s in table.sockets():
+		names[s] = table.name_of(s)
+	hud.names = names
+	hud.local_socket = table.local_socket()
+
+
+# --- Match lifecycle -----------------------------------------------------------------------
+
+func _on_node_added(node: Node) -> void:
+	if node.name == "mp_main" and node.get_parent() == get_tree().root:
+		log_line("multiplayer match scene loaded")
+		referee = null
+		tab.clear()
+		hud.clear()
+		hud.names = {}
+		_hello_received = false
+		_loads = 0
+		items_installed = false
+		items_on = false
+		_items_reason = ""
+		_items_missing = []
+		_acks.clear()
+		_acked_by_host = false
+		_touch()
+		var installer := MoonshineItem.new()
+		installer.mod = self
+		installer.table = table
+		node.add_child.call_deferred(installer)
+		if args.has("autoplay"):
+			var bot := Autoplay.new()
+			bot.mod = self
+			bot.table = table
+			node.add_child.call_deferred(bot)
+		if args.has("dump"):
+			var dev = load((get_script() as Script).resource_path.get_base_dir().path_join("game/devtools.gd")).new()
+			dev.mod = self
+			dev.table = table
+			node.add_child.call_deferred(dev)
+
+
+# --- Hooks ---------------------------------------------------------------------------------
+
+func _install_hooks() -> void:
+	var base := (get_script() as Script).resource_path.get_base_dir()
+	for target in HOOKS:
+		var original = load(target)
+		if original == null:
+			log_line("HOOK FAILED %s: the game doesn't have this script (game update?)" % target)
+			continue
+		var hook = load(base.path_join(HOOKS[target]))
+		if hook == null or not (hook as GDScript).can_instantiate():
+			log_line("HOOK FAILED %s: %s didn't compile (see godot.log)" % [target, HOOKS[target]])
+			continue
+		hook.take_over_path(target)
+		hooks_ok += 1
+	log_line("hooks: %d/%d installed" % [hooks_ok, HOOKS.size()])
+
+
+# --- Bot mode (testing) ---------------------------------------------------------------------
+
+## --blackout-bots: the game's own debug mode. A local match against three bots (RAM, CROM,
+## BIT), no Steam lobby. Bots only move when told: with --blackout-autoplay the mod plays every
+## seat; without it use the game's debug keys.
+func _start_bots() -> void:
+	var gv = get_node("/root/GlobalVariables")
+	var gs = get_node("/root/GlobalSteam")
+	gv.mp_debugging = true
+	gv.mp_debug_keys_enabled = true
+	gs.STEAM_ID = 1234
+	var custom: Dictionary = gv.debug_match_customization.duplicate(true)
+	if args.has("rounds"):
+		custom.number_of_rounds = clampi(int(args.rounds), 1, 3)
+	custom.skipping_intro = true
+	if args.has("moonshine"): # testing: the briefcase only holds Moonshine
+		for r in custom.get("round_property_array", []):
+			for ip in r.get("item_properties", []):
+				ip.is_ingame = false
+	gv.active_match_customization_dictionary = custom
+	gv.debug_round_index_to_end_game_at = int(custom.number_of_rounds) - 1
+	log_line("bot mode: %d round(s)%s" % [custom.number_of_rounds, ", autoplay" if args.has("autoplay") else ""])
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().change_scene_to_file("res://multiplayer/scenes/mp_main.tscn")
+
+
+# --- Helpers -------------------------------------------------------------------------------
+
+## Testing (--blackout-moonshine without screenshots): the slowest frame over a drink.
+func _measure_frames(name: String) -> void:
+	_worst_frame_ms = 0.0
+	var Liquid = load((get_script() as Script).resource_path.get_base_dir().path_join("game/fx/liquid.gd"))
+	Liquid.busy_usec = 0
+	Liquid.busy_updates = 0
+	var liquids := get_tree().root.find_children("liquid", "", true, false).size()
+	var frames := Engine.get_process_frames()
+	var start := Time.get_ticks_msec()
+	await get_tree().create_timer(2.3).timeout
+	var secs := (Time.get_ticks_msec() - start) / 1000.0
+	var n := Engine.get_process_frames() - frames
+	log_line("perf %s: %.0f fps, slowest frame %.1f ms; %d liquids, %.3f ms/frame in them, %d updates" % [
+		name, n / secs, _worst_frame_ms, liquids, Liquid.busy_usec / 1000.0 / maxi(n, 1), Liquid.busy_updates])
+
+
+func _process(delta: float) -> void:
+	_worst_frame_ms = maxf(_worst_frame_ms, delta * 1000.0)
+
+
+## Testing (--blackout-moonshine with --blackout-screenshots): screenshots at the given seconds
+## from now, at most a few batches per match.
+var _snapshot_batches := 0
+var _worst_frame_ms := 0.0
+func debug_snapshots(name: String, at: Array) -> void:
+	if args.has("moonshine") and not args.has("screenshots"):
+		_measure_frames(name)
+		return
+	if not (args.has("moonshine") and args.has("screenshots")) or _snapshot_batches >= 8:
+		return
+	_snapshot_batches += 1
+	var start := Time.get_ticks_msec()
+	for t in at:
+		await get_tree().create_timer(maxf(float(t) - (Time.get_ticks_msec() - start) / 1000.0, 0.0)).timeout
+		hud._screenshot("%s_%.1f" % [name, float(t)])
+
+func log_line(msg: String) -> void:
+	var line := "[%s] %s" % [Time.get_time_string_from_system(), msg]
+	print("[BlackoutRoulette] ", msg)
+	if _log != null:
+		_log.store_line(line)
+		_log.flush()
+
+
+func _touch() -> void:
+	last_activity_msec = Time.get_ticks_msec()
+
+
+## --blackout-bots --blackout-autoplay --blackout-quit --blackout-rounds=1 --blackout-seed=7
+## (after a bare "--" on the command line, or anywhere).
+static func _parse_args() -> Dictionary:
+	var out := {}
+	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if not a.begins_with("--blackout-"):
+			continue
+		var kv: PackedStringArray = a.trim_prefix("--blackout-").split("=", true, 1)
+		out[kv[0]] = kv[1] if kv.size() > 1 else true
+	return out
+
+
+static func _to_int(v) -> int:
+	if v is int:
+		return v
+	if v is float:
+		return int(v)
+	if v is String and v.is_valid_int():
+		return v.to_int()
+	return -1

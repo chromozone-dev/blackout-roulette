@@ -1,0 +1,194 @@
+extends "res://tests/test_case.gd"
+
+const Referee = preload("res://mod/core/referee.gd")
+const Rules = preload("res://mod/core/rules.gd")
+
+
+func ref(preset: String = "standard", lives: int = 2, blanks: int = 1, final_round: bool = false) -> Referee:
+	var r := Referee.new(Rules.preset(preset))
+	r.set_players([0, 1, 2, 3])
+	r.handle({"type": "load", "lives": lives, "blanks": blanks, "round_index": 0, "final_round": final_round})
+	return r
+
+
+func shot(r: Referee, shooter: int, target: int, shell: String, sawed := false, health_after := 2) -> Array:
+	return r.handle({"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed, "target_health_after": health_after})
+
+
+func item(r: Referee, user: int, id: int, chamber := "live", extra := {}) -> Array:
+	var e := {"type": "item", "user": user, "item": id, "stolen_from": -1, "chamber": chamber,
+		"health": 2, "max_health": 4, "phone_index": -1, "phone_shell": "", "next_socket": -1}
+	e.merge(extra, true)
+	return r.handle(e)
+
+
+# --- Brave Blank (house rule) -------------------------------------------------------------
+
+func test_brave_blank_everyone_else_drinks() -> void:
+	var r := ref("standard", 2, 1) # 67% live
+	var calls := shot(r, 1, 1, "blank")
+	var c := find(calls, "brave_blank")
+	ok(not c.is_empty(), "brave blank called")
+	eq(drinks_of(c), {0: "sip:1", 2: "sip:1", 3: "sip:1"}, "everyone but the shooter")
+	ok(String(c.detail).contains("67%"), "detail shows the odds: " + String(c.detail))
+
+
+func test_no_brave_blank_at_even_odds() -> void:
+	var r := ref("standard", 1, 1)
+	eq(rules_of(shot(r, 1, 1, "blank")), [], "50% isn't more likely than not")
+
+
+func test_no_brave_blank_after_a_magnifier() -> void:
+	var r := ref("standard", 2, 1)
+	item(r, 1, Referee.ITEM_MAGNIFIER, "blank")
+	eq(rules_of(shot(r, 1, 1, "blank")), [], "they checked")
+
+
+func test_someone_elses_magnifier_doesnt_count() -> void:
+	var r := ref("standard", 2, 1)
+	item(r, 2, Referee.ITEM_MAGNIFIER, "blank")
+	ok(rules_of(shot(r, 1, 1, "blank")).has("brave_blank"), "the shooter didn't check")
+
+
+func test_no_brave_blank_when_the_phone_called_it() -> void:
+	var r := ref("standard", 5, 1)
+	item(r, 1, Referee.ITEM_PHONE, "live", {"phone_index": 2, "phone_shell": "blank"})
+	shot(r, 0, 2, "live") # 4 live 1 blank left; player 1's phone said this one is the blank
+	eq(rules_of(shot(r, 1, 1, "blank")), [], "phone user knew")
+
+
+func test_inverter_turns_the_odds_around() -> void:
+	var r := ref("standard", 1, 2) # 33% live
+	item(r, 1, Referee.ITEM_INVERTER)
+	# now 67% live from the shooter's view
+	ok(rules_of(shot(r, 1, 1, "blank")).has("brave_blank"), "inverted odds are what count")
+
+
+# --- Hubris ----------------------------------------------------------------------------------
+
+func test_hubris_when_the_odds_said_live() -> void:
+	var r := ref("standard", 1, 1)
+	var c := find(shot(r, 2, 2, "live"), "hubris")
+	eq(drinks_of(c), {2: "sip:1"}, "the shooter drinks")
+
+
+func test_no_hubris_at_good_odds() -> void:
+	var r := ref("standard", 1, 2)
+	eq(rules_of(shot(r, 2, 2, "live")), [], "33% live was a fair bet")
+
+
+# --- Items -----------------------------------------------------------------------------------
+
+func test_beer_is_a_chug_and_ejects_the_shell() -> void:
+	var r := ref("standard", 1, 2)
+	var c := find(item(r, 3, Referee.ITEM_BEER, "blank"), "bottoms_up")
+	eq(drinks_of(c), {3: "chug:1"}, "beer means chug")
+	eq(r.shells.blanks, 1, "the ejected blank is gone")
+
+
+func test_stolen_beer_robs_the_victim_and_the_thief_chugs() -> void:
+	var r := ref()
+	var calls := item(r, 0, Referee.ITEM_BEER, "live", {"stolen_from": 2})
+	eq(rules_of(calls), ["pickpocket", "bottoms_up"], "both rules")
+	eq(drinks_of(find(calls, "pickpocket")), {2: "sip:1"}, "victim sips")
+	eq(drinks_of(find(calls, "bottoms_up")), {0: "chug:1"}, "thief chugs")
+
+
+func test_smokers_cough_only_at_full_health() -> void:
+	var r := ref()
+	eq(rules_of(item(r, 1, Referee.ITEM_CIGARETTES, "live", {"health": 3, "max_health": 4})), [], "hurt")
+	eq(rules_of(item(r, 1, Referee.ITEM_CIGARETTES, "live", {"health": 4, "max_health": 4})), ["smokers_cough"], "full")
+
+
+func test_remote_hits_whoever_was_up_next() -> void:
+	var r := ref()
+	eq(drinks_of(find(item(r, 1, Referee.ITEM_REMOTE, "live", {"next_socket": 2}), "reversal")), {2: "sip:1"}, "next player")
+
+
+func test_jammed_player_drinks() -> void:
+	var r := ref()
+	eq(drinks_of(find(r.handle({"type": "jam", "user": 0, "target": 3}), "jammed")), {3: "sip:1"}, "target")
+
+
+# --- Saw, deaths, streaks -------------------------------------------------------------------
+
+func test_sawed_off_hit_and_wasted_saw() -> void:
+	var r := ref("standard", 2, 2)
+	eq(drinks_of(find(shot(r, 0, 1, "live", true), "sawed_off")), {1: "sip:2"}, "victim of the saw")
+	eq(drinks_of(find(shot(r, 0, 1, "blank", true), "wasted_saw")), {0: "sip:2"}, "saw wasted on a blank")
+
+
+func test_flatline_is_a_shot() -> void:
+	var r := ref()
+	var calls := shot(r, 0, 1, "live", false, 0)
+	eq(drinks_of(find(calls, "flatline")), {1: "shot:1"}, "the dead player")
+	ok(find(calls, "last_rites").is_empty(), "last rites is off in standard")
+
+
+func test_degenerate_toasts_the_dead() -> void:
+	var r := ref("degenerate")
+	var calls := shot(r, 0, 1, "live", false, 0)
+	eq(drinks_of(find(calls, "flatline")), {1: "chug:1"}, "degenerate flatline is a chug")
+	eq(drinks_of(find(calls, "last_rites")), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "toast")
+
+
+func test_self_own() -> void:
+	var r := ref("standard", 1, 2)
+	item(r, 2, Referee.ITEM_INVERTER)
+	var calls := shot(r, 0, 2, "live")
+	eq(drinks_of(find(calls, "self_own")), {2: "shot:1"}, "inverted it, then took it")
+
+
+func test_untouchable_after_three_self_blanks() -> void:
+	var r := ref("standard", 1, 5)
+	shot(r, 1, 1, "blank")
+	shot(r, 1, 1, "blank")
+	var c := find(shot(r, 1, 1, "blank"), "untouchable")
+	ok(not c.is_empty(), "third self blank")
+	eq(c.handout, {"kind": "sip", "count": 3}, "hands out 3 sips")
+	eq(c.drinks, [], "nobody is named")
+
+
+func test_streak_breaks_when_shooting_someone_else() -> void:
+	var r := ref("standard", 1, 6)
+	shot(r, 1, 1, "blank")
+	shot(r, 1, 1, "blank")
+	shot(r, 1, 2, "blank")
+	ok(find(shot(r, 1, 1, "blank"), "untouchable").is_empty(), "streak reset")
+
+
+func test_prophecy_needs_degenerate_and_someone_elses_phone() -> void:
+	var r := ref("degenerate", 3, 3)
+	item(r, 0, Referee.ITEM_PHONE, "live", {"phone_index": 2, "phone_shell": "live"})
+	shot(r, 1, 2, "blank")
+	ok(not find(shot(r, 2, 3, "live"), "prophecy").is_empty(), "the phone saw it")
+
+
+# --- Rounds ----------------------------------------------------------------------------------
+
+func test_clean_sweep() -> void:
+	var r := ref()
+	eq(drinks_of(find(r.handle({"type": "round_won", "winner": 2, "health": 4, "max_health": 4}), "clean_sweep")),
+		{0: "sip:2", 1: "sip:2", 3: "sip:2"}, "everyone else")
+	eq(r.handle({"type": "round_won", "winner": 2, "health": 3, "max_health": 4}), [], "not at full health")
+
+
+func test_closing_time_doubles_sips_but_not_chugs() -> void:
+	var r := ref("standard", 2, 1, true)
+	eq(find(r.handle({"type": "load", "lives": 2, "blanks": 1, "round_index": 0, "final_round": true}), "closing_time"), {}, "announced once per round")
+	var calls := shot(r, 1, 1, "blank")
+	eq(drinks_of(find(calls, "brave_blank")), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "doubled")
+	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "chug:1"}, "a chug is a chug")
+
+
+func test_closing_time_is_announced_at_the_final_round() -> void:
+	var r := Referee.new(Rules.standard())
+	r.set_players([0, 1])
+	var calls := r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 2, "final_round": true})
+	eq(rules_of(calls), ["closing_time"], "announced")
+	eq(find(calls, "closing_time").drinks, [], "nobody drinks for the announcement")
+
+
+func test_sober_is_all_water() -> void:
+	var r := ref("sober")
+	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "water:1"}, "beer becomes water")
