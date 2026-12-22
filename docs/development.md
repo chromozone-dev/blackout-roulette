@@ -32,6 +32,8 @@
                                          # a chosen mix of mutations
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mutations=double_barrel,both=1"
                                          # bots fire both barrels whenever they can
+./tools/launch.ps1 -Sandbox a -Play -Flags intro
+                                         # with the game's intro, which bot matches skip
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in

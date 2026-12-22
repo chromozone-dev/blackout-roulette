@@ -3,6 +3,7 @@
 #   ./tools/launch.ps1 -Install                     reinstall from mod/, then launch normally
 #   ./tools/launch.ps1 -Play                         play a match against 3 bots, with every mutation on
 #                                                    (or pick: -Flags "mutations=double_barrel")
+#                                                    Bot matches skip the game's intro; -Flags intro plays it
 #   ./tools/launch.ps1 -Bots                         local match vs 3 bots (game's debug mode);
 #                                                    drive them with the debug keys
 #   ./tools/launch.ps1 -Bots -Autoplay -Rounds 1 -Quit -Wait

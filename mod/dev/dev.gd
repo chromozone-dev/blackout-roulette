@@ -89,7 +89,7 @@ func on_match_end() -> void:
 
 ## --blackout-bots: the game's own debug mode. A local match against three bots (RAM, CROM,
 ## BIT), no Steam lobby. Bots only move when told: with --blackout-autoplay the mod plays every
-## seat (yours too, unless --blackout-play); without it use the game's debug keys.
+## seat (yours too, unless --blackout-play); without it use the game's debug keys. No intro, unless --blackout-intro.
 func _start_bots() -> void:
 	var gv = get_node("/root/GlobalVariables")
 	var gs = get_node("/root/GlobalSteam")
@@ -99,7 +99,8 @@ func _start_bots() -> void:
 	var custom: Dictionary = gv.debug_match_customization.duplicate(true)
 	if args.has("rounds"):
 		custom.number_of_rounds = clampi(int(args.rounds), 1, 3)
-	custom.skipping_intro = true
+	custom.skipping_intro = not args.has("intro")
+	gv.skipping_intro = custom.skipping_intro # what the game goes by: its lobby copies it over, and there's none here
 	for r in custom.get("round_property_array", []):
 		if args.has("charges"):
 			r.starting_health = clampi(int(args.charges), 1, 6)
