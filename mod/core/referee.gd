@@ -3,13 +3,14 @@
 ##
 ## Events (Dictionaries with a "type"):
 ##   load       {lives, blanks, round_index, final_round}
-##   shot       {shooter, target, shell, sawed, saved, target_health_after}
+##   shot       {shooter, target, shell, sawed, saved, target_health_after, barrel}
 ##              (saved: Liquid Courage took the hit, so the live cost no charge)
 ##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell, next_socket,
-##               moonshine_delta, moonshine_good}
+##               moonshine_delta, moonshine_good, barrel}
 ##   pour       {user, item}: poured a drink out instead of drinking it
 ##   jam        {user, target}
 ##   round_won  {winner, health, max_health}
+##   (barrel: Double Barrel only, which one it was about: core/barrels.gd)
 ##
 ## A call: {rule, title, subject, detail, drinks: [{socket, kind, count}], handout: {kind, count}}
 ## `detail` may contain {subject}; the HUD swaps in the player's name.
@@ -18,6 +19,8 @@ extends RefCounted
 const Drinks = preload("drinks.gd")
 const Rules = preload("rules.gd")
 const ShellTracker = preload("shell_tracker.gd")
+const BarrelTracker = preload("barrel_tracker.gd")
+const Barrels = preload("barrels.gd")
 
 const ITEM_HANDSAW := 1
 const ITEM_MAGNIFIER := 2
@@ -43,7 +46,9 @@ var config: Dictionary = Rules.standard()
 ## Every socket at the table, eliminated players included (they're still drinking).
 var players: Array[int] = []
 
-var shells := ShellTracker.new()
+## The odds: a ShellTracker, or a BarrelTracker with Double Barrel on.
+var shells = ShellTracker.new()
+var double_barrel := false
 var round_index := -1
 var final_round := false
 var _self_blank_streak := {}
@@ -51,9 +56,12 @@ var _blood_drawn := false # this round
 var _scratched := {}      # socket -> true: lost a charge this round, even if it healed since
 
 
-func _init(rules: Dictionary = Rules.standard(), threshold: float = 0.5) -> void:
+func _init(rules: Dictionary = Rules.standard(), threshold: float = 0.5, with_double_barrel: bool = false) -> void:
 	config = rules
 	brave_threshold = threshold
+	double_barrel = with_double_barrel
+	if double_barrel:
+		shells = BarrelTracker.new()
 
 
 func set_players(sockets: Array) -> void:
@@ -100,8 +108,12 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	var hit := live and not saved
 	var sawed := bool(e.get("sawed", false))
 	var at_self := shooter == target
-	var p := shells.p_live(shooter)
-	var informed := shells.is_informed(shooter)
+	var both := false
+	if double_barrel:
+		shells.aim(int(e.get("barrel", Barrels.LEFT)))
+		both = int(e.get("barrel", Barrels.LEFT)) == Barrels.BOTH
+	var p: float = shells.p_live(shooter)
+	var informed: bool = shells.is_informed(shooter)
 
 	if at_self and not live:
 		_self_blank_streak[shooter] = int(_self_blank_streak.get(shooter, 0)) + 1
@@ -109,14 +121,19 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 		_self_blank_streak[shooter] = 0
 
 	var pct := roundi(p * 100.0)
-	if at_self and not informed:
-		if not live and p > brave_threshold and _on("brave_blank"):
+	if both and _on("both_barrels"):
+		out.append(_call("both_barrels", shooter, "{subject} LET BOTH BARRELS GO.", [shooter]))
+
+	# Two shells never make a live more likely than not, so there an even bet is a brave one.
+	var brave := p > brave_threshold or (double_barrel and p >= brave_threshold)
+	if at_self and not informed and not both:
+		if not live and brave and _on("brave_blank"):
 			out.append(_call("brave_blank", shooter, "{subject} TOOK A %d%% SHOT AT THEMSELF AND LIVED." % pct, _others(shooter)))
 		elif hit and p >= brave_threshold and _on("hubris"):
 			out.append(_call("hubris", shooter, "{subject} BET ON A %d%% BLANK AND LOST." % (100 - pct), [shooter]))
 
 	# Cold Feet mirrors Brave Blank: a blank was more likely, so the brave play was yourself.
-	var cold_feet := not at_self and not informed and p < 1.0 - brave_threshold and _on("cold_feet")
+	var cold_feet := not at_self and not informed and not both and p < 1.0 - brave_threshold and _on("cold_feet")
 	if cold_feet:
 		var odds := "A SURE BLANK" if pct == 0 else "A %d%% BLANK" % (100 - pct)
 		out.append(_call("cold_feet", shooter, "{subject} PASSED ON %s." % odds, [shooter]))
@@ -148,7 +165,7 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 		out.append(_call("self_own", target, "{subject} INVERTED THAT SHELL. IT WAS LIVE.", [target]))
 
 	if _on("prophecy"):
-		var seers := shells.phone_revealers()
+		var seers: Array[int] = shells.phone_revealers()
 		seers.erase(shooter)
 		if not seers.is_empty():
 			out.append(_call("prophecy", shooter, "THE PHONE SAW THIS ONE COMING, {subject}.", [shooter]))
@@ -175,6 +192,8 @@ func _on_item(e: Dictionary) -> Array[Dictionary]:
 	var user := int(e.user)
 	var item := int(e.item)
 	var victim := int(e.get("stolen_from", -1))
+	if double_barrel and int(e.get("barrel", -1)) >= 0:
+		shells.aim(int(e.barrel))
 
 	if victim >= 0 and victim != user and _on("pickpocket"):
 		out.append(_call("pickpocket", victim, "{subject} GOT ROBBED.", [victim]))

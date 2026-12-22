@@ -14,6 +14,11 @@ func _init() -> void:
 	files.sort()
 	for f in files:
 		var script: GDScript = load("res://tests/" + f)
+		if script == null or not script.can_instantiate(): # it doesn't parse, or something it needs doesn't
+			total += 1
+			failed += 1
+			print("  FAIL %s didn't compile" % f)
+			continue
 		for m in script.get_script_method_list():
 			var name: String = m.name
 			if not name.begins_with("test_"):

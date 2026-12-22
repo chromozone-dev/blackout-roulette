@@ -1,10 +1,15 @@
-## Item showcase: our items on a table in a window, outside the game, lit and graded like the
+## Item showcase: our items and the double barrel in a window, outside the game, lit and graded like the
 ## game's camera (the same grading as tools/liquid_lab.gd), with the sloshing liquid live.
 ## Run with ./tools/showcase.ps1.
 ##
-##   Left/Right or 1-3   pick an item (the camera moves to it, the item turns slowly)
+##   Left/Right or 1-4   pick an item or the gun (the camera moves to it, it turns slowly)
 ##   0 or Tab            all of them
-##   Space               drink it (open, lift, tip, drain, put back), with its sounds
+##   Space               drink it (open, lift, tip, drain, put back), with its sounds;
+##                       the gun: break it open, snap it shut
+##   F                   the gun: fire, with the game's own bang (read from the installed game)
+##   Q/E                 the gun: left barrel, right barrel, both
+##   I                   the gun: invert what's in the picked barrel (two lives: a double bang)
+##   X                   the gun: saw the barrels off, put them back
 ##   S                   shake the table
 ##   Mouse drag / wheel  orbit / zoom
 ##   F12                 save a screenshot to .tools/showcase/
@@ -17,11 +22,14 @@ const Items = preload("res://mod/core/items.gd")
 const DrinkItem = preload("res://mod/game/items/drink_item.gd")
 const Liquid = preload("res://mod/game/fx/liquid.gd")
 const Wav = preload("res://mod/game/fx/wav.gd")
+const Mutations = preload("res://mod/core/mutations.gd")
+const ShowcaseGun = preload("res://tools/showcase_gun.gd")
 
 ## The game renders at 960x540; the window scales that up without smoothing.
 const GAME_RES := Vector2i(960, 540)
 const SPACING := 2.6
 const TABLE_TOP := 0.0
+const GUN_PLACE := Vector3(0, 3.2, -2.5) # over the table, behind the items
 
 var world: Node3D
 var cam: Camera3D
@@ -36,7 +44,9 @@ var liquids: Array = []          # the liquid node in each drink (or null)
 var lids: Array = []             # the lid on each (or null)
 var speaker: AudioStreamPlayer
 var keys: Array = []
-var selected := -1               # -1: overview
+var selected := -1               # -1: overview; after the items comes the gun
+
+var gun: ShowcaseGun             # turns; its muzzle points left
 
 var yaw := 0.0
 var pitch := 0.32
@@ -74,6 +84,7 @@ func _build() -> void:
 			push_error("%s: %s" % [keys[i], item.failed])
 			continue
 		_place(item, (i - (keys.size() - 1) / 2.0) * SPACING)
+	_place_gun(mod_dir.path_join(ShowcaseGun.Gun.MODEL))
 	_ui()
 	_select(-1)
 	_cam_focus = focus
@@ -208,6 +219,37 @@ func _place(item, x: float) -> void:
 	liquids.append(liquid)
 
 
+func _place_gun(path: String) -> void:
+	var game := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("game="):
+			game = arg.trim_prefix("game=")
+	gun = ShowcaseGun.new()
+	if not gun.build(path, game):
+		push_error("couldn't load %s" % path)
+		gun.free()
+		gun = null
+		return
+	gun.position = GUN_PLACE
+	gun.rotation.y = PI / 2
+	world.add_child(gun)
+	gun.changed.connect(_show_gun_status)
+
+
+func _show_gun_status() -> void:
+	if _on_gun():
+		desc.text = gun.status() + ("" if gun.has_game_sounds else "\n(silent: Buckshot Roulette isn't installed here)")
+
+
+func _on_gun() -> bool:
+	return gun != null and selected == stands.size()
+
+
+## Items, then the gun if it loaded.
+func _count() -> int:
+	return stands.size() + (1 if gun != null else 0)
+
+
 func _pour(container: MeshInstance3D, template: ShaderMaterial, fill: float):
 	if template == null:
 		return null
@@ -223,7 +265,6 @@ func _ui() -> void:
 	title = _label(layer, 26, Vector2(0, 22))
 	desc = _label(layer, 15, Vector2(0, 58))
 	hint = _label(layer, 12, Vector2(0, GAME_RES.y - 30))
-	hint.text = "LEFT/RIGHT PICK   SPACE DRINK   S SHAKE   DRAG ORBIT   F12 SCREENSHOT   ESC QUIT"
 	hint.modulate = Color(1, 1, 1, 0.55)
 
 
@@ -242,11 +283,24 @@ func _label(parent: Node, size: int, pos: Vector2) -> Label:
 
 func _select(i: int) -> void:
 	selected = i
+	hint.text = "LEFT/RIGHT PICK   %s   DRAG ORBIT   F12 SCREENSHOT   ESC QUIT" % ("F FIRE   Q/E BARREL   I INVERT   SPACE OPEN/SHUT   X SAW OFF" if _on_gun() else "SPACE DRINK   S SHAKE")
+	if gun != null: # together only in the overview: up close they're in each other's way
+		gun.visible = i < 0 or _on_gun()
+		if not _on_gun():
+			gun.rotation.y = PI / 2
+	for s in stands:
+		s.visible = not _on_gun()
 	if i < 0:
-		focus = Vector3(0, 0.7, 0)
-		dist = 9.0
-		title.text = "IN THE BRIEFCASE"
-		desc.text = "  ·  ".join(keys.map(func(k): return Items.name_of(k)))
+		focus = Vector3(0, 1.6, -0.8)
+		dist = 12.0
+		title.text = "BLACKOUT ROULETTE"
+		desc.text = "  ·  ".join(keys.map(func(k): return Items.name_of(k)) + ([gun_name()] if gun != null else []))
+	elif _on_gun():
+		focus = gun.position
+		dist = 14.0
+		title.text = gun_name()
+		_show_gun_status()
+		_play_file("shotgun_pick")
 	else:
 		focus = stands[i].position + Vector3(0, 1.1, 0)
 		dist = 4.8
@@ -255,9 +309,16 @@ func _select(i: int) -> void:
 		_play(i, "place_down")
 
 
+static func gun_name() -> String:
+	return Mutations.CATALOG[Mutations.DOUBLE_BARREL].title
+
+
 func _play(i: int, sound: String) -> void:
-	var model := String(DrinkItem.SPECS[keys[i]].model).get_basename()
-	speaker.stream = Wav.load_file(ProjectSettings.globalize_path("res://mod/assets/%s_%s.wav" % [model, sound]))
+	_play_file("%s_%s" % [String(DrinkItem.SPECS[keys[i]].model).get_basename(), sound])
+
+
+func _play_file(file: String) -> void:
+	speaker.stream = Wav.load_file(ProjectSettings.globalize_path("res://mod/assets/%s.wav" % file))
 	speaker.play()
 
 
@@ -265,6 +326,8 @@ func _process_frame(delta: float) -> void:
 	for i in stands.size():
 		if i == selected and not _busy:
 			stands[i].rotation.y += delta * 0.5
+	if _on_gun() and not gun.busy:
+		gun.rotation.y += delta * 0.4
 	var k := 1.0 - exp(-delta * 4.0)
 	_cam_focus = _cam_focus.lerp(focus, k)
 	_cam_dist = lerpf(_cam_dist, dist, k)
@@ -286,7 +349,7 @@ func _input_event(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			dist = maxf(dist * 0.9, 1.8)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			dist = minf(dist * 1.1, 16.0)
+			dist = minf(dist * 1.1, 20.0)
 	elif event is InputEventMouseMotion and _dragging:
 		yaw -= event.relative.x * 0.008
 		pitch = clampf(pitch + event.relative.y * 0.006, -0.1, 1.3)
@@ -295,16 +358,32 @@ func _input_event(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				quit()
 			KEY_LEFT:
-				_select(wrapi(selected - 1, -1, stands.size()))
+				_select(wrapi(selected - 1, -1, _count()))
 			KEY_RIGHT:
-				_select(wrapi(selected + 1, -1, stands.size()))
+				_select(wrapi(selected + 1, -1, _count()))
 			KEY_TAB, KEY_0:
 				_select(-1)
-			KEY_1, KEY_2, KEY_3:
-				_select(mini(event.keycode - KEY_1, stands.size() - 1))
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				_select(mini(event.keycode - KEY_1, _count() - 1))
 			KEY_SPACE:
-				if selected >= 0 and not _busy:
+				if _on_gun():
+					if not gun.busy:
+						gun.work()
+				elif selected >= 0 and not _busy:
 					_drink(selected)
+			KEY_F, KEY_Q, KEY_E, KEY_I, KEY_X:
+				if _on_gun() and not gun.busy:
+					match event.keycode:
+						KEY_F:
+							gun.fire()
+						KEY_Q:
+							gun.switch_barrel(-1)
+						KEY_E:
+							gun.switch_barrel(1)
+						KEY_I:
+							gun.invert()
+						KEY_X:
+							gun.saw()
 			KEY_S:
 				if not _busy:
 					_shake()
@@ -389,6 +468,33 @@ func _shots() -> void:
 	_drink(2)
 	await _wait(1.1)
 	await _save("round_on_the_house_drinking")
+	await _wait(2.0)
+	_select(stands.size())
+	await _wait(1.8)
+	await _save("double_barrel")
+	gun.live = [true, true]
+	gun.pick = gun.Barrels.BOTH
+	gun.rotation.y = PI / 2 + 0.3
+	gun.fire()
+	await _save("double_barrel_firing")
+	await _wait(1.45)
+	await _save("double_barrel_shells")
+	await _wait(1.6)
+	await gun.work()
+	gun.rotation.y = PI / 2 - 0.9 # from behind, into the breech
+	pitch = 0.75
+	dist = 8.0
+	await _wait(1.5)
+	await _save("double_barrel_open")
+	await gun.work()
+	pitch = 0.32
+	gun.saw()
+	gun.rotation.y = PI / 2 + 0.6
+	dist = 14.0
+	await _wait(0.3)
+	await _save("double_barrel_sawing")
+	await _wait(1.5)
+	await _save("double_barrel_sawn_off")
 	quit()
 
 

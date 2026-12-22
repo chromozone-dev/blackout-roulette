@@ -1,6 +1,8 @@
 # Starts the game with the mod. Steam must be running.
 #
 #   ./tools/launch.ps1 -Install                     reinstall from mod/, then launch normally
+#   ./tools/launch.ps1 -Play                         play a match against 3 bots, with every mutation on
+#                                                    (or pick: -Flags "mutations=double_barrel")
 #   ./tools/launch.ps1 -Bots                         local match vs 3 bots (game's debug mode);
 #                                                    drive them with the debug keys
 #   ./tools/launch.ps1 -Bots -Autoplay -Rounds 1 -Quit -Wait
@@ -9,6 +11,11 @@
 #                                                    Liquid Courage, Round on the House) and autoplay uses them
 #   -Flags new-items=round_on_the_house              the same with only the items named (keys in core/items.gd)
 #   -Flags no-liquid,liquid-swatches                 any other --blackout-* testing flags
+#   -Sandbox a                                       play in a copy of the game under .tools/sandbox/a, with its
+#                                                    own mod install, settings and logs: your real install and a
+#                                                    running game are left alone. Different names run side by side.
+#   -Sound                                           test runs (-Sandbox or -Autoplay) are silent; this isn't
+#   -Speed 3                                         run the match three times as fast
 #   -Screenshots 8                                   save the first 8 callouts (and the final tab) to
 #                                                    %APPDATA%\Godot\app_userdata\Buckshot Roulette\screenshots
 [CmdletBinding()]
@@ -16,6 +23,7 @@ param(
     [switch]$Install,
     [switch]$Bots,
     [switch]$Autoplay,
+    [switch]$Play,
     [int]$Rounds = 0,
     [int]$Seed = -1,
     [switch]$Quit,
@@ -24,13 +32,41 @@ param(
     [switch]$Wait,
     [string[]]$Flags = @(),
     [int]$TimeoutSeconds = 900,
+    [double]$Speed = 0,
+    [switch]$Sound,
+    [string]$Sandbox,
     [string]$GameDir
 )
 . "$PSScriptRoot/common.ps1"
 
 if (-not $GameDir) { $GameDir = Find-GameDir }
-if ($Install) { & "$PSScriptRoot/install.ps1" -GameDir $GameDir } else { Stop-Game }
+if ($Sandbox) {
+    # Hard links, so a sandbox takes no space (a plain copy if .tools is on another drive).
+    $box = Join-Path $RepoRoot ".tools/sandbox/$Sandbox"
+    $boxGame = Join-Path $box 'game'
+    New-Item -ItemType Directory -Force $boxGame, (Join-Path $box 'appdata') | Out-Null
+    foreach ($f in 'Buckshot Roulette.exe', 'steam_api64.dll') {
+        $to = Join-Path $boxGame $f
+        if (Test-Path $to) { continue }
+        try { New-Item -ItemType HardLink -Path $to -Target (Join-Path $GameDir $f) -ErrorAction Stop | Out-Null }
+        catch { Copy-Item (Join-Path $GameDir $f) $to }
+    }
+    $GameDir = (Resolve-Path $boxGame).Path
+    $exePath = Join-Path $GameDir 'Buckshot Roulette.exe'
+    Get-Process -Name 'Buckshot Roulette' -ErrorAction SilentlyContinue | Where-Object Path -eq $exePath | Stop-Process -Force
+    $env:APPDATA = (Resolve-Path (Join-Path $box 'appdata')).Path
+    $UserDataDir = Join-Path $env:APPDATA 'Godot/app_userdata/Buckshot Roulette'
+    $ModLog = Join-Path $UserDataDir 'blackout_roulette.log'
+    # Always the current mod/, installed the way install.ps1 does but without stopping other games.
+    & (Join-Path $RepoRoot 'packaging/install.ps1') -Source (Join-Path $RepoRoot 'mod') -GameDir $GameDir -KeepGameRunning
+}
+elseif ($Install) { & "$PSScriptRoot/install.ps1" -GameDir $GameDir } else { Stop-Game }
 
+if ($Play) {
+    $Bots = $Autoplay = $Sound = $true
+    $Flags = @($Flags | Where-Object { $_ }) + 'play'
+    if (-not ($Flags -like 'mutations=*')) { $Flags += 'mutations=last_call,double_barrel' }
+}
 $modArgs = @()
 if ($Bots) { $modArgs += '--blackout-bots' }
 if ($Autoplay) { $modArgs += '--blackout-autoplay' }
@@ -39,9 +75,12 @@ if ($Seed -ge 0) { $modArgs += "--blackout-seed=$Seed" }
 if ($Quit) { $modArgs += '--blackout-quit' }
 if ($NewItems) { $modArgs += '--blackout-new-items' }
 if ($Screenshots -gt 0) { $modArgs += "--blackout-screenshots=$Screenshots" }
+if ($Speed -gt 0) { $modArgs += "--blackout-speed=$Speed" }
 foreach ($f in $Flags) { $modArgs += "--blackout-$f" }
 $argList = @()
 if ($modArgs) { $argList = @('--') + $modArgs }
+# Nobody wants to hear four games at once.
+if (($Sandbox -or $Autoplay) -and -not $Sound) { $argList = @('--audio-driver', 'Dummy') + $argList }
 
 # Launching the exe directly (not through Steam) needs the app id for Steam's API.
 $env:SteamAppId = $SteamAppId

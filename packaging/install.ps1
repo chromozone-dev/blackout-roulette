@@ -5,7 +5,8 @@
 [CmdletBinding()]
 param(
     [string]$Source, # default: the BlackoutRoulette folder next to this script
-    [string]$GameDir
+    [string]$GameDir,
+    [switch]$KeepGameRunning # tools/launch.ps1 -Sandbox: this isn't the copy being played
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/game.ps1"
@@ -24,7 +25,7 @@ $target = Join-Path $GameDir 'mods/BlackoutRoulette'
 $override = Join-Path $GameDir 'override.cfg'
 $marker = '; Blackout Roulette'
 
-Stop-Game
+if (-not $KeepGameRunning) { Stop-Game }
 
 if ((Test-Path $override) -and -not (Select-String -Path $override -SimpleMatch $marker -Quiet)) {
     $backup = "$override.before-blackout"

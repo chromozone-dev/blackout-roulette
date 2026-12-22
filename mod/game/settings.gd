@@ -3,6 +3,8 @@
 ## defaults the first time the game runs with the mod. Only the host's file matters.
 ##
 ##   {
+##     "mutations": ["last_call"],       what changes the game (core/mutations.gd)
+##     "recommended_settings": true,     fill in the match settings that suit them
 ##     "preset": "standard",            casual | standard | degenerate | sober
 ##     "brave_blank_threshold": 0.5,     Brave Blank needs the odds of a live above this
 ##     "items": "auto",                  new items: auto (only if everyone has the mod) | on | off
@@ -14,9 +16,12 @@ extends RefCounted
 const Rules = preload("../core/rules.gd")
 const Lobby = preload("../core/lobby.gd")
 const Items = preload("../core/items.gd")
+const Mutations = preload("../core/mutations.gd")
 
 const PATH := "user://blackout_roulette.json"
 
+var mutations: Array = Mutations.defaults()
+var recommended_settings := true
 var preset := "standard"
 var brave_blank_threshold := 0.5
 var items := Lobby.AUTO
@@ -35,6 +40,10 @@ static func load_or_create():
 	if not data is Dictionary:
 		s.error = "%s isn't valid JSON; using Standard rules" % PATH
 		return s
+	if data.get("mutations", null) is Array:
+		s.mutations = Mutations.clean(data.mutations)
+	if data.get("recommended_settings", null) is bool:
+		s.recommended_settings = data.recommended_settings
 	if data.get("preset", "") in Rules.PRESETS:
 		s.preset = data.preset
 	var t = data.get("brave_blank_threshold", 0.5)
@@ -47,6 +56,14 @@ static func load_or_create():
 	if data.get("rules", null) is Dictionary:
 		s.overrides = data.rules
 	return s
+
+
+func has_mutation(id: String) -> bool:
+	return id in mutations
+
+
+func toggle_mutation(id: String) -> void:
+	mutations = mutations.filter(func(m): return m != id) if id in mutations else Mutations.clean(mutations + [id])
 
 
 func item_enabled(key: String) -> bool:
@@ -74,6 +91,8 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({
+		"mutations": mutations,
+		"recommended_settings": recommended_settings,
 		"preset": preset,
 		"brave_blank_threshold": brave_blank_threshold,
 		"items": items,

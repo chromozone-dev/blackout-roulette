@@ -1,6 +1,7 @@
 """The items' sounds, synthesised (soundkit.py): nothing recorded, nothing from the game.
+The double barrel's thump is a layer for mod/game/shotgun/gun_sounds.gd.
 
-usage: python assets/src/item_sounds.py <out-dir> [moonshine courage house beer]
+usage: python assets/src/item_sounds.py <out-dir> [moonshine courage house beer shotgun]
 Writes <model>_{pick_up,place_down,use_fp,use_tp,pour}.wav (the beer only pours: the rest is the game's). Deterministic (fixed seeds).
 
 The use sounds start with the use animation. The times match the animation keys in
@@ -8,6 +9,7 @@ mod/game/items/drink_item.gd: first person drinks later than third person, and i
 is thrown to the floor at the end. Loudness follows the beer's sounds: quiet on the table, louder
 in use.
 """
+import math
 import os
 import random
 import sys
@@ -188,6 +190,30 @@ def lift_glass(t, rng):
     knock(t, POUR["open"], GLASS, rng, 0.35, 0.2)
 
 
+# --- The double barrel ---------------------------------------------------------------------------
+# Both start as the barrels start to move, and they take 0.2 s (SWING in double_barrel_gun.gd).
+
+def thump(rng, seconds=0.16):
+    """The weight behind it: felt more than heard."""
+    low = hiss(rng, seconds, 210, 90, 1.1, lambda x: math.exp(-5.5 * x))
+    mid = hiss(rng, seconds * 0.5, 520, 300, 0.9, lambda x: math.exp(-6.9 * x))
+    return [x + (0.5 * mid[i] if i < len(mid) else 0) for i, x in enumerate(low)]
+
+
+def shotgun_thump(rng):
+    """Goes under the game's own recordings: see mod/game/shotgun/gun_sounds.gd."""
+    t = Track(0.3)
+    t.add(0.0, thump(rng, 0.2))
+    return t
+
+
+def shotgun_pick(rng):
+    """The barrel selector on screen: a small dry click."""
+    t = Track(0.12)
+    knock(t, 0.0, [(2300, 1.0, 0.02), (4100, 0.6, 0.015)], rng, 0.5, 0.8)
+    return t
+
+
 POURS = {
     "moonshine": (open_jar, JAR, 4, 230, 1.0),
     "courage": (open_flask, FLASK, 6, 380, 1.3),
@@ -204,7 +230,13 @@ ITEMS = {
 
 def main(out, only):
     os.makedirs(out, exist_ok=True)
+    if not only or "shotgun" in only:
+        for name, make, peak in (("thump", shotgun_thump, 0.7), ("pick", shotgun_pick, 0.35)):
+            track = make(random.Random(12))
+            track.write(os.path.join(out, "shotgun_%s.wav" % name), peak)
     for name in only or POURS:
+        if name == "shotgun":
+            continue
         track = pour(random.Random(len(name) * 31), *POURS[name])
         track.add(0.0, rustle(random.Random(len(name)), 2.3), 0.05)
         track.room()

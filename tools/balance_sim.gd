@@ -12,6 +12,8 @@ const Rules = preload("res://mod/core/rules.gd")
 const Drinks = preload("res://mod/core/drinks.gd")
 const Moonshine = preload("res://mod/core/moonshine.gd")
 const Items = preload("res://mod/core/items.gd")
+const Barrels = preload("res://mod/core/barrels.gd")
+const Mutations = preload("res://mod/core/mutations.gd")
 
 ## One drink. A shot or a chug is a whole drink, so it counts as this many sips.
 const SIPS_PER_DRINK := 12
@@ -69,6 +71,12 @@ var by_rule := {}   # rule -> sips over the whole run
 var calls := {}     # rule -> times called
 var item_uses := 0
 var loads := 0
+## Double Barrel (--double): `shells` holds the left and right barrel, "" once fired, and `aim` is
+## the one an item or shot is about.
+var double := false
+var aim := 0
+var fired_both := {}
+var round_load := 0
 
 
 func _init() -> void:
@@ -77,11 +85,12 @@ func _init() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var rounds := int(args.get("rounds", 800))
-	var charges := int(args.get("charges", 3))
+	double = args.has("double")
+	var charges := int(args.get("charges", Mutations.CATALOG.double_barrel.recommended.charges if double else 3))
 	var name := String(args.get("preset", "standard"))
 	rng.seed = int(args.get("seed", 1))
 
-	print("%s, %d rounds each, a shot or chug = %d sips, the drink for dying not counted\n" % [name.to_upper(), rounds, SIPS_PER_DRINK])
+	print("%s%s, %d rounds each, a shot or chug = %d sips, the drink for dying not counted\n" % [name.to_upper(), " + DOUBLE BARREL" if double else "", rounds, SIPS_PER_DRINK])
 	print("SIPS PER PLAYER PER ROUND")
 	print("%-36s %6s %7s %7s %7s" % ["", "mean", "median", "1 in 10", "1 in 10"])
 	print("%-36s %6s %7s %7s %7s" % ["", "", "", "under", "over"])
@@ -89,7 +98,8 @@ func _init() -> void:
 	for s in ["careful", "reckless", "normal"]:
 		_report("%d players, %d charges, %s" % [PLAYERS, charges, s], _run(name, PLAYERS, charges, s, rounds, false), main)
 	_report("  same, with Closing Time if it's on", _run(name, PLAYERS, charges, "normal", rounds, true))
-	_report("%d players, 5 charges, normal" % PLAYERS, _run(name, PLAYERS, 5, "normal", rounds, false))
+	var more := 3 if double else 5
+	_report("%d players, %d charges, normal" % [PLAYERS, more], _run(name, PLAYERS, more, "normal", rounds, false))
 	for n in [2, 3]:
 		_report("%d players, %d charges, normal" % [n, charges], _run(name, n, charges, "normal", rounds, false))
 
@@ -130,7 +140,10 @@ func _run(preset: String, players: int, charges: int, style_name: String, rounds
 
 func _play_round(preset: String, players: int, charges: int, final: bool) -> void:
 	var sockets := range(players)
-	referee = Referee.new(Rules.preset(preset))
+	referee = Referee.new(Rules.preset(preset), 0.5, double)
+	fired_both = {}
+	round_load = 0
+	aim = 0
 	referee.set_players(sockets)
 	max_health = charges
 	courage = {}
@@ -157,9 +170,14 @@ func _play_round(preset: String, players: int, charges: int, final: bool) -> voi
 func _play_load(players: int, turn: int, final: bool) -> int:
 	loads += 1
 	var amount := rng.randi_range(ITEMS_PER_LOAD[players][0], ITEMS_PER_LOAD[players][1])
+	if double: # the first grab of a round comes on top of the four that repeat
+		amount = Mutations.CATALOG.double_barrel.recommended.items[maxi(round_load - 1, 0) % 4]
+		round_load += 1
 	for s in _alive():
 		for i in amount:
 			_grab(s, players)
+	if double:
+		return _play_two_shells(turn, final)
 	if batch_pool.is_empty():
 		batch_pool = BATCHES[players].duplicate()
 	var batch: Array = batch_pool.pop_at(rng.randi_range(0, batch_pool.size() - 1))
@@ -189,12 +207,111 @@ func _play_load(players: int, turn: int, final: bool) -> int:
 	return turn if health[turn] > 0 else _next(turn)
 
 
+func _play_two_shells(turn: int, final: bool) -> int:
+	shells.clear()
+	shells.append_array(["live", "blank"] if rng.randf() < 0.5 else ["blank", "live"])
+	_send({"type": "load", "lives": 1, "blanks": 1, "round_index": 0, "final_round": final})
+	while "live" in shells and _alive().size() > 1:
+		if jammed.has(turn) and not jammed[turn]:
+			jammed[turn] = true
+			turn = _next(turn)
+			continue
+		jammed.erase(turn)
+		if _use_items(turn) or not _fire_barrel(turn):
+			turn = _next(turn)
+	return turn if health[turn] > 0 else _next(turn)
+
+
+## The odds of a barrel, as a player sees them.
+func _odds(s: int, barrel: int) -> float:
+	referee.shells.aim(barrel)
+	return referee.shells.p_live(s)
+
+
+func _loaded() -> Array:
+	return [0, 1].filter(func(b): return shells[b] != "")
+
+
+## Double Barrel's items: check first, saw for a sure hit, turn the blank into a second live and
+## let both go, rack a barrel now and then.
+func _wants_double(s: int, bag: Array) -> int:
+	var left := _loaded()
+	aim = left[rng.randi_range(0, left.size() - 1)]
+	var known := _odds(s, aim) != 0.5
+	var hurt: bool = health[s] < max_health
+	if hurt and bag.has(SMOKES):
+		return SMOKES
+	if hurt and bag.has(Items.ROUND_ON_THE_HOUSE):
+		return Items.ROUND_ON_THE_HOUSE
+	if hurt and bag.has(Items.MOONSHINE) and _itch(0.6):
+		return Items.MOONSHINE
+	if bag.has(GLASS) and not known:
+		return GLASS
+	if bag.has(ADRENALINE) and not _steal(s).is_empty() and _itch():
+		return ADRENALINE
+	if bag.has(JAMMER) and not _jammable(s).is_empty() and _itch():
+		return JAMMER
+	if bag.has(INVERTER) and known and left.size() == 2 and not fired_both.has(s):
+		aim = left.filter(func(b): return _odds(s, b) == 0.0).front() if left.any(func(b): return _odds(s, b) == 0.0) else -1
+		if aim >= 0:
+			return INVERTER
+		aim = left[0]
+	if bag.has(BEER) and not known and _itch(0.4):
+		return BEER
+	if bag.has(REMOTE) and _itch(0.3):
+		return REMOTE
+	if bag.has(SAW) and not sawed and (known or _itch(0.3)):
+		return SAW
+	if bag.has(Items.LIQUID_COURAGE) and not courage.has(s) and not known and _itch(0.6):
+		return Items.LIQUID_COURAGE
+	if bag.size() >= 5 and not _itch() and _unwanted(s, bag) >= 0:
+		return POUR
+	return -1
+
+
+## Fires. True if they go again.
+func _fire_barrel(s: int) -> bool:
+	var left := _loaded()
+	var others := _alive().filter(func(o): return o != s)
+	var target: int = others[rng.randi_range(0, others.size() - 1)]
+	var lives := left.filter(func(b): return _odds(s, b) == 1.0)
+	var blanks := left.filter(func(b): return _odds(s, b) == 0.0)
+	if left.size() == 2 and not fired_both.has(s) and (lives.size() == 2 or (lives.is_empty() and rng.randf() < 0.1 + style.daring)):
+		aim = Barrels.BOTH
+	elif not blanks.is_empty(): # a free turn before the sure hit
+		aim = blanks[0]
+		target = s
+	elif not lives.is_empty():
+		aim = lives[0]
+	else:
+		aim = left[rng.randi_range(0, 1)]
+		if rng.randf() < 0.4 + style.daring + (0.3 if courage.has(s) else 0.0) - (0.4 if sawed else 0.0):
+			target = s
+	var fired := left if aim == Barrels.BOTH else [aim]
+	var hits := fired.filter(func(b): return shells[b] == "live").size()
+	for b in fired:
+		shells[b] = ""
+	if aim == Barrels.BOTH:
+		fired_both[s] = true
+	var saved: bool = hits > 0 and target == s and courage.has(s)
+	if saved:
+		courage.erase(s)
+	else:
+		health[target] = maxi(health[target] - hits * (2 if sawed else 1), 0)
+	_send({
+		"type": "shot", "shooter": s, "target": target, "shell": "live" if hits > 0 else "blank", "sawed": sawed,
+		"saved": saved, "target_health_after": health[target], "barrel": aim,
+	})
+	sawed = false
+	return target == s and hits == 0
+
+
 func _grab(s: int, players: int) -> void:
 	if bags[s].size() >= 8:
 		return
 	var pool := []
 	for id in LIMITS:
-		if id == REMOTE and players == 2:
+		if id == REMOTE and players == 2 or double and id == PHONE:
 			continue
 		var on_table := 0
 		for o in bags:
@@ -207,7 +324,7 @@ func _grab(s: int, players: int) -> void:
 ## One player's items before they shoot. True if they racked the last shell with a beer.
 func _use_items(s: int) -> bool:
 	for step in 12:
-		var id := _wants(s, bags[s])
+		var id := _wants_double(s, bags[s]) if double else _wants(s, bags[s])
 		if id < 0:
 			return false
 		if id == POUR:
@@ -224,7 +341,7 @@ func _use_items(s: int) -> bool:
 			id = pick[1]
 			bags[victim].erase(id)
 		_item(s, id, victim)
-		if shells.is_empty():
+		if not "live" in shells if double else shells.is_empty():
 			return true
 	return false
 
@@ -285,7 +402,7 @@ func _steal(s: int) -> Array:
 		if id in [SMOKES, Items.ROUND_ON_THE_HOUSE] and health[s] >= max_health:
 			continue
 		for o in _alive():
-			if o != s and bags[o].has(id):
+			if o != s and bags[o].has(id) and not (double and id == INVERTER):
 				return [o, id]
 	return []
 
@@ -293,7 +410,7 @@ func _steal(s: int) -> Array:
 func _item(s: int, id: int, victim: int) -> void:
 	item_uses += 1
 	var e := {
-		"type": "item", "user": s, "item": id, "stolen_from": victim, "chamber": shells[0],
+		"type": "item", "user": s, "item": id, "stolen_from": victim, "chamber": shells[aim], "barrel": aim if double and id in Barrels.AIMED_ITEMS else -1,
 		"health": health[s], "max_health": max_health, "phone_index": -1, "phone_shell": "",
 		"next_socket": _next(s), "moonshine_delta": 0, "moonshine_good": false,
 	}
@@ -313,8 +430,12 @@ func _item(s: int, id: int, victim: int) -> void:
 		SMOKES, Items.ROUND_ON_THE_HOUSE: health[s] = mini(health[s] + 1, max_health)
 		Items.MOONSHINE: health[s] += int(e.moonshine_delta)
 		Items.LIQUID_COURAGE: courage[s] = true
-		BEER: shells.pop_front()
-		INVERTER: shells[0] = "blank" if shells[0] == "live" else "live"
+		BEER:
+			if double:
+				shells[aim] = ""
+			else:
+				shells.pop_front()
+		INVERTER: shells[aim] = "blank" if shells[aim] == "live" else "live"
 		REMOTE: clockwise = not clockwise
 		JAMMER:
 			var targets := _jammable(s)

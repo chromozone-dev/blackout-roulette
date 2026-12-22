@@ -30,8 +30,13 @@ const Moonshine = preload("core/moonshine.gd")
 const Items = preload("core/items.gd")
 const Courage = preload("core/courage.gd")
 const Pour = preload("core/pour.gd")
+const Mutations = preload("core/mutations.gd")
+const LobbyRow = preload("game/lobby_row.gd")
+const Barrels = preload("core/barrels.gd")
 const ItemInstaller = preload("game/items/item_installer.gd")
 const RulesMenu = preload("game/rules_menu.gd")
+const BarrelHud = preload("game/barrel_hud.gd")
+const DoubleBarrelGun = preload("game/shotgun/double_barrel_gun.gd")
 
 ## Game script -> our subclass of it.
 const HOOKS := {
@@ -66,6 +71,7 @@ var last_activity_msec := 0
 
 ## Items: installed on this machine (keys, core/items.gd), and (host's word) in play this match.
 var items_installed: Array = []
+var items_ready := false # the installer is done with every player
 var items_on := false
 var _items_in_play: Array = [] # keys the host hands out this match
 ## Who has Liquid Courage in them (every player tracks it; the host's copy decides).
@@ -73,6 +79,23 @@ var courage := Courage.new()
 var _courage_round := -1
 var pouring := Pour.new() # host: the pour request being answered
 var pour_sounds := {}     # item id -> AudioStreamWAV (null: silent)
+## Mutations in play this match (core/mutations.gd): the host decides until the first load.
+var mutations: Array = []
+var _mutations_settled := false
+var _everyone_has_mod := false # as far as the host has heard
+var barrels := Barrels.new() # Double Barrel: what's loaded, and your choice
+var barrel_hud: BarrelHud
+var _gun: DoubleBarrelGun = null
+## Double Barrel: seconds the loaded shells stay up (the game's own, -1 until known).
+const SHELL_SHOW := 1.2
+## How long the host holds the first round for players who haven't said they have the mod.
+const WAIT_FOR_PLAYERS_MSEC := 8000
+var _shell_show_seconds := -1.0
+var _own_match_settings := {} # host: the match customization before the mutations' settings
+var _match_known := false     # everyone: the host's rules are in, F1 can show them
+var _match_open := false      # host: the first load has been announced to everyone
+## Game seconds, loads, shots and items since the round began (for the log).
+var _pace := {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
 var _items_reason := ""
 var _acks := {}           # host: steam id -> mod build of each modded client
 var _ack_items := {}      # host: steam id -> item keys that client installed
@@ -103,7 +126,13 @@ func _ready() -> void:
 	hud.tab_source = tab
 	add_child(hud)
 	rules_menu = RulesMenu.new()
+	rules_menu.version = VERSION
 	add_child(rules_menu)
+	barrel_hud = BarrelHud.new()
+	barrel_hud.mod = self
+	add_child(barrel_hud)
+	if args.has("mutations"): # testing: --blackout-mutations=last_call,double_barrel (not saved)
+		settings.mutations = Mutations.clean(Array(String(str(args.mutations)).split(",")))
 	if args.has("screenshots"):
 		hud.screenshots_left = 8 if args.screenshots is bool else int(args.screenshots)
 		hud.screenshot_tab = true
@@ -112,6 +141,8 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	if args.has("rules-menu"):
 		_preview_rules_menu()
+	if args.has("speed"): # testing: a faster match
+		Engine.time_scale = clampf(float(args.speed), 0.1, 10.0)
 	if args.has("bots"):
 		_start_bots()
 
@@ -127,12 +158,12 @@ func _input(event: InputEvent) -> void:
 	if rules_menu.is_open():
 		rules_menu.close()
 	elif table.in_match():
-		if _match_rules.is_empty():
+		if not _match_known:
 			hud.show_note("No Blackout Roulette rules from the host yet.", 4.0)
 		else:
-			rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play)
+			rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play, mutations)
 	elif _in_lobby():
-		rules_menu.open_editor(settings)
+		rules_menu.open_editor(settings, _lobby)
 	else:
 		return # main menu, singleplayer: F1 is the game's
 	get_viewport().set_input_as_handled()
@@ -147,15 +178,22 @@ func report_load() -> void:
 	if table.round_index() != _courage_round:
 		_courage_round = table.round_index()
 		courage.clear()
+		barrels.new_round()
+		_pace = {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
+	_pace.loads += 1
+	barrels.load_shells()
+	barrel_hud.on_load()
 	if _loads <= 2:
 		debug_snapshots("table_load%d" % _loads, [0.2])
+	gun_snapshots("table", [1.6, 3.4])
 	if not table.is_host():
 		if _loads == 1:
 			_warn_if_host_unmodded()
 		return
-	if referee == null:
-		_start_referee()
-		_note_items_for_host()
+	if not _match_open:
+		_announce_match()
+	if not _refereeing():
+		return
 	var counts: Array[int] = table.visible_counts()
 	_host_event({
 		"type": "load", "lives": counts[0], "blanks": counts[1],
@@ -163,19 +201,27 @@ func report_load() -> void:
 	})
 
 
-func report_shot(shooter: int, target: int, shell: String, sawed: bool, saved: bool = false) -> void:
+func report_shot(shooter: int, target: int, shell: String, sawed: bool, saved: bool = false, barrel: int = -1) -> void:
 	_touch()
+	_pace.shots += 1
+	if double_barrel() and barrel >= 0:
+		barrel_hud.on_shot(shooter, barrel)
 	if not _refereeing():
 		return
 	var tp = table.props(target)
 	_host_event({
-		"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed, "saved": saved,
+		"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": sawed, "saved": saved, "barrel": barrel,
 		"target_health_after": int(tp.health_current) if tp != null else 1,
 	})
 
 
 func report_item(user_props, packet: Dictionary) -> void:
 	_touch()
+	_pace.items += 1
+	if double_barrel() and Barrels.of(packet) >= 0:
+		barrel_hud.on_item(int(packet.socket_number), int(packet.item_id), Barrels.of(packet))
+		if _gun != null and int(packet.item_id) == Barrels.MAGNIFIER:
+			_gun.aim(int(packet.socket_number), Barrels.of(packet))
 	if not _refereeing():
 		return
 	var item := int(packet.item_id)
@@ -189,7 +235,7 @@ func report_item(user_props, packet: Dictionary) -> void:
 		"phone_shell": String(packet.get("phone_verbal_shell", "")),
 		"next_socket": table.next_turn_socket(user) if item == Referee.ITEM_REMOTE else -1,
 		"moonshine_delta": Moonshine.delta_of(packet),
-		"moonshine_good": Moonshine.good_of(packet),
+		"moonshine_good": Moonshine.good_of(packet), "barrel": Barrels.of(packet),
 	})
 
 
@@ -206,6 +252,8 @@ func report_pour(user: int, item: int) -> void:
 func stamp_item_packet(packet: Dictionary) -> void:
 	if not table.is_host():
 		return
+	if double_barrel() and barrels.stamp(packet, _shell_queue()):
+		log_line("%s: %s barrel" % [packet["packet alias"], Barrels.NAMES[Barrels.of(packet)].to_lower()])
 	if Courage.is_shoot_packet(packet) and not packet.has(Courage.PACKET_KEY):
 		if courage.stamp(packet):
 			log_line("liquid courage saves %s" % table.name_of(int(packet.shooter_socket_self)))
@@ -243,6 +291,26 @@ func end_pour(packet: Dictionary) -> void:
 		pouring.end()
 
 
+## Host: the game is about to answer this request.
+func begin_request(packet: Dictionary) -> bool:
+	if double_barrel() and table.is_host():
+		var p = table.props(int(packet.get("sent_from_socket", -1)))
+		if p != null and p.has_turn and table.current_turn_socket() == int(p.socket_number):
+			barrels.begin(packet, _shell_queue())
+	return begin_pour(packet)
+
+
+func end_request(packet: Dictionary) -> void:
+	barrels.end()
+	end_pour(packet)
+
+
+## A player's request on its way to the host: say which barrel.
+func mark_request(packet: Dictionary) -> void:
+	if double_barrel():
+		barrels.mark_request(packet)
+
+
 func report_jam(user: int, target: int) -> void:
 	_touch()
 	if _refereeing():
@@ -251,6 +319,8 @@ func report_jam(user: int, target: int) -> void:
 
 func report_round_won(winner: int) -> void:
 	_touch()
+	barrel_hud.on_round_over()
+	log_line("pace: the round took %d s, %d loads, %d shots, %d items" % [_pace.seconds, _pace.loads, _pace.shots, _pace.items])
 	if not _refereeing():
 		return
 	var wp = table.props(winner)
@@ -298,6 +368,7 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 				return
 			var me := int(table.steam().STEAM_ID)
 			_acked_by_host = me in dict.get("acked", []).map(func(i): return int(i))
+			_set_mutations(Mutations.clean(dict.get("mutations", [])))
 			var on := bool(dict.get("on", false))
 			var keys: Array = dict.get("keys", []) if dict.get("keys", []) is Array else []
 			if on != items_on or _items_reason == "" or keys != _items_in_play:
@@ -311,11 +382,13 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 			if table.is_host():
 				return
 			_hello_received = true
+			_match_known = true
 			_refresh_names()
 			_match_label = String(dict.get("label", dict.get("preset", "standard")))
 			_match_rules = dict.get("rules", {}) if dict.get("rules", {}) is Dictionary else {}
 			_match_threshold = float(dict.get("threshold", 0.5))
-			log_line("host runs Blackout Roulette %s, %s rules" % [dict.get("version", "?"), _match_label])
+			_set_mutations(Mutations.clean(dict.get("mutations", [Mutations.LAST_CALL])))
+			log_line("host runs Blackout Roulette %s, %s, %s rules" % [dict.get("version", "?"), Mutations.titles(mutations), _match_label])
 			_show_banner(_match_label)
 		"call":
 			if table.is_host():
@@ -357,6 +430,7 @@ func _broadcast(alias: String, payload: Dictionary) -> void:
 ## From game/items/item_installer.gd once this machine can show and play these items (keys).
 func on_items_installed(keys: Array) -> void:
 	items_installed = keys
+	items_ready = true
 	if table.is_host():
 		_update_items()
 	else:
@@ -381,7 +455,15 @@ func _update_items() -> void:
 	if not table.is_host() or not table.in_match():
 		return
 	var members: Array = table.steam().LOBBY_MEMBERS.map(func(m): return int(m.steam_id))
-	var d := Lobby.decide(settings.items, _build, int(table.steam().HOST_ID), members, _acks, bool(table.vars().mp_debugging))
+	var bots := bool(table.vars().mp_debugging)
+	var everyone: Dictionary = Lobby.decide(Lobby.AUTO, _build, int(table.steam().HOST_ID), members, _acks, bots)
+	_everyone_has_mod = everyone.items or settings.items == Lobby.ON
+	if not _mutations_settled:
+		_set_mutations(Mutations.in_play(settings.mutations, _everyone_has_mod))
+	var d := Lobby.decide(settings.items, _build, int(table.steam().HOST_ID), members, _acks, bots)
+	if not has_mutation(Mutations.LAST_CALL):
+		d.items = false
+		d.reason = "they belong to Last Call, which is off"
 	var shared: Array = Lobby.shared_items(items_installed, _ack_items)
 	var keys: Array = shared.filter(func(k): return not k in settings.disabled_items)
 	if args.get("new-items") is String: # testing: --blackout-new-items=round_on_the_house,moonshine
@@ -399,7 +481,7 @@ func _update_items() -> void:
 	items_on = on
 	_items_in_play = keys if on else []
 	_items_reason = reason
-	_items_missing = d.missing + d.mismatched
+	_items_missing = everyone.missing + everyone.mismatched
 	var gs = table.game_state()
 	if gs != null:
 		for r in gs.MAIN_item_resource_array:
@@ -408,13 +490,20 @@ func _update_items() -> void:
 				r.distribution_enabled = key in _items_in_play
 				if args.has("new-items"): # testing: lots of them
 					r.max_amount_on_table = 2
-	_broadcast("items", {"on": on, "reason": reason, "acked": _acks.keys(), "keys": _items_in_play})
+	_broadcast("items", {"on": on, "reason": reason, "acked": _acks.keys(), "keys": _items_in_play, "mutations": mutations})
 
 
 var _items_missing: Array = []
 
 ## Host, at the first load: say which new items are in, or why there aren't any.
 func _note_items_for_host() -> void:
+	var left_out: Array = settings.mutations.filter(func(id): return not has_mutation(id))
+	if not left_out.is_empty():
+		var names: Array = _items_missing.map(func(id): return _member_name(int(id)))
+		hud.show_note("%s is off this match: not everyone has the same Blackout Roulette (%s)." % [Mutations.titles(left_out).capitalize(), ", ".join(names)], 10.0)
+		return
+	if not has_mutation(Mutations.LAST_CALL):
+		return
 	if items_on:
 		hud.show_note(_in_the_briefcase(_items_in_play), 6.0)
 		return
@@ -445,18 +534,27 @@ func _refereeing() -> bool:
 	return referee != null and table.is_host()
 
 
+## Host, at the first load: the mutations are final. Tell everyone what's being played.
+func _announce_match() -> void:
+	_match_open = true
+	_match_known = true
+	if has_mutation(Mutations.LAST_CALL):
+		_start_referee()
+	_broadcast("hello", {
+		"version": VERSION, "preset": settings.preset, "label": _match_label, "mutations": mutations,
+		"rules": _match_rules, "threshold": _match_threshold,
+	})
+	_show_banner(_match_label)
+	_note_items_for_host()
+
+
 func _start_referee() -> void:
-	referee = Referee.new(settings.rules(), settings.brave_blank_threshold)
+	referee = Referee.new(settings.rules(), settings.brave_blank_threshold, double_barrel())
 	referee.set_players(table.sockets())
 	_match_rules = referee.config
 	_match_threshold = settings.brave_blank_threshold
 	_match_label = settings.label()
 	log_line("refereeing %d players with %s rules" % [table.sockets().size(), _match_label])
-	_broadcast("hello", {
-		"version": VERSION, "preset": settings.preset, "label": _match_label,
-		"rules": _match_rules, "threshold": _match_threshold,
-	})
-	_show_banner(_match_label)
 
 
 func _host_event(event: Dictionary) -> void:
@@ -487,9 +585,16 @@ func _apply_call(call: Dictionary) -> void:
 
 
 func _show_banner(preset: String) -> void:
+	if mutations.is_empty():
+		return
+	var lines := ["BLACKOUT ROULETTE"]
+	if has_mutation(Mutations.LAST_CALL):
+		lines = ["BLACKOUT ROULETTE · %s RULES" % preset.to_upper(), "HOLD TAB FOR THE TAB · F1 FOR THE RULES"]
+	if double_barrel():
+		lines.append("ONE LIVE, ONE BLANK\nPICK A BARREL WITH THE WHEEL OR Q / E")
 	hud.show_call({
-		"rule": "banner", "title": "LAST CALL", "subject": -1, "drinks": [], "handout": {},
-		"detail": "BLACKOUT ROULETTE · %s RULES\nHOLD TAB FOR THE TAB · F1 FOR THE RULES" % preset.to_upper(),
+		"rule": "banner", "title": Mutations.titles(mutations), "subject": -1, "drinks": [], "handout": {},
+		"detail": "\n".join(lines),
 	})
 
 
@@ -520,6 +625,12 @@ func _on_lobby_exiting(lobby: Node) -> void:
 
 ## Leaving a match any way: nothing of it stays on screen.
 func _on_match_exiting() -> void:
+	if not _own_match_settings.is_empty():
+		table.vars().active_match_customization_dictionary = _own_match_settings
+		_own_match_settings = {}
+	mutations = []
+	_gun = null
+	barrel_hud.on_round_over()
 	rules_menu.close()
 	_table_blocked = false
 	hud.clear()
@@ -603,13 +714,24 @@ func _in_lobby() -> bool:
 	return _lobby != null and is_instance_valid(_lobby) and _lobby.is_inside_tree()
 
 
+## The way in to the rules: a row in the lobby's own menu, or plain text if there's no room for it.
+func _add_lobby_row(lobby: Node) -> void:
+	if not is_instance_valid(lobby) or lobby != _lobby:
+		return
+	var row := LobbyRow.new()
+	if not row.join(lobby, func(): rules_menu.open_editor(settings, _lobby)):
+		row.free()
+		log_line("the lobby's menu changed shape (game update?): F1 hint in the corner instead")
+		hud.set_hint("F1  ·  MUTATIONS AND RULES")
+
+
 func _on_node_added(node: Node) -> void:
 	if node.get_parent() != get_tree().root:
 		return
 	if node.scene_file_path.ends_with("mp_lobby.tscn"):
 		_lobby = node
 		rules_menu.close()
-		hud.set_hint("F1  ·  LAST CALL RULES  ·  V%s" % VERSION)
+		_add_lobby_row.call_deferred(node)
 		# The hint and the editor belong to the lobby: leaving it any way (match, main menu,
 		# singleplayer) takes them down.
 		node.tree_exiting.connect(_on_lobby_exiting.bind(node), CONNECT_ONE_SHOT)
@@ -621,12 +743,21 @@ func _on_node_added(node: Node) -> void:
 		_match_rules = {}
 		_match_label = ""
 		referee = null
+		mutations = []
+		_mutations_settled = false
+		_everyone_has_mod = false
+		_match_known = false
+		_shell_show_seconds = -1.0
+		_match_open = false
+		_gun = null
+		barrels = Barrels.new()
 		tab.clear()
 		hud.clear()
 		hud.names = {}
 		_hello_received = false
 		_loads = 0
 		items_installed = []
+		items_ready = false
 		items_on = false
 		_items_in_play = []
 		courage.clear()
@@ -653,6 +784,101 @@ func _on_node_added(node: Node) -> void:
 			node.add_child.call_deferred(dev)
 
 
+# --- Mutations -------------------------------------------------------------------------------
+
+func has_mutation(id: String) -> bool:
+	return id in mutations
+
+
+func double_barrel() -> bool:
+	return Mutations.DOUBLE_BARREL in mutations
+
+
+func _set_mutations(ids: Array) -> void:
+	if ids == mutations:
+		return
+	mutations = ids
+	hud.tab_on = has_mutation(Mutations.LAST_CALL)
+	log_line("mutations: %s" % (Mutations.titles(ids) if not ids.is_empty() else "none"))
+	var gs = table.game_state()
+	if gs != null:
+		if _shell_show_seconds < 0.0:
+			_shell_show_seconds = gs.MAIN_sequence_visible_duration
+		# Always the same two shells: no need to study them. Everyone runs this timer.
+		gs.MAIN_sequence_visible_duration = minf(SHELL_SHOW, _shell_show_seconds) if double_barrel() else _shell_show_seconds
+	if double_barrel() and _gun == null and table.in_match():
+		_gun = DoubleBarrelGun.new()
+		_gun.mod = self
+		_gun.table = table
+		table.intermediary().add_child(_gun)
+	elif not double_barrel() and _gun != null:
+		_gun.remove()
+		_gun = null
+
+
+## Host, from the round manager hook, before the game rolls a round's charges and items. Before the
+## first one, settles which mutations are on: if one needs everyone, waits a moment for the players
+## who haven't answered yet (the game starts 2 seconds after the scene loads). Then fills in the
+## match settings that suit them, for this match only: the host's own come back when it ends.
+func before_round() -> void:
+	if _mutations_settled or not table.is_host():
+		return
+	if settings.mutations.any(func(id): return Mutations.CATALOG[id].everyone):
+		var deadline := Time.get_ticks_msec() + WAIT_FOR_PLAYERS_MSEC
+		while not _everyone_has_mod and table.in_match() and Time.get_ticks_msec() < deadline:
+			await get_tree().create_timer(0.1).timeout
+		if not table.in_match():
+			return
+	if items_ready:
+		_update_items()
+	else:
+		_set_mutations(Mutations.in_play(settings.mutations, _everyone_has_mod))
+	_mutations_settled = true
+	var custom: Dictionary = table.vars().active_match_customization_dictionary
+	if not custom.is_empty():
+		_own_match_settings = custom
+		table.vars().active_match_customization_dictionary = Mutations.apply_match_settings(custom, mutations, settings.recommended_settings)
+
+
+## Host, from the round manager hook: the game just made a new load.
+func shape_load(game_state) -> void:
+	if not table.is_host():
+		return
+	if not double_barrel():
+		return
+	var queue := ["live", "blank"]
+	if rng.randf() < 0.5:
+		queue.reverse()
+	var d: Dictionary = game_state.MAIN_active_sequence_dict
+	d.sequence = ["live", "blank"]
+	d.sequence_visible = ["live", "blank"]
+	d.sequence_in_shotgun = queue
+	var sent: Dictionary = game_state.MAIN_active_sequence_dict_send
+	sent.sequence = d.sequence.duplicate()
+	sent.sequence_visible = d.sequence_visible.duplicate()
+
+
+## Host: the game's own queue of shells.
+func _shell_queue() -> Array:
+	var gs = table.game_state()
+	return gs.MAIN_active_sequence_dict.get("sequence_in_shotgun", []) if gs != null and gs.MAIN_active_sequence_dict is Dictionary else []
+
+
+## From the shotgun hook, on every machine: the gun is about to go off.
+func on_fire(socket: int, barrel: int, lives: int) -> void:
+	if _gun != null and barrel >= 0:
+		_gun.fired(socket, barrel, lives)
+
+
+## From the shotgun hook, on every machine: a shell left the gun (the host's queue already lost it).
+func on_shell_out(barrel: int, socket: int) -> void:
+	if not double_barrel() or barrel < 0:
+		return
+	barrels.spend(barrel, socket)
+	if table.is_host():
+		barrels.removed(barrel, _shell_queue())
+
+
 # --- Hooks ---------------------------------------------------------------------------------
 
 func _install_hooks() -> void:
@@ -675,17 +901,26 @@ func _install_hooks() -> void:
 
 ## --blackout-bots: the game's own debug mode. A local match against three bots (RAM, CROM,
 ## BIT), no Steam lobby. Bots only move when told: with --blackout-autoplay the mod plays every
-## seat; without it use the game's debug keys.
+## seat (yours too, unless --blackout-play); without it use the game's debug keys.
 func _start_bots() -> void:
 	var gv = get_node("/root/GlobalVariables")
 	var gs = get_node("/root/GlobalSteam")
 	gv.mp_debugging = true
-	gv.mp_debug_keys_enabled = true
+	gv.mp_debug_keys_enabled = not args.has("play")
 	gs.STEAM_ID = 1234
 	var custom: Dictionary = gv.debug_match_customization.duplicate(true)
 	if args.has("rounds"):
 		custom.number_of_rounds = clampi(int(args.rounds), 1, 3)
 	custom.skipping_intro = true
+	if args.has("charges"):
+		for r in custom.get("round_property_array", []):
+			r.starting_health = clampi(int(args.charges), 1, 6)
+	if args.has("gun"): # testing: only what touches the shotgun
+		for r in custom.get("round_property_array", []):
+			for ip in r.get("item_properties", []):
+				ip.is_ingame = int(ip.item_id) in [1, 2, 5]
+			for l in r.get("shell_load_properties", []):
+				l.number_of_items = 4
 	if args.has("new-items"): # testing: the briefcase only holds our items
 		for r in custom.get("round_property_array", []):
 			for ip in r.get("item_properties", []):
@@ -698,22 +933,37 @@ func _start_bots() -> void:
 	get_tree().change_scene_to_file("res://multiplayer/scenes/mp_main.tscn")
 
 
-## --blackout-rules-menu (testing): screenshot the rules menu; the editor from the main menu,
+## --blackout-rules-menu (testing): screenshot the lobby and the rules menu, opened from its row;
 ## then (with --blackout-bots) the match view once the host's rules are in.
 func _preview_rules_menu() -> void:
 	if not args.has("bots"):
 		await get_tree().create_timer(4.0).timeout
-		rules_menu.open_editor(settings)
+		get_tree().change_scene_to_file("res://multiplayer/scenes/mp_lobby.tscn")
+		await get_tree().create_timer(16.0).timeout
+		await hud._screenshot("lobby")
+		var row = _lobby.get_node_or_null(LobbyRow.HOME + "/blackout row")
+		if row != null:
+			await _click(row, "lobby_hover")
+		log_line("lobby row there=%s, its click opened the rules=%s" % [row != null, rules_menu.is_open()])
+		if not rules_menu.is_open():
+			rules_menu.open_editor(settings, _lobby)
 		await get_tree().create_timer(0.5).timeout
 		await hud._screenshot("rules_editor")
-		rules_menu.close()
+		var next: Array = rules_menu._calls.find_children("*", "Button", true, false).filter(func(b): return b.text == ">")
+		if not next.is_empty():
+			await _click(next[0], "rules_hover")
+		log_line("a click turned the page=%s" % (rules_menu._page == 1))
+		await hud._screenshot("rules_page2")
+		await _click(rules_menu._return)
+		log_line("a click on RETURN closed the rules=%s" % not rules_menu.is_open())
+		await hud._screenshot("lobby_after")
 		if args.has("quit"):
 			get_tree().quit()
 		return
-	while _match_rules.is_empty():
+	while not _match_known:
 		await get_tree().create_timer(0.5).timeout
 	await get_tree().create_timer(6.0).timeout
-	rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play)
+	rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play, mutations)
 	await get_tree().create_timer(0.5).timeout
 	await hud._screenshot("rules_view")
 	var p = table.props(table.local_socket())
@@ -723,6 +973,21 @@ func _preview_rules_menu() -> void:
 	log_line("rules closed: table clickable=%s" % p.mouse_raycast.getting_selection)
 	if args.has("quit") and not args.has("autoplay"):
 		get_tree().quit()
+
+
+## With the mouse, like a player. `shot`: a screenshot while the pointer is on it.
+func _click(c: Control, shot := "") -> void:
+	var at: Vector2 = get_viewport().get_final_transform() * (c.get_global_transform_with_canvas() * (c.size / 2))
+	for step in [null, true, false]:
+		var ev: InputEventMouse = InputEventMouseMotion.new() if step == null else InputEventMouseButton.new()
+		ev.position = at
+		if step != null:
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = step
+		Input.parse_input_event(ev)
+		await get_tree().create_timer(0.3).timeout
+		if step == null and shot != "":
+			await hud._screenshot(shot)
 
 
 # --- Helpers -------------------------------------------------------------------------------
@@ -745,14 +1010,31 @@ func _measure_frames(name: String) -> void:
 
 func _process(delta: float) -> void:
 	_worst_frame_ms = maxf(_worst_frame_ms, delta * 1000.0)
+	_pace.seconds += delta
+	_pace_clock += delta
 	_guard_table()
 	_label_pourable()
+
+
+## Testing (--blackout-gun with --blackout-screenshots): the shotgun on the table, in hand,
+## breaking open and under the magnifying glass.
+var _gun_shots := {}
+func gun_snapshots(name: String, at: Array) -> void:
+	if not (args.has("gun") and args.has("screenshots")) or int(_gun_shots.get(name, 0)) >= 2:
+		return
+	_gun_shots[name] = int(_gun_shots.get(name, 0)) + 1
+	var start := _pace.seconds as float
+	for t in at:
+		while _pace.seconds - start < float(t):
+			await get_tree().process_frame
+		hud._screenshot("gun_%s_%.2f" % [name, float(t)])
 
 
 ## Testing (--blackout-new-items or --blackout-pour with --blackout-screenshots): screenshots at the given seconds
 ## from now, at most a few batches per match.
 var _snapshot_batches := 0
 var _worst_frame_ms := 0.0
+var _pace_clock := 0.0 # game seconds since the recording began
 func debug_snapshots(name: String, at: Array) -> void:
 	if args.has("new-items") and not args.has("screenshots"):
 		_measure_frames(name)
@@ -765,6 +1047,12 @@ func debug_snapshots(name: String, at: Array) -> void:
 	for t in at:
 		await get_tree().create_timer(maxf(float(t) - (Time.get_ticks_msec() - start) / 1000.0, 0.0)).timeout
 		hud._screenshot("%s_%.1f" % [name, float(t)])
+
+## Testing (--blackout-record): notes for lining up autoplay's recording with what happened.
+func log_debug(what: String, msg: String) -> void:
+	if args.has("record"):
+		log_line("%s at %.2f: %s" % [what, _pace_clock, msg])
+
 
 func log_line(msg: String) -> void:
 	var line := "[%s] %s" % [Time.get_time_string_from_system(), msg]

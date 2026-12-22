@@ -6,6 +6,7 @@ extends "res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd"
 const Items = preload("../../core/items.gd")
 const Moonshine = preload("../../core/moonshine.gd")
 const Pour = preload("../../core/pour.gd")
+const Barrels = preload("../../core/barrels.gd")
 
 ## Into the use animation: when the charges show (the drink comes down) and when the beer's
 ## sound is cut, before its shotgun rack (only if an item's own sound didn't load).
@@ -21,6 +22,8 @@ func ReceivePacket_InteractWithItem(packet : Dictionary):
 				mod.report_pour(int(packet.socket_number), int(packet.item_id))
 			else:
 				mod.report_item(properties, packet)
+				if int(packet.item_id) in [1, 2, 5]:
+					mod.gun_snapshots("item%d_%s" % [int(packet.item_id), "fp" if properties.is_active else "tp"], [1.6, 1.95, 2.05, 2.1, 2.15, 2.2, 2.3, 2.7, 3.0])
 	super(packet)
 
 
@@ -40,6 +43,7 @@ func ChangeGameStateWithItem(item_id : int, packet : Dictionary = {}):
 		properties.stat_number_of_items_used += 1
 		_drink(active_id, packet)
 		return
+	shotgun.barrel_out = Barrels.of(packet) # a beer racks this one
 	await super(item_id, packet)
 
 

@@ -13,7 +13,7 @@ const ORDER := [
 	"round_on_the_house", "pour_one_out", "flatline",
 	"last_rites", "took_a_live", "first_blood", "kill_shot", "sawed_off", "wasted_saw",
 	"smokers_cough", "self_own", "pickpocket", "jammed", "reversal", "prophecy", "untouchable",
-	"clean_sweep", "by_a_thread", "closing_time",
+	"clean_sweep", "by_a_thread", "both_barrels", "closing_time",
 ]
 
 ## title: shown in the callout. who: subject = the player the rule is about, others = everyone
@@ -119,6 +119,10 @@ const INFO := {
 		"title": "BY A THREAD", "who": "handout",
 		"desc": "Win a round on your last charge: hand out drinks.",
 	},
+	"both_barrels": {
+		"title": "BOTH BARRELS", "who": "subject",
+		"desc": "Fire both barrels at once (Double Barrel only, once a round).",
+	},
 	"closing_time": {
 		"title": "CLOSING TIME", "who": "none",
 		"desc": "The last round of a match with more than one: every sip counts double.",
@@ -162,6 +166,7 @@ static func standard() -> Dictionary:
 		"untouchable": rule(true, Drinks.SIP, 3),
 		"clean_sweep": rule(true, Drinks.SIP, 2),
 		"by_a_thread": rule(true, Drinks.SIP, 2),
+		"both_barrels": rule(true, Drinks.SIP, 4),
 		"closing_time": rule(false, Drinks.SIP, 2), # count = the sip multiplier
 	}
 
@@ -180,6 +185,7 @@ static func casual() -> Dictionary:
 	r.untouchable.count = 2
 	r.clean_sweep.count = 1
 	r.by_a_thread.count = 1
+	r.both_barrels.count = 2
 	return r
 
 

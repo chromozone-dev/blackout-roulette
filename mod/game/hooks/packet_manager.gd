@@ -1,5 +1,5 @@
 ## Hook: lets Blackout Roulette's own packets ride the game's Steam P2P channel, and lets the
-## host stamp the Moonshine roll on the game's item packet before it goes out. Everything else
+## host stamp its decisions (a Moonshine roll, a barrel) on the game's packets before they go out. Everything else
 ## goes to the game untouched. Unmodded players ignore our packets (unknown category).
 extends "res://multiplayer/scripts/MP_PacketManager.gd"
 
@@ -9,6 +9,13 @@ func send_p2p_packet(target: int, packet_data: Dictionary) -> void:
 	if mod != null:
 		mod.stamp_item_packet(packet_data)
 	super(target, packet_data)
+
+
+func send_p2p_packet_directly_to_host(sending_from_id : int, packet_data : Dictionary):
+	var mod = get_node_or_null("/root/BlackoutRoulette")
+	if mod != null:
+		mod.mark_request(packet_data)
+	super(sending_from_id, packet_data)
 
 
 func PipeData(dict : Dictionary):
@@ -21,7 +28,7 @@ func PipeData(dict : Dictionary):
 		super(dict)
 		return
 	mod.stamp_item_packet(dict)
-	if not mod.begin_pour(dict): # asked to pour something that can't be poured
+	if not mod.begin_request(dict): # asked to pour something that can't be poured
 		return
-	super(dict) # a request is answered in here, so the answer is marked as a pour
-	mod.end_pour(dict)
+	super(dict) # a request is answered in here, so the answer is marked too
+	mod.end_request(dict)

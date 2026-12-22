@@ -1,6 +1,7 @@
 # Blackout Roulette: notes for agents
 
-Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read README.md and docs/development.md first.
+Buckshot Roulette multiplayer mod made of "mutations" the host switches on: Last Call (the drinking game) and
+Double Barrel. Read README.md and docs/development.md first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
   Scripts must parse on 4.1.1: no `type_string`, no 4.2+ APIs. `tools/test.ps1` runs on 4.1.1.
@@ -18,6 +19,14 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   is the version plus a hash of the mod's files (`core/build.gd`), so any two different builds
   keep items off, even with the same VERSION. Bot mode is host
   + no network, items on.
+- **Mutations:** `core/mutations.gd`; ask `mod.has_mutation(id)` / `mod.double_barrel()`. Each must work without the
+  others: Last Call off means no referee, tab or new items. Settled in `before_round()`, before the game rolls the first
+  round's charges; never read `settings.mutations` in a match (someone may lack the mod). New one: catalog entry, docs/mutations.md.
+- **Double Barrel:** `core/barrels.gd` (protocol), `core/barrel_tracker.gd` (odds), `game/barrel_hud.gd`,
+  `game/shotgun/double_barrel_gun.gd`. Gun space: +Y muzzle, +Z up, +X right, middle X 0.055, saw line Y 3.94, muzzle Y 6.86.
+  Animation libraries are shared between players: give each player a copy before changing one.
+  The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
+  from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
 - **Items:** catalog in `core/items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
   Liquid Courage 11; Round on the House 12). `game/items/drink_item.gd` builds any drinkable item
   from the beer (`SPECS`: model, liquid colours); new ids need `Items.SLOTS` raised, which the
@@ -52,7 +61,11 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
 - **Rules menu (F1):** `game/rules_menu.gd`. In the lobby it edits `settings` (saved as
   overrides on the preset via `Rules.overrides_between`); in a match it shows the host's rules,
   sent in `hello`. New rules: add to `Rules.ORDER`, `INFO`, `standard()`, the referee, a test,
-  and docs/rules.md; the menu picks them up. `-Flags rules-menu` screenshots both views.
+  and docs/rules.md; the menu picks them up. `-Flags rules-menu` screenshots the lobby
+  and both views. The way in from the lobby is `game/lobby_row.gd`, a row inside the game's own menu so its CRT effect covers it.
+  It's drawn as one more screen of the lobby's terminal (copy CUSTOMIZE MATCH SETTINGS: green, outlined boxes, no
+  scrolling; drink calls come in pages). In the lobby it sits on canvas layer 1, under the game's `vhs` layers so their effect
+  covers it, and hides the game's menu while open; on layer 0 the lobby gets the clicks. In a match it's on layer 95.
 - **Hands:** every item borrows the beer's "cylinder" hand pose, whose beer mesh is visible by
   default (the game never hides it). The installer hides it, or the item shows as a beer.
 - **Assets:** `./tools/build-assets.ps1` (Blender 5.x headless + Pillow; `-Only courage`).
@@ -66,6 +79,8 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   `mod/assets/<model>_{pick_up,place_down,use_fp,use_tp}.wav`, synthesised, never the game's.
   Its times mirror `FP_LID`/`TP_LID`/`*_DRAIN`/`TP_DROP` in drink_item.gd: keep them in step.
   Ours are `AudioStreamWAV`; the beer's is an Ogg (fallback, cut before its shotgun rack).
+- **Without touching the user's install:** `-Sandbox <name>` on launch.ps1. `./tools/pace.ps1` plays a whole match with each mix
+  of mutations; `./tools/gun-shots.ps1` photographs the double barrel from your seat.
 - **Verify changes:** `./tools/test.ps1` (unit), then
   `./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait` (whole match, ~8 min,
   prints the mod log and any script errors). Add `-Screenshots 8` to see the HUD

@@ -30,6 +30,7 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 | `untouchable` | Untouchable | Three self-blanks in a row, reloads included | You hand out | 2 sips | 3 sips | 4 sips |
 | `clean_sweep` | Clean Sweep | Win a round without losing a charge (healing it back doesn't count) | Others | 1 sip | 2 sips | 3 sips |
 | `by_a_thread` | By a Thread | Win a round on your last charge | You hand out | 1 sip | 2 sips | 3 sips |
+| `both_barrels` | Both Barrels | Fire both barrels at once ([Double Barrel](mutations.md) only, once a round) | You | 2 sips | 4 sips | 5 sips |
 | `closing_time` | Closing Time | The last round of a match with more than one: every sip counts double | — | off | off | x2 |
 
 **Sober** is Standard with every drink turned into water (the shot for dying becomes one sip of water).
@@ -47,6 +48,8 @@ the drink for dying:
 | 4 players, 5 charges | 25 | 42 | 99 |
 | 3 players, 3 charges | 9 | 15 | 40 |
 | 2 players, 3 charges | 5 | 8 | 24 |
+| 4 players, Double Barrel, 2 charges | 6 | 10 | 26 |
+| 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
 
 These are averages from simulated rounds (`tools/balance.ps1`), counting a shot or a chug as 12
 sips. A single round can easily be half or double that.
@@ -78,6 +81,7 @@ The referee tracks what each player knows about the shell in the chamber:
 - **Burner phone**: you know that shell once it reaches the chamber.
 - **Inverter**: flips the odds for everyone. If you already knew the shell, you know the flip.
   Inverting alone tells you nothing.
+- **Double Barrel**: the odds are per barrel. Checking one tells you both.
 - **Counting**: when only one kind of shell is left, the odds are 0% or 100%. That's not
   "checking", but it also can't make a Brave Blank (a 100% live is never a blank).
 

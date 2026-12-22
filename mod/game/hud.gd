@@ -37,6 +37,7 @@ var screenshot_tab := false
 var names := {}            # socket -> name
 var local_socket := -1
 var tab_source # core/tab.gd (RefCounted)
+var tab_on := true # off when there are no drinks to count (Last Call is off)
 
 
 func _ready() -> void:
@@ -57,7 +58,7 @@ func _ready() -> void:
 	_hint.offset_left = 14
 	_hint.offset_top = -30
 	_hint.offset_bottom = -10
-	_hint.offset_right = 300
+	_hint.offset_right = 600
 	add_child(_hint)
 
 
@@ -96,6 +97,8 @@ func set_hint(text: String) -> void:
 
 ## Show the tab for a while (end of match), on top of the hold-Tab behaviour.
 func pin_tab(seconds: float) -> void:
+	if not tab_on:
+		return
 	_tab_pinned_until = Time.get_ticks_msec() / 1000.0 + seconds
 	_refresh_tab()
 	if screenshot_tab:
@@ -111,6 +114,9 @@ func _screenshot(name: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not tab_on:
+		_tab_panel.visible = false
+		return
 	var pinned := Time.get_ticks_msec() / 1000.0 < _tab_pinned_until
 	var want := pinned or (Input.is_physical_key_pressed(KEY_TAB) and not names.is_empty())
 	if want and not _tab_panel.visible:

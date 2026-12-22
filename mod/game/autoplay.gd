@@ -1,7 +1,7 @@
 ## Test driver for bot mode (--blackout-autoplay): plays every seat, including yours. It grabs
 ## items, uses some, and shoots random targets, so a whole match runs unattended and the mod's
 ## calls end up in blackout_roulette.log. It sends the same requests a real player's clicks do,
-## through the game's own request functions.
+## through the game's own request functions. With --blackout-play your seat is left to you.
 extends Node
 
 const STALL_SECONDS := 90.0
@@ -10,6 +10,7 @@ const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12]
 const OURS := [7, 11, 12] # core/items.gd
 const Pour = preload("../core/pour.gd")
+const Barrels = preload("../core/barrels.gd")
 
 var mod # blackout_roulette.gd
 var table # table.gd
@@ -22,14 +23,30 @@ var _acting := false
 func _ready() -> void:
 	rng.seed = int(mod.args.get("seed", Time.get_ticks_usec()))
 	mod.log_line("autoplay on (seed %d)" % rng.seed)
+	if mod.args.has("record"):
+		_record()
+	if mod.args.has("gun"):
+		_gun_step = (int(mod.args.get("seed", 1)) - 1) * 4
+
+
+## Testing (--blackout-record): the table's sounds, saved over and over to user://record.wav. Test
+## runs are silent, so this is how to check what they'd sound like.
+func _record() -> void:
+	var tape := AudioEffectRecord.new()
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("interactions"), tape)
+	tape.set_recording_active(true)
+	mod._pace_clock = 0.0
+	while true:
+		await get_tree().create_timer(4.0).timeout
+		tape.get_recording().save_to_wav("user://record.wav")
 
 
 func _process(_delta: float) -> void:
 	if not table.in_match():
 		return
-	if mod.args.has("pour") and table.current_turn_socket() < 0 and table.game_state() != null:
+	if (mod.args.has("pour") or mod.args.has("gun")) and mod._loads == 0 and table.game_state() != null:
 		table.game_state().MAIN_active_first_socket_to_die = table.local_socket() # testing: you go first
-	if Time.get_ticks_msec() - mod.last_activity_msec > STALL_SECONDS * 1000.0:
+	if not mod.args.has("play") and Time.get_ticks_msec() - mod.last_activity_msec > STALL_SECONDS * 1000.0:
 		mod.log_line("AUTOPLAY STALLED: nothing happened for %d s" % STALL_SECONDS)
 		mod.last_activity_msec = Time.get_ticks_msec()
 		if mod.args.has("quit"):
@@ -37,13 +54,17 @@ func _process(_delta: float) -> void:
 		return
 	for p in table.all_props():
 		var s := int(p.socket_number)
-		if p.is_grabbing_items and int(p.health_current) > 0 and not _grabbing.get(s, false):
+		if not _yours(p) and p.is_grabbing_items and int(p.health_current) > 0 and not _grabbing.get(s, false):
 			_grab_step(p)
 	if _acting:
 		return
 	var tp = table.props(table.current_turn_socket())
-	if tp != null and tp.has_turn and not tp.is_grabbing_items and not tp.is_interacting_with_item:
+	if tp != null and not _yours(tp) and tp.has_turn and not tp.is_grabbing_items and not tp.is_interacting_with_item:
 		_take_turn(tp)
+
+
+func _yours(p) -> bool:
+	return mod.args.has("play") and p.is_active
 
 
 func _grab_step(p) -> void:
@@ -66,7 +87,11 @@ func _take_turn(p) -> void:
 	if table.current_turn_socket() != s or not p.has_turn:
 		_acting = false
 		return
-	if rng.randf() < (0.9 if mod.args.has("pour") else 0.5) and await _use_item(p):
+	if mod.args.has("gun"):
+		await _show_the_gun(p)
+		_acting = false
+		return
+	if rng.randf() < (0.8 if mod.args.has("pour") or mod.args.has("gun") else 0.5) and await _use_item(p):
 		await _settle(p, 7.0)
 	else:
 		await _shoot(p)
@@ -97,6 +122,7 @@ func _use_item(p) -> bool:
 		else:
 			p.item_interaction.PourRequest(node)
 		return true
+	_pick_barrel(s, false)
 	mod.log_line("autoplay: %s uses item %d" % [table.name_of(s), id])
 	p.item_interaction.InteractWithItemRequest(node)
 	if id == 3:
@@ -110,6 +136,48 @@ func _use_item(p) -> bool:
 			mod.log_line("autoplay: %s steals item %d" % [table.name_of(s), int(loot.get_child(1).item_id)])
 			p.item_interaction.InteractWithItemRequest(loot, true)
 	return true
+
+
+## Testing (--blackout-gun): only your seat plays, working through GUN_STEPS so the screenshots show
+## the shotgun from your side (seed 2 starts halfway): [item, barrel] or ["shoot", direction, barrel].
+const GUN_STEPS := [
+	[1, 0], ["shoot", "right", 2], [2, 0], ["shoot", "forward", 1], [2, 1], ["shoot", "self", 0], [5, 1], ["shoot", "left", 0],
+]
+var _gun_step := 0
+
+func _show_the_gun(p) -> void:
+	var s := int(p.socket_number)
+	if not p.is_active:
+		p.has_turn = false
+		table.intermediary().roundManager.MainRoutine_PassTurn(table.local_socket())
+		await get_tree().create_timer(1.5).timeout
+		return
+	var step: Array = GUN_STEPS[_gun_step % GUN_STEPS.size()]
+	_gun_step += 1
+	mod.barrels.selected = step[-1]
+	mod.barrels.select(0, s, true)
+	if step[0] is int:
+		for node in p.user_inventory_instance_array:
+			if node != null and is_instance_valid(node) and int(node.get_child(1).item_id) == step[0] and _item_makes_sense(s, step[0]):
+				mod.log_line("autoplay: item %d, %s barrel" % [step[0], Barrels.NAMES[mod.barrels.selected]])
+				p.item_interaction.InteractWithItemRequest(node)
+				await _settle(p, 7.0)
+				return
+		return
+	var target := s
+	for q in table.all_props():
+		if p.shotgun.GetDirection(s, int(q.socket_number)) == step[1]:
+			target = int(q.socket_number)
+	mod.log_line("autoplay: shoots %s, %s barrel" % [step[1], Barrels.NAMES[mod.barrels.selected]])
+	p.shotgun.PickupShotgun()
+	mod.gun_snapshots("pick_up", [1.4, 3.0])
+	await get_tree().create_timer(3.5).timeout
+	p.shotgun.look_manager.LookAtDirection(step[1])
+	mod.barrels.selected = step[-1]
+	mod.gun_snapshots("aim_" + step[1], [0.6])
+	await get_tree().create_timer(0.8).timeout
+	p.shotgun.Shoot(null, target)
+	await _settle(p, 9.0)
 
 
 ## Testing: your seat does it for real: the pointer on the item, its tooltip, then the X key.
@@ -158,7 +226,20 @@ func _shoot(p) -> void:
 	await get_tree().create_timer(4.0).timeout
 	p.shotgun.look_manager.LookAtDirection(p.shotgun.GetDirection(s, target))
 	await get_tree().create_timer(0.1).timeout
+	_pick_barrel(s, true, target)
 	p.shotgun.Shoot(null, target)
+
+
+## Double Barrel: bots pick at random, and now and then fire both at someone.
+func _pick_barrel(s: int, holding_gun: bool, target := -1) -> void:
+	if not mod.double_barrel():
+		return
+	var c: Array = mod.barrels.choices(s, false)
+	if c.is_empty():
+		return
+	mod.barrels.selected = c[rng.randi_range(0, c.size() - 1)]
+	if holding_gun and target != s and mod.barrels.can_fire_both(s) and rng.randf() < 0.2:
+		mod.barrels.selected = Barrels.BOTH
 
 
 ## Wait for the action to play out: until it's someone else's turn or this player can act again.

@@ -10,9 +10,13 @@
 ./tools/get-godot.ps1                    # Godot 4.1.1 (the game's engine) into .tools/, once
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
 ./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
-                                         # -Preset casual, -Charges 5
+                                         # -Preset casual, -Charges 5, -DoubleBarrel
+./tools/pace.ps1                         # a whole bot match with each mix of mutations, side by side:
+                                         # script errors, and how long the round took
+./tools/gun-shots.ps1                    # screenshots of the double barrel in use, in .tools/gun-shots
 
 ./tools/launch.ps1 -Install              # reinstall from mod/ and start the game
+./tools/launch.ps1 -Install -Play        # play against 3 bots yourself, every mutation on
 ./tools/launch.ps1 -Install -Bots        # local match vs 3 bots, no lobby
 ./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait
                                          # unattended test match; prints the mod log
@@ -20,12 +24,17 @@
                                          # only our items in the briefcase; screenshots of each drink
 ./tools/launch.ps1 -Install -Bots -Autoplay -Flags pour -Screenshots 1 -Wait
                                          # everyone pours drinks out; your seat with the X key
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Speed 3 -Flags "mutations=last_call,double_barrel"
+                                         # in a copy of the game with its own install and settings, so
+                                         # it leaves yours alone; different names run side by side
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
-./tools/showcase.ps1                     # the items on a table in a window, graded like the game;
-                                         # -Shots saves stills to .tools/showcase and quits
+./tools/showcase.ps1                     # the items and the gun in a window, graded like the game;
+                                         # -Shots saves stills to .tools/showcase and quits.
+                                         # The gun fires with the installed game's own sounds,
+                                         # read while it runs and never copied
 ```
 
 Bot mode is the game's own debug mode (`mp_debugging`). In it the game sends nothing over the
@@ -79,15 +88,32 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
   when the container accelerates, and its height is chosen so the amount stays the same at any
   tilt. `fill` is animated to drain it. Any container works: give its mesh a material named
   `liquid` that fills the inside, then `Liquid.new().pour_into(mesh_instance, Liquid.material(...), fill)`.
+- **Mutations** (`mod/core/mutations.gd`): the catalog, and the match settings each fills in. The
+  host settles which are in play before the first round is rolled (waiting up to 8 seconds for
+  players who haven't answered) and sends the list in its `items` and `hello` packets.
+- **Double Barrel:** the game always fires the first shell of its queue. The player's request says
+  which barrel, and the host moves that shell to the front before the game answers, then stamps the
+  barrel on the answer (`mod/core/barrels.gd`). `mod/core/barrel_tracker.gd` works out the odds per
+  barrel. `mod/game/shotgun/double_barrel_gun.gd` hides the pump shotgun, puts our model on the
+  same nodes and turns the pump stroke into the gun breaking open.
 - **Assets:** `assets/src/` holds the scripts that make the models: `<model>_textures.py`
   (Pillow) and `<model>_model.py` (headless Blender: the model, GLB export, a preview render and
-  `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask)
-  and `house` (the tray and shot glass). `blender_kit.py` and `texkit.py` hold the shared parts.
+  `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask),
+  `house` (the tray and shot glass) and `shotgun` (the double barrel). `blender_kit.py` and `texkit.py` hold the shared parts.
 - **Sounds:** `assets/src/item_sounds.py` synthesises each item's four sounds (picked up, put
   down, used in first and third person) in plain Python, with `soundkit.py` for the shared parts.
   The game takes them from the item resource; `game/fx/wav.gd` loads them, as Godot 4.1 can't load
   loose audio files itself. The use sounds follow the animation times in `drink_item.gd`: change
   one, change the other. `./tools/showcase.ps1` plays them (Space).
+- **The double barrel's sounds:** the game's shotgun recordings have the pump's rack in them, so
+  `double_barrel_gun.gd` hushes those speakers only while the barrels move and `gun_sounds.gd` plays
+  instead: layers of the game's own gun recordings (from its files, never copied) over a thump of
+  ours. If those files ever move, the pump's sound stays. To hear
+  what a test match sounded like without playing it aloud, add `-Flags record` (and `-Speed 1`):
+  it saves `record.wav` in the game's user folder and logs when the barrels move. The recording can
+  run seconds behind the log, so find sounds by their shape, not by the clock.
+  The game's speakers are `AudioStreamPlayer2D`: a plain player is about 9 dB louder at the same
+  volume, so play anything meant to match them on a 2D one too.
 - `mod/game/table.gd` is the only place that knows the game's node layout. After a game update,
   check it, the hook targets in `blackout_roulette.gd`, and the method signatures in `hooks/`.
 
@@ -95,8 +121,9 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
 mod/
   blackout_roulette.gd   autoload: hooks, host refereeing, networking, match lifecycle
   core/                  rules engine (drinks, rules + presets, shell tracker, referee, tab),
+                         mutations, barrels + barrel tracker (Double Barrel),
                          items (the catalog), moonshine (the roll), courage, lobby (are items on?)
-  game/                  game-bound: table (game access), hud, settings, autoplay, hooks/, items/
+  game/                  game-bound: table (game access), hud, settings, barrel_hud, autoplay, hooks/, items/, shotgun/
   assets/                the items' models and sounds, built by tools/build-assets.ps1
 assets/src/              the scripts that make the models, textures and sounds
 tests/                   unit tests (Godot 4.1.1 headless)
