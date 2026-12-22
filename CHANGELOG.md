@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* battered Liquid Courage flask with a peeling sticker ([adb8b9e](https://github.com/chromozone-dev/blackout-roulette/commit/adb8b9e3cf2b85eaade66b6dfdd46431eed1e221))
+* item sounds, and lids that come off for everyone to see ([7cfd2a9](https://github.com/chromozone-dev/blackout-roulette/commit/7cfd2a9d34929335df5b05a5522520f7aeddb712))
+* Liquid Courage and Round on the House items ([e1f54a4](https://github.com/chromozone-dev/blackout-roulette/commit/e1f54a4a39b551df9edbf75e8786430e9bccdcbc))
+
+
+### Bug Fixes
+
+* adrenaline softlock, clicks through the rules menu, and mixed builds ([f3d81fa](https://github.com/chromozone-dev/blackout-roulette/commit/f3d81fa3a0bce503c69aec26e839042d21f3c3ee))
+* make the Liquid Courage label readable ([84e2f42](https://github.com/chromozone-dev/blackout-roulette/commit/84e2f42cb4eb79b28d0b442bb6002aa5abb8cd13))
+* show the F1 hint and rules editor only in the multiplayer lobby ([94fdf6a](https://github.com/chromozone-dev/blackout-roulette/commit/94fdf6adeb7113b19f183e53a4f237fa9b9b35d4))
+
 ## 0.3.0 (2026-12-21)
 
 First release.
