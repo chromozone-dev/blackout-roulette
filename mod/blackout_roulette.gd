@@ -13,7 +13,7 @@
 ## the lobby has (core/lobby.gd), and tells everyone whether items are on ("items").
 extends Node
 
-const VERSION := "0.4.0" # x-release-please-version
+const VERSION := "0.5.0" # x-release-please-version
 const GAME_VERSION := "v2.2.0.6"
 const PACKET_CATEGORY := "BlackoutRoulette"
 
