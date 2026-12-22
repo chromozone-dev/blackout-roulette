@@ -223,3 +223,25 @@ func test_the_sdk_knows_nobody() -> void:
 				ok(not "mutations/" in line and not "modes/" in line, "%s: %s" % [file, line])
 				for id in names:
 					ok(not '"%s"' % id in line and not id + "." in line, "%s: %s" % [file, line])
+
+
+## Godot 4.1 crashes at the next play() if an animation goes while an animator still points at it.
+func test_an_animator_lets_go_of_an_animation_before_it_is_swapped() -> void:
+	var OwnLibrary = preload("res://mod/sdk/fx/own_library.gd")
+	var player := AnimationPlayer.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(player)
+	var shared := AnimationLibrary.new()
+	var first := Animation.new()
+	var second := Animation.new()
+	shared.add_animation("kick", first)
+	player.add_animation_library("", shared)
+	var undo := []
+	var own = OwnLibrary.give(player, undo)
+	player.play("kick")
+	own.animation_removed.connect(func(_name): eq(player.current_animation, "", "it has let go"))
+	OwnLibrary.replace(player, "kick", second)
+	eq(player.get_animation("kick"), second, "swapped")
+	eq(shared.get_animation("kick"), first, "for this player only")
+	undo[0].call()
+	eq(player.get_animation("kick"), first, "and put back")
+	player.free()

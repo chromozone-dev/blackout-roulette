@@ -28,7 +28,7 @@ Double Barrel. Read README.md, docs/development.md and docs/sdk.md (the architec
   `buckshot/barrel_hud.gd`, `gun/double_barrel_gun.gd`. Gun space: +Y muzzle, +Z up, +X right, middle X 0.055, saw line Y 3.94, muzzle Y 6.86.
   `gun/table_reload.gd`: the reload on the table; its shells stay unmarked (no leaks). `HINGE`/`OPEN_ANGLE` are set so a
   shell clears the receiver (unit-tested). Both barrels kick harder through per-player copies of the recoil (`BOTH_KICK`).
-  Animation libraries are shared between players: give each player a copy before changing one.
+  Animation libraries are shared between players: change them only through `sdk/fx/own_library.gd`.
   The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
 - **Revolver** (`modes/russian_roulette/gun/`; the mode itself isn't written or in `catalog.gd` yet): `revolver.gd` (parts, moves),

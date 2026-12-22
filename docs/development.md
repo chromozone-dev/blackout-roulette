@@ -30,6 +30,8 @@
                                          # everyone pours drinks out; your seat with the X key
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Speed 3 -Flags "mutations=last_call,double_barrel"
                                          # a chosen mix of mutations
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mutations=double_barrel,both=1"
+                                         # bots fire both barrels whenever they can
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in

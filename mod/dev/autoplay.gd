@@ -246,7 +246,7 @@ func _pick_barrel(s: int, holding_gun: bool, target := -1) -> void:
 	if c.is_empty():
 		return
 	barrels().selected = c[rng.randi_range(0, c.size() - 1)]
-	if holding_gun and target != s and barrels().can_fire_both(s) and rng.randf() < 0.2:
+	if holding_gun and target != s and barrels().can_fire_both(s) and rng.randf() < float(mod.args.get("both", 0.2)):
 		barrels().selected = Barrels.BOTH
 
 

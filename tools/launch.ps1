@@ -98,10 +98,12 @@ $p = if ($Background) { Start-Unseen $exe $GameDir $argList }
      else { Start-Process -FilePath $exe -WorkingDirectory $GameDir -PassThru }
 
 if ($Wait) {
+    $null = $p.Handle # or its exit code is gone with it
     if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
         Write-Warning "Still running after $TimeoutSeconds s; stopping it."
         Stop-Process -Id $p.Id -Force
     }
+    elseif ($p.ExitCode -ne 0) { Write-Warning ('CRASHED: the game exited with 0x{0:X8}.' -f $p.ExitCode) }
     Write-Host "`n--- $ModLog ---"
     if (Test-Path $ModLog) { Get-Content $ModLog } else { Write-Warning 'No mod log: the mod did not load.' }
     $errors = Select-String -Path (Join-Path $UserDataDir 'logs/godot.log') -Pattern 'SCRIPT ERROR|Parse Error|BlackoutRoulette.*FAILED' -ErrorAction SilentlyContinue

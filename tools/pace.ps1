@@ -26,6 +26,6 @@ $jobs | Wait-Job | Out-Null
 foreach ($j in $jobs) {
     $out = Receive-Job $j 6>&1 3>&1 | ForEach-Object { "$_" }
     Write-Host "== $($j.Name)"
-    $out | Select-String 'pace:|the tab|mutations:|match over|STALLED|ERROR|FAILED|Still running' | Select-Object -First 25 | ForEach-Object { "   $_" }
+    $out | Select-String 'pace:|the tab|mutations:|match over|STALLED|ERROR|FAILED|Still running|CRASHED' | Select-Object -First 25 | ForEach-Object { "   $_" }
     Remove-Job $j
 }

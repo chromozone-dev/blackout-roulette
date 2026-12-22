@@ -12,6 +12,7 @@
 ## Added when the mutation turns on, once every mutation is ready (new items copy the beer's animations).
 extends Node
 
+const OwnLibrary = preload("../../../sdk/fx/own_library.gd")
 const Barrels = preload("../buckshot/barrels.gd")
 const GunSounds = preload("gun_sounds.gd")
 const Layers = preload("../../../sdk/fx/sound_layers.gd")
@@ -214,11 +215,9 @@ func _build_reload() -> bool:
 
 ## The next bang's recoil. The game plays it by name.
 func _set_kick(d: Dictionary, both: bool) -> void:
-	for k in d.kicks: # [library, name, the game's, both barrels']
-		var a: Animation = k[3] if both else k[2]
-		if k[0].get_animation(k[1]) != a:
-			k[0].remove_animation(k[1])
-			k[0].add_animation(k[1], a)
+	for k in d.kicks: # [animator, name, the game's, both barrels']
+		if is_instance_valid(k[0]):
+			OwnLibrary.replace(k[0], k[1], k[3] if both else k[2])
 
 
 static func harder(a: Animation, back: float, up: float, longer: float) -> Animation:
@@ -235,20 +234,12 @@ static func harder(a: Animation, back: float, up: float, longer: float) -> Anima
 
 func _dress_kick(p, d: Dictionary) -> void:
 	for player in [p.shotgun.anim_recoil_firstperson, p.shotgun.anim_recoil_thirdperson]:
-		var shared: AnimationLibrary = player.get_animation_library("")
-		var own := AnimationLibrary.new()
-		for name in shared.get_animation_list():
-			var a: Animation = shared.get_animation(name)
-			own.add_animation(name, a)
+		var own := OwnLibrary.give(player, _undo)
+		for name in own.get_animation_list():
 			if BOTH_KICK.has(String(name)):
 				var by: Array = BOTH_KICK[String(name)]
-				d.kicks.append([own, name, a, harder(a, by[0], by[1], by[2])])
-		player.remove_animation_library("")
-		player.add_animation_library("", own)
-		_undo.append(func():
-			if is_instance_valid(player):
-				player.remove_animation_library("")
-				player.add_animation_library("", shared))
+				var a: Animation = own.get_animation(name)
+				d.kicks.append([player, name, a, harder(a, by[0], by[1], by[2])])
 
 
 func _both_go_off(p) -> void:
@@ -432,32 +423,23 @@ func _dress_player(p) -> Dictionary:
 
 # --- Animations -------------------------------------------------------------------------------------
 
-## Gives this animator a library of its own (the game shares one between every player), with each
-## animation that works the pump replaced by one that breaks the barrels open.
+## Each of this animator's animations that works the pump becomes one that breaks the barrels open.
 func _break_open_all(player: AnimationPlayer, hinged: Dictionary, shell_tracks: Array, who: int) -> void:
-	var shared := player.get_animation_library("")
-	var own := AnimationLibrary.new()
-	for name in shared.get_animation_list():
-		var a: Animation = shared.get_animation(name)
+	OwnLibrary.give(player, _undo, func(_name, a):
 		var pump_track := -1
 		for t in a.get_track_count():
 			if String(a.track_get_path(t)).ends_with(PUMP + ":position"):
 				pump_track = t
-		if pump_track >= 0 and a.track_get_key_count(pump_track) > 0:
-			a = a.duplicate(true)
-			_break_open(a, pump_track, hinged, shell_tracks)
-			var t := a.add_track(Animation.TYPE_METHOD)
-			a.track_set_path(t, player.get_node(player.root_node).get_path_to(self))
-			for s in swings(swing_keys(strokes_of(shared.get_animation(name), pump_track), a.length)):
-				if s[0] < a.length:
-					a.track_insert_key(t, s[0], {"method": &"_on_swing", "args": [who, s[1], s[2]]})
-		own.add_animation(name, a)
-	player.remove_animation_library("")
-	player.add_animation_library("", own)
-	_undo.append(func():
-		if is_instance_valid(player):
-			player.remove_animation_library("")
-			player.add_animation_library("", shared))
+		if pump_track < 0 or a.track_get_key_count(pump_track) == 0:
+			return a
+		var out: Animation = a.duplicate(true)
+		_break_open(out, pump_track, hinged, shell_tracks)
+		var t := out.add_track(Animation.TYPE_METHOD)
+		out.track_set_path(t, player.get_node(player.root_node).get_path_to(self))
+		for s in swings(swing_keys(strokes_of(a, pump_track), out.length)):
+			if s[0] < out.length:
+				out.track_insert_key(t, s[0], {"method": &"_on_swing", "args": [who, s[1], s[2]]})
+		return out)
 
 
 static func _break_open(a: Animation, pump_track: int, hinged: Dictionary, shell_tracks: Array) -> void:
