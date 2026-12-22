@@ -130,18 +130,23 @@ def loft(bm, uv, rings_spec, mat_index, sides=24, n=4.0, smooth=True):
 
 def band(bm, uv, a, b, z0, z1, mat_index, sides=32, n=4.0, arc=2 * math.pi):
     """A label wrapped around a rounded rectangle (half sizes a, b), `arc` wide and centred on
-    the front (-Y): u = 0.5 is the middle of the front, v runs bottom to top."""
+    the front (-Y): u = 0.5 is the middle of the front, v runs bottom to top. u follows the
+    distance around the outline, so artwork keeps its proportions on the flat sides."""
     start = -math.pi / 2 - arc / 2
+    outline = [_superellipse(a, b, start + arc * k / sides, n) for k in range(sides + 1)]
+    us = [0.0]
+    for p, q in zip(outline, outline[1:]):
+        us.append(us[-1] + math.dist(p, q))
+    us = [u / us[-1] for u in us]
     bottom, top = [], []
-    for k in range(sides + 1):
-        x, y = _superellipse(a, b, start + arc * k / sides, n)
+    for x, y in outline:
         bottom.append(bm.verts.new((x, y, z0)))
         top.append(bm.verts.new((x, y, z1)))
     for k in range(sides):
         f = bm.faces.new([bottom[k], bottom[k + 1], top[k + 1], top[k]])
         f.material_index = mat_index
         f.smooth = True
-        uvs = [(k / sides, 0.0), ((k + 1) / sides, 0.0), ((k + 1) / sides, 1.0), (k / sides, 1.0)]
+        uvs = [(us[k], 0.0), (us[k + 1], 0.0), (us[k + 1], 1.0), (us[k], 1.0)]
         for loop, c in zip(f.loops, uvs):
             loop[uv].uv = c
 
