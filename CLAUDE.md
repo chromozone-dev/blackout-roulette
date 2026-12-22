@@ -45,6 +45,8 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
 - **Hands:** every item borrows the beer's "cylinder" hand pose, whose beer mesh is visible by
   default (the game never hides it). The installer hides it, or the item shows as a beer.
 - **Assets:** `./tools/build-assets.ps1` (Blender 5.x headless + Pillow; `-Only courage`).
+  `./tools/showcase.ps1` shows every item in a window with the game's grading (`-Shots`: stills
+  to .tools/showcase); new items in `Items.ORDER` and `SPECS` appear there automatically.
   The model's origin doesn't matter: the installer aligns copies to the beer can's mesh (bottom
   on the table, centre in hand, rim at the lips). Size does: the can is about 1.2 wide, 1.9 tall.
   Objects named `table`/`hand` and empties `spot*` let one model stand on the table as one thing

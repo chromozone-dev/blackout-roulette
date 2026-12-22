@@ -19,6 +19,8 @@
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
+./tools/showcase.ps1                     # the items on a table in a window, graded like the game;
+                                         # -Shots saves stills to .tools/showcase and quits
 ```
 
 Bot mode is the game's own debug mode (`mp_debugging`). In it the game sends nothing over the
