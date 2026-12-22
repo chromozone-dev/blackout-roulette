@@ -6,7 +6,7 @@ extends "res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd"
 const Items = preload("../../core/items.gd")
 const Moonshine = preload("../../core/moonshine.gd")
 
-## Into the use animation: when the charges change (the drink comes down) and when the beer's
+## Into the use animation: when the charges show (the drink comes down) and when the beer's
 ## sound is cut, before its shotgun rack (only if an item's own sound didn't load).
 const EFFECT_AT := 1.4
 const SOUND_UNTIL := 1.95
@@ -47,6 +47,10 @@ func _drink(id: int, packet: Dictionary) -> void:
 	elif id == Items.LIQUID_COURAGE and mod != null:
 		# Right away, not when the drink lands: the host must know before the next shot.
 		mod.courage.drink(int(properties.socket_number))
+	# The charges change now and show when the drink lands, like the game's cigarettes: two items
+	# arriving together after a network hiccup must still add up the same on every machine.
+	if delta != 0:
+		properties.health_current = maxi(int(properties.health_current) + delta, 1)
 	var first_person: bool = properties.is_active
 	var animator: AnimationPlayer = animator_items_firstperson if first_person else animator_items_thirdperson
 	var anim := ("use item id %d first person" if first_person else "use item id %d third person") % id
@@ -58,7 +62,6 @@ func _drink(id: int, packet: Dictionary) -> void:
 		mod.debug_snapshots("%s_%s" % [Items.key_of(id), properties.user_name], range(23).map(func(i): return i * 0.1))
 	await get_tree().create_timer(EFFECT_AT, false).timeout
 	if delta != 0:
-		properties.health_current = maxi(int(properties.health_current) + delta, 1)
 		if delta > 0:
 			properties.health_counter.healing_health = true
 		properties.health_counter.UpdateDisplay()

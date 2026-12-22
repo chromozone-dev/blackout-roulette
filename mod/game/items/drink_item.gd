@@ -50,6 +50,9 @@ const FP_CUT := 2.2
 const TP_CUT := 2.1
 ## Third person: when the beer animation drops the can (the hand prop must vanish with it).
 const TP_DROP := 1.63
+## The last of the beer's hand and head keys to keep, and when they're back in place.
+const HOME_FROM := 1.46
+const HOME_AT := 1.95
 ## When the drink drains the container: first person while it's tipped back (beer keys
 ## 0.83-1.41), third person while it's at the mouth.
 const DREGS := 0.05
@@ -314,8 +317,8 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 		return
 	for array in ["user_item_array_offset_y", "user_item_array_hand_R", "user_item_array_mesh_R", "user_item_array_hand_L", "user_item_array_mesh_L"]:
 		var a: Array = p.get(array)
-		if a.size() < Items.SLOTS:
-			a.resize(Items.SLOTS)
+		while a.size() < Items.SLOTS: # never an empty slot: the game walks these arrays
+			a.append(a[BEER])
 
 	p.user_item_array_offset_y[id] = p.user_item_array_offset_y[BEER]
 	var held: Array[NodePath] = []
@@ -336,6 +339,8 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 			var in_reset := reset != null and reset.find_track(NodePath(String(tp_root.get_path_to(meshes[BEER])) + ":visible"), Animation.TYPE_VALUE) >= 0
 			log_line.call("%s: beer in hand was %s; RESET %s it" % [key, "visible" if meshes[BEER].visible else "hidden", "sets" if in_reset else "doesn't touch"])
 		meshes[BEER].visible = false
+		# The game shows the beer's mesh for a beer and never hides it again, only the hand.
+		prop.visibility_changed.connect(_hide_beer.bind(prop, meshes[BEER]))
 		beer_in_hand.append(NodePath(String(tp_root.get_path_to(meshes[BEER])) + ":visible"))
 		held.append(NodePath(String(tp_root.get_path_to(prop)) + ":visible"))
 	var fp_main := _node_name("main")
@@ -379,7 +384,28 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 				_unscrew_lid(tp, String(path).replace(":visible", "/lid"), TP_LID, TP_DROP + 0.05, -1.0)
 			if liquid != null:
 				_drain(tp, String(path).replace(":visible", "/liquid:fill"), TP_DRAIN, _full(), TP_DROP + 0.05)
+		_bring_hands_home(tp)
 		tp_player.get_animation_library("").add_animation(TP_ANIM % id, tp)
+
+
+static func _hide_beer(prop: Node3D, beer: Node3D) -> void:
+	if prop.visible:
+		beer.visible = false
+
+
+## Third person: from TP_DROP the beer sends both hands (one of them hidden) and the head off to
+## rack the shotgun, and brings them back after our cut. Send them straight home instead.
+static func _bring_hands_home(a: Animation) -> void:
+	for t in a.get_track_count():
+		var path := String(a.track_get_path(t))
+		var hand: bool = path.contains("/main parent hand R:") or path.contains("/main parent hand L:")
+		if not hand and not path.contains("/user model secondary parent:"):
+			continue
+		var home = a.track_get_key_value(t, 0)
+		for k in range(a.track_get_key_count(t) - 1, 0, -1):
+			if a.track_get_key_time(t, k) > HOME_FROM:
+				a.track_remove_key(t, k)
+		a.track_insert_key(t, HOME_AT, home)
 
 
 ## The lid of a prop, as its own mesh so it can come off. Its liquid and lid follow the prop's

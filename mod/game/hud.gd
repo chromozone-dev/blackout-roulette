@@ -24,6 +24,7 @@ var _card_box: VBoxContainer
 var _tab_panel: PanelContainer
 var _tab_box: VBoxContainer
 var _note: Label
+var _note_fade: Tween
 var _hint: Label
 var _beep: AudioStreamPlayer
 var _tab_pinned_until := 0.0
@@ -78,7 +79,10 @@ func show_note(text: String, seconds: float = 6.0) -> void:
 	_note.text = text
 	_note.visible = true
 	_note.modulate.a = 1.0
+	if _note_fade != null:
+		_note_fade.kill() # an older note's fade would take this one down early
 	var t := create_tween()
+	_note_fade = t
 	t.tween_interval(seconds)
 	t.tween_property(_note, "modulate:a", 0.0, 0.8)
 	t.tween_callback(func(): _note.visible = false)

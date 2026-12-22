@@ -26,8 +26,8 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 | `jammed` | Jammed | Get jammed | You | 1 sip | 1 sip | 2 sips |
 | `reversal` | Reversal | You were up next when someone used the remote | You | 1 sip | 1 sip | 2 sips |
 | `prophecy` | Prophecy | Pull the trigger on a shell someone else's burner phone already revealed | You | off | off | 2 sips |
-| `untouchable` | Untouchable | Three self-blanks in a row | You hand out | 2 sips | 3 sips | 4 sips |
-| `clean_sweep` | Clean Sweep | Win a round without losing a charge | Others | 1 sip | 2 sips | 3 sips |
+| `untouchable` | Untouchable | Three self-blanks in a row, reloads included | You hand out | 2 sips | 3 sips | 4 sips |
+| `clean_sweep` | Clean Sweep | Win a round without losing a charge (healing it back doesn't count) | Others | 1 sip | 2 sips | 3 sips |
 | `by_a_thread` | By a Thread | Win a round on your last charge | You hand out | 1 sip | 2 sips | 3 sips |
 | `closing_time` | Closing Time | The final round: every sip counts double | — | off | x2 | x2 |
 

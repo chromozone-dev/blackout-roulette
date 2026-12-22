@@ -19,4 +19,20 @@ func GetPropertyInvalidItems(user_properties : MP_UserInstanceProperties):
 	if mod != null and invalid is Array and invalid.size() > Items.LIQUID_COURAGE:
 		if mod.courage.has(int(user_properties.socket_number)):
 			invalid[Items.LIQUID_COURAGE] = true
+			# The game greys out adrenaline when there's nothing to steal, but it decided that
+			# before we ruled out Liquid Courage. Stealing can't be cancelled: with nothing
+			# clickable the turn would never end.
+			if not user_properties.is_stealing_item and not Items.can_steal(_stealable_from(int(user_properties.socket_number)), invalid):
+				invalid[Items.ADRENALINE] = true
 	return invalid
+
+
+## Ids of the items in front of everyone else.
+func _stealable_from(socket: int) -> Array:
+	var ids := []
+	for property in instance_handler.instance_property_array:
+		if property.socket_number != socket:
+			for slot in MAIN_inventory_by_socket[property.socket_number]:
+				if slot != {}:
+					ids.append(int(slot.item_id))
+	return ids

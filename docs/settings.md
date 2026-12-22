@@ -26,7 +26,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 `enabled`, `kind` (`sip`, `shot`, `chug`, `finish`, `water`) and `count`. Rule ids are in
 [rules.md](rules.md).
 
-`items` is `auto` (new items only when every player has the same mod version), `off`, or `on`
+`items` is `auto` (new items only when every player installed the same build of the mod), `off`, or `on`
 (always, even if someone seems to be missing the mod: their game will break when someone uses
 one). `disabled_items` leaves single items out of the briefcase: `moonshine`, `liquid_courage`,
 `round_on_the_house`.

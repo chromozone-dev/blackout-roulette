@@ -260,3 +260,32 @@ func test_overrides_between_keeps_only_changes() -> void:
 	cfg.misfire.enabled = true
 	eq(Rules.overrides_between("standard", cfg), {"flatline": {"kind": "chug"}, "misfire": {"enabled": true}}, "just the changes")
 	eq(Rules.build("standard", Rules.overrides_between("standard", cfg)), cfg, "round trip")
+
+
+func test_self_blank_streak_survives_a_reload_but_not_the_round() -> void:
+	var r := ref("standard", 1, 2)
+	shot(r, 1, 1, "blank")
+	shot(r, 1, 1, "blank")
+	r.handle({"type": "load", "lives": 1, "blanks": 3, "round_index": 0})
+	ok(not find(shot(r, 1, 1, "blank"), "untouchable").is_empty(), "same turn, new load")
+	shot(r, 1, 1, "blank")
+	shot(r, 1, 1, "blank")
+	r.handle({"type": "load", "lives": 1, "blanks": 3, "round_index": 1})
+	ok(find(shot(r, 1, 1, "blank"), "untouchable").is_empty(), "new round starts over")
+
+
+func test_healing_back_to_full_is_not_a_clean_sweep() -> void:
+	var won := {"type": "round_won", "winner": 2, "health": 4, "max_health": 4}
+	var r := ref("standard", 3, 3)
+	shot(r, 1, 2, "live")
+	ok(find(r.handle(won), "clean_sweep").is_empty(), "was hit")
+	r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 1})
+	ok(not find(r.handle(won), "clean_sweep").is_empty(), "a new round forgets")
+	item(r, 2, Referee.ITEM_MOONSHINE, "live", {"moonshine_delta": -1})
+	ok(find(r.handle(won), "clean_sweep").is_empty(), "bad moonshine counts")
+
+
+func test_bad_moonshine_can_be_the_first_charge_lost() -> void:
+	var r := ref("degenerate", 3, 3)
+	item(r, 2, Referee.ITEM_MOONSHINE, "live", {"moonshine_delta": -1})
+	ok(find(shot(r, 1, 3, "live"), "first_blood").is_empty(), "already lost one")

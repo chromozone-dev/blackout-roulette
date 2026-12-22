@@ -21,7 +21,8 @@ function Get-SteamLibraries {
                 ForEach-Object { $_.Matches[0].Groups[1].Value -replace '\\\\', '\' }
         }
     }
-    $libs | Select-Object -Unique
+    # Steam remembers libraries on drives that are gone; Join-Path throws on those.
+    $libs | Select-Object -Unique | Where-Object { Test-Path $_ }
 }
 
 # The folder with "Buckshot Roulette.exe": BUCKSHOT_GAME_DIR, else the Steam libraries, else $null.

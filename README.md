@@ -13,16 +13,17 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 - **Presets:** Casual, Standard, Degenerate, Sober. Press **F1** in the lobby to change any
   rule; in a match F1 shows the rules in play.
 - **The host referees.** Friends without the mod can still join; they just don't see calls.
-  New items only appear when every player has the same mod version.
+  New items only appear when every player installed the same zip.
 
 ## Install (every player)
 
 Windows, Buckshot Roulette on Steam. Download the latest `BlackoutRoulette-<version>.zip`,
-extract it anywhere and double-click **Install.cmd**. It finds the game, copies the mod in and
+close the game, extract the zip (right-click, Extract All) and double-click **Install.cmd**. It finds the game, copies the mod in and
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A **LAST CALL** card names the host's rules when a
-match starts. Everyone needs the same version for the new items to appear.
+match starts. Everyone needs the same zip for the new items to appear; the lobby shows your
+version in the bottom-left corner.
 
 ## More
 

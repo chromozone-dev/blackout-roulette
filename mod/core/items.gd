@@ -7,6 +7,7 @@
 ## extends; the one fixed-size array (the table's item counts) is widened by the game-state hook.
 extends RefCounted
 
+const ADRENALINE := 8 # the game's
 const MOONSHINE := 7
 const LIQUID_COURAGE := 11
 const ROUND_ON_THE_HOUSE := 12
@@ -61,3 +62,9 @@ static func label_of(key: String) -> String:
 ## Round on the House: one charge back, never past the round's starting charges.
 static func house_heal(health: int, max_health: int) -> int:
 	return clampi(1, 0, maxi(max_health - health, 0))
+
+
+## Whether adrenaline has anything to take: `ids` are the other players' items, `invalid` the
+## game's per-id list of what can't be used now. Adrenaline itself can't be stolen.
+static func can_steal(ids: Array, invalid: Array) -> bool:
+	return ids.any(func(id): return id != ADRENALINE and not (id < invalid.size() and invalid[id]))

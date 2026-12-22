@@ -42,6 +42,7 @@ var round_index := -1
 var final_round := false
 var _self_blank_streak := {}
 var _blood_drawn := false # this round
+var _scratched := {}      # socket -> true: lost a charge this round, even if it healed since
 
 
 func _init(rules: Dictionary = Rules.standard(), threshold: float = 0.5) -> void:
@@ -69,10 +70,11 @@ func handle(event: Dictionary) -> Array[Dictionary]:
 func _on_load(e: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	shells.load_shells(int(e.lives), int(e.blanks))
-	_self_blank_streak = {}
 	var idx := int(e.get("round_index", 0))
 	if idx != round_index:
 		round_index = idx
+		_self_blank_streak = {}
+		_scratched = {}
 		_blood_drawn = false
 		final_round = bool(e.get("final_round", false))
 		if final_round and _on("closing_time"):
@@ -125,6 +127,8 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if saved and _on("liquid_courage"):
 		out.append(_call("liquid_courage", shooter, "LIVE ROUND. LIQUID COURAGE KEPT {subject} STANDING.", [shooter]))
 
+	if hit:
+		_scratched[target] = true
 	if hit and not _blood_drawn:
 		_blood_drawn = true
 		if _on("first_blood"):
@@ -179,6 +183,9 @@ func _on_item(e: Dictionary) -> Array[Dictionary]:
 				out.append(_call("bottoms_up", user, "{subject} OPENED A BEER.", [user]))
 			shells.advance(String(e.chamber))
 		ITEM_MOONSHINE:
+			if int(e.get("moonshine_delta", 0)) < 0:
+				_scratched[user] = true
+				_blood_drawn = true
 			if _on("moonshine"):
 				out.append(_call("moonshine", user, _moonshine_detail(e), [user]))
 		ITEM_LIQUID_COURAGE:
@@ -224,7 +231,7 @@ func _on_round_won(e: Dictionary) -> Array[Dictionary]:
 	if winner < 0:
 		return out
 	var health := int(e.health)
-	if health >= int(e.max_health) and _on("clean_sweep"):
+	if health >= int(e.max_health) and not _scratched.has(winner) and _on("clean_sweep"):
 		out.append(_call("clean_sweep", winner, "{subject} WON THE ROUND WITHOUT A SCRATCH.", _others(winner)))
 	elif health == 1 and _on("by_a_thread"):
 		out.append(_handout("by_a_thread", winner, "{subject} WON ON THEIR LAST CHARGE AND HANDS OUT %s."))

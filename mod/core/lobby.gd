@@ -12,8 +12,9 @@ const OFF := "off"
 const MODES := [AUTO, ON, OFF]
 
 
-## members: steam ids in the lobby (the host included). acks: {steam id: mod version} from
-## the players who said hello. Returns {items, missing: [ids], mismatched: [ids], reason}.
+## members: steam ids in the lobby (the host included). acks: {steam id: mod build} from the
+## players who said hello; a build is the version plus a fingerprint of the mod's files, so two
+## different builds never pass as the same one. Returns {items, missing: [ids], mismatched: [ids], reason}.
 static func decide(mode: String, version: String, host_id: int, members: Array, acks: Dictionary, bots: bool = false) -> Dictionary:
 	var out := {"items": false, "missing": [], "mismatched": [], "reason": ""}
 	if mode == OFF:
@@ -42,3 +43,8 @@ static func decide(mode: String, version: String, host_id: int, members: Array, 
 	else:
 		out.reason = "not everyone has Blackout Roulette"
 	return out
+
+
+## The host's items that every modded player has too: installed is {steam id: [keys]}.
+static func shared_items(keys: Array, installed: Dictionary) -> Array:
+	return keys.filter(func(k): return installed.values().all(func(theirs): return k in theirs))

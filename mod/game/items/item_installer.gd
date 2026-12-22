@@ -23,10 +23,11 @@ func _ready() -> void:
 	var base: String = (mod.get_script() as Script).resource_path.get_base_dir()
 	for key in Items.ORDER:
 		var item := DrinkItem.new(key, base, mod.args, mod.log_line)
-		if item.failed != "":
-			_drop(item)
-		else:
-			_items.append(item)
+		if item.failed != "": # the game indexes items by id: a gap would break the ones after it
+			mod.log_line("%s FAILED: %s. No new items this match; reinstall the mod." % [Items.name_of(key), item.failed])
+			_items.clear()
+			break
+		_items.append(item)
 
 
 func _drop(item) -> void:
@@ -62,7 +63,7 @@ func _process(_delta: float) -> void:
 		_players_done[p.get_instance_id()] = true
 	if not all.is_empty() and _players_done.size() == all.size():
 		set_process(false)
-		var keys: Array = _items.map(func(i): return i.key)
+		var keys: Array = _items.map(func(i): return i.key) if _items.size() == Items.ORDER.size() else []
 		mod.log_line("items installed for %d players: %s" % [all.size(), ", ".join(keys)])
 		_warm_up_shader()
 		mod.on_items_installed(keys)

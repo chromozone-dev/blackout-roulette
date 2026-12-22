@@ -25,6 +25,7 @@ const Settings = preload("game/settings.gd")
 const Hud = preload("game/hud.gd")
 const Autoplay = preload("game/autoplay.gd")
 const Lobby = preload("core/lobby.gd")
+const Build = preload("core/build.gd")
 const Moonshine = preload("core/moonshine.gd")
 const Items = preload("core/items.gd")
 const Courage = preload("core/courage.gd")
@@ -56,6 +57,7 @@ var rules_menu: RulesMenu
 var _match_rules := {}
 var _match_threshold := 0.5
 var _match_label := ""
+var _table_blocked := false # clicks on the table are off while the F1 rules are open
 var _lobby: Node = null # the multiplayer lobby scene while it's open (F1 edits rules there)
 var args := {}
 var hooks_ok := 0
@@ -69,7 +71,9 @@ var _items_in_play: Array = [] # keys the host hands out this match
 var courage := Courage.new()
 var _courage_round := -1
 var _items_reason := ""
-var _acks := {}           # host: steam id -> mod version of each modded client
+var _acks := {}           # host: steam id -> mod build of each modded client
+var _ack_items := {}      # host: steam id -> item keys that client installed
+var _build := VERSION     # version and fingerprint: must match for the new items
 var _acked_by_host := false # client: the host has our ack
 var rng := RandomNumberGenerator.new()
 
@@ -81,7 +85,8 @@ var _loads := 0
 func _enter_tree() -> void:
 	_log = FileAccess.open(LOG_PATH, FileAccess.WRITE)
 	args = _parse_args()
-	log_line("Blackout Roulette %s starting (built for Buckshot Roulette %s)" % [VERSION, GAME_VERSION])
+	_build = "%s (%s)" % [VERSION, Build.fingerprint((get_script() as Script).resource_path.get_base_dir())]
+	log_line("Blackout Roulette %s starting (built for Buckshot Roulette %s)" % [_build, GAME_VERSION])
 	_install_hooks()
 
 
@@ -226,7 +231,9 @@ func on_match_end() -> void:
 	for s in tab.ranking(table.sockets()):
 		lines.append("%s: %s" % [table.name_of(s), tab.summary(s) if tab.summary(s) != "" else "clean"])
 	log_line("match over. the tab: " + "; ".join(lines))
-	get_tree().create_timer(8.5).timeout.connect(func(): hud.pin_tab(16.0))
+	get_tree().create_timer(8.5).timeout.connect(func():
+		if table.in_match():
+			hud.pin_tab(16.0))
 	if args.has("quit"):
 		get_tree().create_timer(14.0).timeout.connect(func():
 			log_line("quitting after the match (--blackout-quit)")
@@ -243,7 +250,8 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 		"ack":
 			if table.is_host() and sender != 0 and int(dict.get("steam_id", 0)) == sender:
 				var first := not _acks.has(sender)
-				_acks[sender] = String(dict.get("version", "?"))
+				_acks[sender] = String(dict.get("build", dict.get("version", "?")))
+				_ack_items[sender] = dict.get("keys", []) if dict.get("keys", []) is Array else []
 				if first:
 					log_line("%s has Blackout Roulette %s" % [_member_name(sender), _acks[sender]])
 				_update_items()
@@ -262,6 +270,8 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 			_items_in_play = keys
 			_items_reason = String(dict.get("reason", ""))
 		"hello":
+			if table.is_host():
+				return
 			_hello_received = true
 			_refresh_names()
 			_match_label = String(dict.get("label", dict.get("preset", "standard")))
@@ -270,6 +280,8 @@ func receive_packet(dict: Dictionary, sender: int = 0) -> void:
 			log_line("host runs Blackout Roulette %s, %s rules" % [dict.get("version", "?"), _match_label])
 			_show_banner(_match_label)
 		"call":
+			if table.is_host():
+				return
 			_apply_call(dict.get("call", {}))
 
 
@@ -318,7 +330,9 @@ func _ack_until_heard() -> void:
 	for i in 20:
 		if _acked_by_host or not table.in_match():
 			return
-		_send_to_host("ack", {"version": VERSION, "steam_id": int(table.steam().STEAM_ID)})
+		_send_to_host("ack", {
+			"version": VERSION, "build": _build, "keys": items_installed, "steam_id": int(table.steam().STEAM_ID),
+		})
 		await get_tree().create_timer(1.5).timeout
 	if not _acked_by_host:
 		log_line("the host never confirmed our ack (it may not have the mod)")
@@ -329,14 +343,17 @@ func _update_items() -> void:
 	if not table.is_host() or not table.in_match():
 		return
 	var members: Array = table.steam().LOBBY_MEMBERS.map(func(m): return int(m.steam_id))
-	var d := Lobby.decide(settings.items, VERSION, int(table.steam().HOST_ID), members, _acks, bool(table.vars().mp_debugging))
-	var keys: Array = items_installed.filter(func(k): return not k in settings.disabled_items)
+	var d := Lobby.decide(settings.items, _build, int(table.steam().HOST_ID), members, _acks, bool(table.vars().mp_debugging))
+	var shared: Array = Lobby.shared_items(items_installed, _ack_items)
+	var keys: Array = shared.filter(func(k): return not k in settings.disabled_items)
 	if args.get("new-items") is String: # testing: --blackout-new-items=round_on_the_house,moonshine
 		keys = keys.filter(func(k): return k in String(args["new-items"]).split(","))
 	var on: bool = d.items and not keys.is_empty()
 	var reason: String = d.reason
 	if items_installed.is_empty():
 		reason = "the new items didn't install on the host"
+	elif shared.is_empty():
+		reason = "the new items didn't install for someone"
 	elif keys.is_empty():
 		reason = "every new item is switched off in settings"
 	if on != items_on or reason != _items_reason or keys != _items_in_play:
@@ -424,7 +441,9 @@ func _apply_call(call: Dictionary) -> void:
 	log_line("CALL %s (%s): %s" % [call.rule, String(call.get("detail", "")).replace("{subject}", table.name_of(int(call.get("subject", -1)))), ", ".join(who)])
 	var delay := float(call.get("delay", 0.0))
 	if delay > 0.0:
-		get_tree().create_timer(delay).timeout.connect(func(): hud.show_call(call))
+		get_tree().create_timer(delay).timeout.connect(func():
+			if table.in_match():
+				hud.show_call(call))
 	else:
 		hud.show_call(call)
 
@@ -461,6 +480,36 @@ func _on_lobby_exiting(lobby: Node) -> void:
 	hud.set_hint("")
 
 
+## Leaving a match any way: nothing of it stays on screen.
+func _on_match_exiting() -> void:
+	rules_menu.close()
+	_table_blocked = false
+	hud.clear()
+	hud.names = {}
+
+
+## While the F1 rules are open in a match, the table can't be clicked through them (the game reads
+## clicks before any UI does), and the pointer stays visible (the game hides it when it isn't
+## your turn). The game's own Esc menu switches off the same raycast.
+func _guard_table() -> void:
+	var viewing: bool = rules_menu.is_open() and table.in_match()
+	if not viewing and not _table_blocked:
+		return
+	var p = table.props(table.local_socket())
+	if p == null:
+		return
+	if viewing:
+		if not _table_blocked or p.mouse_raycast.getting_selection:
+			p.mouse_raycast.SetMouseRaycast(false)
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		var game_menu: bool = p.intermediary.ingame_lobby_ui.viewing_ui
+		p.mouse_raycast.SetMouseRaycast(not game_menu)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if p.cursor.cursor_visible or game_menu else Input.MOUSE_MODE_HIDDEN
+	_table_blocked = viewing
+
+
 func _in_lobby() -> bool:
 	return _lobby != null and is_instance_valid(_lobby) and _lobby.is_inside_tree()
 
@@ -471,12 +520,13 @@ func _on_node_added(node: Node) -> void:
 	if node.scene_file_path.ends_with("mp_lobby.tscn"):
 		_lobby = node
 		rules_menu.close()
-		hud.set_hint("F1  ·  LAST CALL RULES")
+		hud.set_hint("F1  ·  LAST CALL RULES  ·  V%s" % VERSION)
 		# The hint and the editor belong to the lobby: leaving it any way (match, main menu,
 		# singleplayer) takes them down.
 		node.tree_exiting.connect(_on_lobby_exiting.bind(node), CONNECT_ONE_SHOT)
 	elif node.name == "mp_main":
 		log_line("multiplayer match scene loaded")
+		node.tree_exiting.connect(_on_match_exiting, CONNECT_ONE_SHOT)
 		rules_menu.close()
 		hud.set_hint("")
 		_match_rules = {}
@@ -495,6 +545,7 @@ func _on_node_added(node: Node) -> void:
 		_items_reason = ""
 		_items_missing = []
 		_acks.clear()
+		_ack_items.clear()
 		_acked_by_host = false
 		_touch()
 		var installer := ItemInstaller.new()
@@ -576,7 +627,13 @@ func _preview_rules_menu() -> void:
 	rules_menu.open_view(_match_rules, _match_threshold, _match_label, _items_in_play)
 	await get_tree().create_timer(0.5).timeout
 	await hud._screenshot("rules_view")
+	var p = table.props(table.local_socket())
+	log_line("rules open: table clickable=%s, pointer visible=%s" % [p.mouse_raycast.getting_selection, Input.mouse_mode == Input.MOUSE_MODE_VISIBLE])
 	rules_menu.close()
+	await get_tree().create_timer(0.2).timeout
+	log_line("rules closed: table clickable=%s" % p.mouse_raycast.getting_selection)
+	if args.has("quit") and not args.has("autoplay"):
+		get_tree().quit()
 
 
 # --- Helpers -------------------------------------------------------------------------------
@@ -599,6 +656,7 @@ func _measure_frames(name: String) -> void:
 
 func _process(delta: float) -> void:
 	_worst_frame_ms = maxf(_worst_frame_ms, delta * 1000.0)
+	_guard_table()
 
 
 ## Testing (--blackout-new-items with --blackout-screenshots): screenshots at the given seconds

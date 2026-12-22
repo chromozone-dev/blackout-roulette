@@ -4,6 +4,7 @@ const Moonshine = preload("res://mod/core/moonshine.gd")
 const Items = preload("res://mod/core/items.gd")
 const Courage = preload("res://mod/core/courage.gd")
 const Lobby = preload("res://mod/core/lobby.gd")
+const Build = preload("res://mod/core/build.gd")
 const Referee = preload("res://mod/core/referee.gd")
 const Rules = preload("res://mod/core/rules.gd")
 const Drinks = preload("res://mod/core/drinks.gd")
@@ -177,3 +178,60 @@ func test_held_lid_comes_off_and_goes_back_on() -> void:
 	eq(a.value_track_interpolate(position, 2.0), Vector3.ZERO, "back in place")
 	near(a.value_track_interpolate(fill, 1.5), DrinkItem.DREGS, "empty after the drink")
 	near(a.value_track_interpolate(fill, 2.0), 0.8, "full for the next one")
+
+
+func test_adrenaline_needs_something_it_can_take() -> void:
+	var invalid := []
+	invalid.resize(Items.SLOTS)
+	invalid.fill(false)
+	invalid[Items.LIQUID_COURAGE] = true
+	ok(not Items.can_steal([], invalid), "nothing on the table")
+	ok(not Items.can_steal([Items.LIQUID_COURAGE, 8], invalid), "only a flask we can't use and adrenaline")
+	ok(Items.can_steal([Items.LIQUID_COURAGE, 5], invalid), "a beer")
+
+
+func test_only_items_everyone_installed_are_shared() -> void:
+	eq(Lobby.shared_items(["a", "b"], {}), ["a", "b"], "nobody else")
+	eq(Lobby.shared_items(["a", "b"], {200: ["b", "a"], 300: ["b"]}), ["b"], "one is missing an item")
+	eq(Lobby.shared_items(["a"], {200: []}), [], "one has none")
+
+
+func test_same_version_different_build_keeps_items_off() -> void:
+	var d := Lobby.decide(Lobby.AUTO, "0.4.0 (aaaa)", 100, [100, 200], {200: "0.4.0 (bbbb)"})
+	ok(not d.items, "off")
+	eq(d.mismatched, [200], "says who")
+
+
+func test_build_fingerprint() -> void:
+	var dir := "user://fingerprint_test"
+	DirAccess.make_dir_recursive_absolute(dir.path_join("sub"))
+	var write := func(path: String, text: String) -> void:
+		var f := FileAccess.open(dir.path_join(path), FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	write.call("a.gd", "one\ntwo\n")
+	write.call("sub/b.wav", "x")
+	var first := Build.fingerprint(dir)
+	eq(first.length(), 8, "short")
+	write.call("a.gd", "one\r\ntwo\r\n")
+	eq(Build.fingerprint(dir), first, "line endings don't matter")
+	write.call("notes.txt", "x")
+	eq(Build.fingerprint(dir), first, "other files don't matter")
+	write.call("sub/b.wav", "y")
+	ok(Build.fingerprint(dir) != first, "a changed file does")
+	for f in ["a.gd", "sub/b.wav", "notes.txt"]:
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir.path_join("sub"))
+	DirAccess.remove_absolute(dir)
+
+
+func test_hands_come_home_after_the_drink() -> void:
+	var a := Animation.new()
+	a.length = 2.1
+	var t := a.add_track(Animation.TYPE_VALUE)
+	a.track_set_path(t, NodePath("../../user hands secondary parent/main parent hand R:visible"))
+	a.value_track_set_update_mode(t, Animation.UPDATE_DISCRETE)
+	a.track_insert_key(t, 1.41, true)
+	a.track_insert_key(t, 1.81, false)
+	DrinkItem._bring_hands_home(a)
+	eq(a.track_get_key_value(t, a.track_find_key(t, 2.0)), true, "still there")

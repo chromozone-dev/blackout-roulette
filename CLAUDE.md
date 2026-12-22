@@ -14,7 +14,9 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   `Node`-typed variable fails to parse. Mod scripts are typed with the preloaded consts.
 - **Authority:** only the host referees (`table.is_host()`); clients display what the host sends
   (packet category `BlackoutRoulette`, aliases `hello`, `call`, `items`). Clients send `ack`
-  (version, steam id) to the host; the host turns items on via `core/lobby.gd`. Bot mode is host
+  (build, item keys, steam id) to the host; the host turns items on via `core/lobby.gd`. A build
+  is the version plus a hash of the mod's files (`core/build.gd`), so any two different builds
+  keep items off, even with the same VERSION. Bot mode is host
   + no network, items on.
 - **Items:** catalog in `core/items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
   Liquid Courage 11; Round on the House 12). `game/items/drink_item.gd` builds any drinkable item
