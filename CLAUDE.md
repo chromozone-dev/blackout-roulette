@@ -24,6 +24,8 @@ Double Barrel. Read README.md and docs/development.md first.
   round's charges; never read `settings.mutations` in a match (someone may lack the mod). New one: catalog entry, docs/mutations.md.
 - **Double Barrel:** `core/barrels.gd` (protocol), `core/barrel_tracker.gd` (odds), `game/barrel_hud.gd`,
   `game/shotgun/double_barrel_gun.gd`. Gun space: +Y muzzle, +Z up, +X right, middle X 0.055, saw line Y 3.94, muzzle Y 6.86.
+  `game/shotgun/table_reload.gd`: the reload on the table; its shells stay unmarked (no leaks). `HINGE`/`OPEN_ANGLE` are set so a
+  shell clears the receiver (unit-tested). Both barrels kick harder through per-player copies of the recoil (`BOTH_KICK`).
   Animation libraries are shared between players: give each player a copy before changing one.
   The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
@@ -79,12 +81,13 @@ Double Barrel. Read README.md and docs/development.md first.
   `mod/assets/<model>_{pick_up,place_down,use_fp,use_tp}.wav`, synthesised, never the game's.
   Its times mirror `FP_LID`/`TP_LID`/`*_DRAIN`/`TP_DROP` in drink_item.gd: keep them in step.
   Ours are `AudioStreamWAV`; the beer's is an Ogg (fallback, cut before its shotgun rack).
-- **Without touching the user's install:** `-Sandbox <name>` on launch.ps1. `./tools/pace.ps1` plays a whole match with each mix
+- **Without touching the user's install:** `-Sandbox <name>` on launch.ps1. It runs on a hidden Windows desktop
+  (`Start-Unseen` in tools/common.ps1): test games must never show up on the user's screen or take focus. `./tools/pace.ps1` plays a whole match with each mix
   of mutations; `./tools/gun-shots.ps1` photographs the double barrel from your seat.
 - **Verify changes:** `./tools/test.ps1` (unit), then
-  `./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait` (whole match, ~8 min,
+  `./tools/launch.ps1 -Sandbox test -Bots -Autoplay -Rounds 1 -Speed 4 -Quit -Wait` (whole match, ~2 min,
   prints the mod log and any script errors). Add `-Screenshots 8` to see the HUD
-  (`%APPDATA%\Godot\app_userdata\Buckshot Roulette\screenshots`). The game renders at 960x540.
+  (`.tools/sandbox/test/appdata/Godot/app_userdata/Buckshot Roulette/screenshots`). The game renders at 960x540.
   `-NewItems` fills the briefcase with our items only and screenshots each drink (and table loads).
   Bot timing isn't deterministic even with `-Seed`.
 - `mod/core/` stays free of game nodes so it remains unit-testable.

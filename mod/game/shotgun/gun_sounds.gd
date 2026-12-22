@@ -10,6 +10,7 @@ const BACK := "res://audio/rack shotgun_back.ogg"
 const FORWARD := "res://audio/rack shotgun_forward.ogg"
 const LATCH := "res://audio/shell latch1.ogg"
 const THUMP := "shotgun_thump.wav"
+const INSERT := "res://audio/load single shell.ogg"
 
 ## Layers: [starts at, sound, from, for (0: to its end), pitch, dB]. The barrels take 0.2 s either
 ## way (double_barrel_gun.gd's SWING), so the heavy part of each lands there.
@@ -33,6 +34,8 @@ static func load_all(assets: String) -> Dictionary:
 			if stream == null:
 				return {}
 			out[file] = stream
+	if ResourceLoader.exists(INSERT):
+		out[INSERT] = load(INSERT)
 	return out
 
 

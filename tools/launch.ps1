@@ -15,6 +15,8 @@
 #                                                    own mod install, settings and logs: your real install and a
 #                                                    running game are left alone. Different names run side by side.
 #   -Sound                                           test runs (-Sandbox or -Autoplay) are silent; this isn't
+#   -Show                                            sandbox runs are out of sight, on a desktop of their own
+#                                                    (Start-Unseen); this one gets an ordinary window (so does -Play)
 #   -Speed 3                                         run the match three times as fast
 #   -Screenshots 8                                   save the first 8 callouts (and the final tab) to
 #                                                    %APPDATA%\Godot\app_userdata\Buckshot Roulette\screenshots
@@ -34,12 +36,14 @@ param(
     [int]$TimeoutSeconds = 900,
     [double]$Speed = 0,
     [switch]$Sound,
+    [switch]$Show,
     [string]$Sandbox,
     [string]$GameDir
 )
 . "$PSScriptRoot/common.ps1"
 
 if (-not $GameDir) { $GameDir = Find-GameDir }
+$Background = $Sandbox -and -not $Show -and -not $Play
 if ($Sandbox) {
     # Hard links, so a sandbox takes no space (a plain copy if .tools is on another drive).
     $box = Join-Path $RepoRoot ".tools/sandbox/$Sandbox"
@@ -77,16 +81,20 @@ if ($NewItems) { $modArgs += '--blackout-new-items' }
 if ($Screenshots -gt 0) { $modArgs += "--blackout-screenshots=$Screenshots" }
 if ($Speed -gt 0) { $modArgs += "--blackout-speed=$Speed" }
 foreach ($f in $Flags) { $modArgs += "--blackout-$f" }
+if ($Background) { $modArgs += '--blackout-background' }
 $argList = @()
 if ($modArgs) { $argList = @('--') + $modArgs }
 # Nobody wants to hear four games at once.
 if (($Sandbox -or $Autoplay) -and -not $Sound) { $argList = @('--audio-driver', 'Dummy') + $argList }
 
+if ($Background) { $argList = @('--windowed', '--resolution', '960x540') + $argList }
+
 # Launching the exe directly (not through Steam) needs the app id for Steam's API.
 $env:SteamAppId = $SteamAppId
 $exe = Join-Path $GameDir 'Buckshot Roulette.exe'
 Write-Host "Launching $exe $($argList -join ' ')"
-$p = if ($argList) { Start-Process -FilePath $exe -WorkingDirectory $GameDir -ArgumentList $argList -PassThru }
+$p = if ($Background) { Start-Unseen $exe $GameDir $argList }
+     elseif ($argList) { Start-Process -FilePath $exe -WorkingDirectory $GameDir -ArgumentList $argList -PassThru }
      else { Start-Process -FilePath $exe -WorkingDirectory $GameDir -PassThru }
 
 if ($Wait) {

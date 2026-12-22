@@ -19,6 +19,9 @@ const BANG := 1.1            # we start here: before it the player only raises t
 const EJECTS := 2.3
 ## Kick, in gun space: [time, back, down, muzzle up].
 const KICK := [[0.0, 0.0, 0.0, 0.0], [0.02, -1.796, -0.246, 0.0456], [0.13, -1.796, -0.246, 0.0456], [0.8, 0.0, 0.0, 0.0]]
+## Both barrels: the game's kick times double_barrel_gun.gd's, plus some of the camera's shake.
+const BOTH_JOLT := 0.05
+const OPEN_TILT := 0.42      # the whole gun, muzzle up, while open: the barrels would go through the table
 const SAW := 3.94
 const MUZZLE := 6.86
 ## The game's volumes and pitch.
@@ -46,6 +49,8 @@ var _open := 0.0
 var _sawn := false
 var _clock := -1.0           # seconds into the shot, or -1
 var _kicks := false          # only a live one does
+var _both := false           # and both barrels do it harder
+var _refill := false         # the last live is out: a fresh pair once this shot is over
 var _events: Array = []      # [time, Callable], in order
 var _keys: Array = Gun.swing_keys(PUMP_STROKES, LENGTH)
 var _swings: Array = Gun.swings(_keys)
@@ -194,12 +199,15 @@ func fire() -> void:
 	var lives: int = fired.filter(func(i): return live[i]).size()
 	_clock = BANG
 	_kicks = lives > 0
+	_both = fired.size() > 1
 	_events = []
 	_foley = _play_game(FOLEY, FOLEY_DB, 1.0, BANG)
 	if lives > 0:
 		var n := randi() % 12
 		_play_game("mp_gun fire%d.ogg" % n, LIVE_DB, LIVE_PITCH)
 		_show_flash(fired, lives)
+		if _both and _swing_sounds.has(GunSounds.THUMP):
+			GunSounds.speak(self, _swing_sounds[GunSounds.THUMP], LIVE_DB + Gun.BOTH_THUMP[0], Gun.BOTH_THUMP[1])
 		if lives > 1:
 			_events.append([BANG + 0.07, func(): _play_game("mp_gun fire%d.ogg" % ((n + 1 + randi() % 11) % 12), LIVE_DB - 2.0, LIVE_PITCH * 0.93)])
 	else:
@@ -213,14 +221,47 @@ func fire() -> void:
 		_events.append([EJECTS + 0.06 * k + 0.6, func(): _play_game("mp_shell drop%d.ogg" % (randi() % 12), DROP_DB - k, randf_range(0.9, 1.0) - 0.07 * k)])
 	_events.append([2.5, func():
 		if not range(2).any(func(i): return loaded[i] and live[i]): # no live left: a fresh pair
-			_shuffle()
+			_refill = true
 		elif pick == Barrels.BOTH or not loaded[pick]:
 			pick = Barrels.LEFT if loaded[0] else Barrels.RIGHT
 		changed.emit()])
 	_events.append([LENGTH, func():
 		_clock = -1.0
+		if _refill:
+			_refill = false
+			await _reload()
 		busy = false])
 	_events.sort_custom(func(a, b): return a[0] < b[0])
+
+
+## As on the game's table (table_reload.gd): open, an old blank out, two unmarked shells in, shut.
+func _reload() -> void:
+	await work()
+	busy = true
+	for i in 2:
+		if loaded[i]:
+			_eject(i, live[i])
+	for i in 2:
+		var shell := _shell(Color(0.2, 0.13, 0.08))
+		_body.add_child(shell)
+		var rest: Transform3D = _rims[i].transform
+		shell.transform = rest
+		var back: Vector3 = rest.basis * Vector3(0, 0, 1.5)
+		var tw := create_tween()
+		tw.tween_method(func(x: float):
+			var away := 1.0 - x
+			var fall := maxf(away - 0.4, 0.0) / 0.6
+			shell.position = rest.origin + back * minf(away / 0.4, 1.0) + Vector3.UP * 2.6 * fall * fall, 0.0, 1.0, 0.5)
+		if _swing_sounds.has(GunSounds.INSERT):
+			get_tree().create_timer(0.3).timeout.connect(func():
+				GunSounds.speak(self, _swing_sounds[GunSounds.INSERT], FOLEY_DB + Gun.SWING_DB + 2.0, randf_range(0.92, 1.0)))
+		await tw.finished
+		shell.queue_free()
+		_rims[i].show()
+	_shuffle()
+	pick = Barrels.LEFT
+	changed.emit()
+	await work()
 
 
 # --- Moving parts ----------------------------------------------------------------------------------
@@ -233,7 +274,9 @@ func _process(delta: float) -> void:
 	var t := _clock - BANG
 	if _kicks:
 		_body.position = Vector3(0, _value(KICK, t, 2), -_value(KICK, t, 1)) # gun space to ours
-		_body.rotation.x = _value(KICK, t, 3)
+		_body.rotation.x = _open * OPEN_TILT + _value(KICK, t / (1.3 if _both and t > 0.05 else 1.0), 3) * (1.8 if _both else 1.0)
+		if _both and t < 0.45:
+			_body.position += Vector3(randf() - 0.5, randf() - 0.5, 0) * BOTH_JOLT * 2.0
 	if is_instance_valid(_foley): # the pump's rack, hushed as in game
 		var hushed: bool = _swings.any(func(s): return _clock >= s[0] and _clock < s[0] + s[2])
 		_foley.volume_db = -80.0 if hushed else FOLEY_DB
@@ -252,6 +295,7 @@ static func _value(keys: Array, t: float, column: int) -> float:
 
 func _swing(open: float) -> void:
 	_open = open
+	_body.rotation.x = open * OPEN_TILT
 	for m in _moves:
 		if m[0] != _tips or not _sawn:
 			m[0].transform = Gun._upright().affine_inverse() * Gun.hinge(open) * m[1]
@@ -273,10 +317,7 @@ func _show_flash(fired: Array, lives: int) -> void:
 	_flash.hide()
 
 
-## A spent shell: out of the breech, over the shoulder, onto the table.
-func _eject(barrel: int, was_live: bool) -> void:
-	loaded[barrel] = false
-	_rims[barrel].hide()
+func _shell(color: Color) -> Node3D:
 	var shell := Node3D.new()
 	var brass := MeshInstance3D.new()
 	brass.mesh = _rim_mesh
@@ -291,9 +332,17 @@ func _eject(barrel: int, was_live: bool) -> void:
 	hull.rotation.x = PI / 2
 	hull.position.z = -0.7
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.45, 0.03, 0.02) if was_live else Color(0.03, 0.08, 0.45)
+	m.albedo_color = color
 	hull.material_override = m
 	shell.add_child(hull)
+	return shell
+
+
+## A spent shell: out of the breech, over the shoulder, onto the table.
+func _eject(barrel: int, was_live: bool) -> void:
+	loaded[barrel] = false
+	_rims[barrel].hide()
+	var shell := _shell(Color(0.45, 0.03, 0.02) if was_live else Color(0.03, 0.08, 0.45))
 	get_parent().add_child(shell)
 	shell.global_transform = _rims[barrel].global_transform.orthonormalized()
 	shell.visible = visible

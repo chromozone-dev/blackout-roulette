@@ -21,13 +21,13 @@ The shotgun becomes a side-by-side. Every load is one live and one blank.
   that touch a shell: magnifying glass, beer and inverter. Everyone sees which barrel you used an
   item on, not what you found.
 - **Reload:** as soon as no live is left, whether it was fired or racked with a beer. The turn
-  passes.
+  passes. The gun breaks open on the table, drops a blank nobody fired, and takes two new shells.
 - **Blanks:** as in the normal game, a blank at someone else ends your turn and a blank at yourself
   means you go again (even through a reload, if an inverter left no live in the gun). If the live
   is still in the other barrel, everyone knows it: whoever goes next has a sure hit.
 - **Both barrels:** once per round per player, while both are loaded and you hold the gun. The pick
   after left and right. It always hits, and if an inverter has made both shells live, it hits twice
-  as hard.
+  as hard. You'll feel the kick.
 - **Burner phone:** left out, since it would have nothing to say.
 
 **Recommended settings** (a switch in the menu): 2 charges, and 2 items every other load. They only

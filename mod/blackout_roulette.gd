@@ -117,6 +117,10 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if args.has("background"): # testing: or the game goes fullscreen as it starts (its menu is up next)
+		for n in get_tree().root.find_children("*", "", true, false):
+			if "defaultOption_windowed" in n:
+				n.defaultOption_windowed = true
 	table = Table.new(get_tree())
 	settings = Settings.load_or_create()
 	if settings.error != "":
@@ -181,11 +185,13 @@ func report_load() -> void:
 		barrels.new_round()
 		_pace = {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
 	_pace.loads += 1
+	if _gun != null:
+		_gun.reload(barrels.loaded.duplicate())
 	barrels.load_shells()
 	barrel_hud.on_load()
 	if _loads <= 2:
 		debug_snapshots("table_load%d" % _loads, [0.2])
-	gun_snapshots("table", [1.6, 3.4])
+	gun_snapshots("table", [1.6, 2.0, 2.15, 2.25, 2.35, 2.45, 2.55, 2.65, 2.75, 2.85, 3.0, 3.15, 3.4])
 	if not table.is_host():
 		if _loads == 1:
 			_warn_if_host_unmodded()

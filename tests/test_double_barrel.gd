@@ -246,3 +246,26 @@ func test_a_long_look_only_hushes_the_ends() -> void:
 	var s := Gun.swings(keys)
 	eq(s.size(), 2, "one look, open and shut")
 	ok(s[0][0] + s[0][2] < s[1][0] - 0.3, "the game's sound is back while you look")
+
+
+func test_both_barrels_kick_harder_but_as_suddenly() -> void:
+	var a := Animation.new()
+	a.length = 0.8
+	for path in ["gun:position", "gun:rotation"]:
+		var t := a.add_track(Animation.TYPE_VALUE)
+		a.track_set_path(t, NodePath(path))
+		for k in [[0.0, 0.0], [0.02, -2.0], [0.13, -2.0], [0.8, 0.0]]:
+			a.track_insert_key(t, k[0], Vector3(0, k[1], 0))
+	var b := Gun.harder(a, 1.5, 3.0, 2.0)
+	eq([b.track_get_key_value(0, 1).y, b.track_get_key_value(1, 1).y], [-3.0, -6.0], "further back, and further up")
+	eq(range(4).map(func(k): return snappedf(b.track_get_key_time(0, k), 0.01)), [0.0, 0.02, 0.26, 1.6], "the way back takes longer")
+	eq([a.track_get_key_value(0, 1).y, snappedf(b.length, 0.01)], [-2.0, 1.6], "the game's own is untouched")
+
+
+func test_a_shell_clears_the_receiver() -> void:
+	const RADIUS := 0.194 # the game's shell
+	var open := Gun.hinge(1.0)
+	for back in range(0, 160, 5): # out of the breech, along the open barrel
+		for side in [-RADIUS, RADIUS]:
+			var p := open * Vector3(Gun.CX, Gun.BREECH - back / 100.0, Gun.AXIS_Z + side)
+			ok(p.y > Gun.BREECH or p.z > Gun.RECEIVER_TOP, "clear %.2f back (%.2f, %.2f)" % [back / 100.0, p.y, p.z])

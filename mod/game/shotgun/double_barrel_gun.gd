@@ -14,6 +14,7 @@ extends Node
 
 const Barrels = preload("../../core/barrels.gd")
 const GunSounds = preload("gun_sounds.gd")
+const TableReload = preload("table_reload.gd")
 
 const MODEL := "assets/shotgun.glb"
 ## Same as in assets/src/shotgun_model.py.
@@ -21,9 +22,12 @@ const CX := 0.055
 const AXIS_X := 0.215
 const AXIS_Z := 0.24
 const BREECH := 0.42
-const HINGE := Vector3(CX, 0.5, -0.2)
+const HINGE := Vector3(CX, 0.7, -0.2)
 
-const OPEN_ANGLE := 0.6      # radians
+## Radians. With HINGE, enough for a shell to slide in and out over the receiver (its front edge is
+## at RECEIVER_TOP) without touching it: see the test.
+const OPEN_ANGLE := 0.87
+const RECEIVER_TOP := 0.48
 const SWING := 0.2           # seconds to open or close (the pump's 0.05 looks like a glitch here)
 const STEPS := 6             # keys per swing: it's an arc
 ## The pump's place at rest, and the slide that counts as open (the magnifying glass only pulls
@@ -36,6 +40,12 @@ const EJECT := 0.5           # how far an inspected shell slides out
 const HUSH_AFTER := 0.1
 const HUSH_FADE := 0.04
 const SWING_DB := 4.0        # ours, up to the level of the rack they replace
+## Both barrels at once kick harder than the game's shotgun: how far back, how far up and how long,
+## times its own. In first person the game's already comes right up to the camera, so there it only climbs.
+const BOTH_KICK := {"recoil first person": [1.0, 1.8, 1.3], "recoil third person": [1.35, 1.7, 1.3]}
+const BOTH_SHAKE := [1.9, 1.7]  # strength and seconds, for whoever fires and whoever's hit
+const WATCH_SHAKE := [0.3, 1.0] # for everyone else
+const BOTH_THUMP := [-7.0, 0.55] # dB from the bang, pitch
 const FP_FALLEN_TIPS := "user first person view/items/shotgun mesh_cut segment separate/shotgun mesh_cut segment"
 
 const FRAME := "shotgun secondary parent/shotgun visible model parent"
@@ -55,6 +65,8 @@ var _dressed := {}    # props instance id -> {rims, shell, players: [[AnimationP
 var _undo: Array = [] # Callables that put the game's gun back
 var _on_table := false
 var _table_tips: MeshInstance3D
+var _table_frame: Node3D
+var _reload: TableReload
 var failed := false
 
 
@@ -89,6 +101,9 @@ func _restore() -> void:
 		f.call()
 	_undo.clear()
 	_dressed.clear()
+	if is_instance_valid(_reload):
+		_reload.queue_free()
+	_reload = null
 
 
 func _process(delta: float) -> void:
@@ -136,7 +151,10 @@ func fired(socket: int, barrel: int, lives: int) -> void:
 	var both := barrel == Barrels.BOTH
 	mod.log_debug("fire", "%s, %d live" % [p.user_name, lives])
 	flash.position.x = d.flash.origin.x + (0.0 if both else _barrel_x(barrel) - CX)
-	flash.scale = d.flash.basis.get_scale() * (1.35 if lives >= 2 else 1.0)
+	flash.scale = d.flash.basis.get_scale() * (1.5 if lives >= 2 else 1.2 if both else 1.0)
+	_set_kick(d, both)
+	if both and lives > 0:
+		_both_go_off(p)
 	d.both_for = 4.0 if both else 0.0 # until the gun opens and both shells come out
 	d.second_type = "live" if lives >= 2 else "blank"
 	if lives >= 2:
@@ -144,6 +162,115 @@ func fired(socket: int, barrel: int, lives: int) -> void:
 		if is_instance_valid(p):
 			var sounds: Array = p.shotgun.sounds_live
 			_play(p.shotgun.speaker_live, sounds[randi() % sounds.size()], p.shotgun.speaker_live.volume_db - 2.0, p.shotgun.speaker_live.pitch_scale * 0.93)
+
+
+## Everyone's machines, from the round manager hook: a new load. `left_over`: the barrels that still
+## hold a shell from the last one.
+func reload(left_over: Array) -> void:
+	if failed or _table_frame == null:
+		return
+	if _reload == null and not _build_reload():
+		return
+	var gs = table.game_state()
+	# The shell display comes up after 0.7 s and stays this long; then the gun's turn.
+	await get_tree().create_timer(0.7 + gs.MAIN_sequence_visible_duration, false).timeout
+	if not is_instance_valid(_reload) or failed or not table.in_match():
+		return
+	var d: Dictionary = _dressed.values()[0]
+	var look := "colorblind" if table.vars().colorblind else "default"
+	mod.log_debug("reload", "left over: %s" % [left_over])
+	if true in left_over:
+		mod.gun_snapshots("left_over", [0.16, 0.24, 0.3, 0.36, 0.55, 0.8])
+	_reload.play(left_over, d.shell_branch.get("mat_unknown_" + look), d.shell_branch.get("mat_blank_" + look), _sounds, d.speakers[0][1] + SWING_DB)
+
+
+func _build_reload() -> bool:
+	if _dressed.is_empty():
+		return false
+	var d: Dictionary = _dressed.values()[0]
+	var arms: Array = table.intermediary().roundManager.centerpiece.animators_arm
+	if d.shell_branch == null or arms.size() < 2:
+		mod.log_line("no shells to load the gun with: it reloads unseen")
+		return false
+	var im = table.intermediary()
+	_reload = TableReload.new()
+	_reload.name = "blackout reload"
+	_reload.gun = self
+	_reload.body = im.globalparent_shotgun_main
+	_reload.whole = im.globalparent_shotgun_main.mesh
+	_reload.stock = _moved(_parts.stock, _within(im.globalparent_shotgun_main, _table_frame).affine_inverse() * _upright())
+	_reload.clamp_arm = arms[1]
+	_reload.tips_holder = _table_tips.get_parent()
+	_reload.speaker = d.voice
+	_table_frame.add_child(_reload)
+	_reload.build(_moved(_parts.barrels, _upright()), _within(_table_tips.get_parent().get_parent(), _table_frame), d.shell_look)
+	return true
+
+
+# --- Both barrels ----------------------------------------------------------------------------------
+
+## The next bang's recoil. The game plays it by name.
+func _set_kick(d: Dictionary, both: bool) -> void:
+	for k in d.kicks: # [library, name, the game's, both barrels']
+		var a: Animation = k[3] if both else k[2]
+		if k[0].get_animation(k[1]) != a:
+			k[0].remove_animation(k[1])
+			k[0].add_animation(k[1], a)
+
+
+static func harder(a: Animation, back: float, up: float, longer: float) -> Animation:
+	var out: Animation = a.duplicate(true)
+	out.length = a.length * longer
+	for t in a.get_track_count():
+		var turns := String(a.track_get_path(t)).ends_with(":rotation")
+		for k in range(a.track_get_key_count(t) - 1, -1, -1): # last first, so none pass each other
+			out.track_set_key_value(t, k, a.track_get_key_value(t, k) * (up if turns else back))
+			if a.track_get_key_time(t, k) > 0.05: # the jolt is as sudden, the way back is longer
+				out.track_set_key_time(t, k, a.track_get_key_time(t, k) * longer)
+	return out
+
+
+func _dress_kick(p, d: Dictionary) -> void:
+	for player in [p.shotgun.anim_recoil_firstperson, p.shotgun.anim_recoil_thirdperson]:
+		var shared: AnimationLibrary = player.get_animation_library("")
+		var own := AnimationLibrary.new()
+		for name in shared.get_animation_list():
+			var a: Animation = shared.get_animation(name)
+			own.add_animation(name, a)
+			if BOTH_KICK.has(String(name)):
+				var by: Array = BOTH_KICK[String(name)]
+				d.kicks.append([own, name, a, harder(a, by[0], by[1], by[2])])
+		player.remove_animation_library("")
+		player.add_animation_library("", own)
+		_undo.append(func():
+			if is_instance_valid(player):
+				player.remove_animation_library("")
+				player.add_animation_library("", shared))
+
+
+func _both_go_off(p) -> void:
+	var hit: int = p.shotgun.active_shooter_socket_target
+	var shaken := []
+	for q in table.all_props():
+		if q == null or not q.is_active: # yours is the one camera that shows
+			continue
+		var close: bool = q == p or int(q.socket_number) == hit
+		var by: Array = BOTH_SHAKE if close else WATCH_SHAKE
+		shaken = [q.cam_shaker, q.cam_shaker.intensity, q.cam_shaker.duration]
+		q.cam_shaker.intensity *= by[0]
+		q.cam_shaker.duration *= by[1]
+		shaken.append(not close)
+	await get_tree().create_timer(0.1, false).timeout # when the game's bang comes
+	if not shaken.is_empty() and is_instance_valid(shaken[0]) and shaken[3]:
+		shaken[0].Shake() # the game only shakes the two of them
+	if is_instance_valid(p):
+		if _sounds.has(GunSounds.THUMP):
+			_play(p.shotgun.speaker_live, _sounds[GunSounds.THUMP], p.shotgun.speaker_live.volume_db + BOTH_THUMP[0], BOTH_THUMP[1])
+		p.shotgun.SmokeParticles()
+	await get_tree().create_timer(1.0, false).timeout
+	if not shaken.is_empty() and is_instance_valid(shaken[0]):
+		shaken[0].intensity = shaken[1]
+		shaken[0].duration = shaken[2]
 
 
 static func _barrel_x(barrel: int) -> float:
@@ -251,6 +378,7 @@ func _dress_table() -> void:
 	_wear(im.globalparent_shotgun_cut_segment_mesh, "tips", _within(im.globalparent_shotgun_cut_segment_mesh, frame).affine_inverse() * up)
 	_wear(im.globalparent_shotgun_window, "", up)
 	_table_tips = im.globalparent_shotgun_cut_segment_mesh
+	_table_frame = frame
 	im.globalanimator_cut_segment.clear_caches() # it remembers the old mesh's material
 
 
@@ -258,7 +386,7 @@ func _dress_player(p) -> Dictionary:
 	var top: Node3D = p.shotgun.localparent_shotgun
 	var frame: Node3D = top.get_node_or_null(FRAME)
 	var gun: Node3D = top.get_node_or_null(GUN)
-	var out := {"rims": [], "shell": null, "inspected": -1, "shell_tracks": [], "quiet": 0.0, "hush": 0.0, "speakers": [], "both_for": 0.0, "second_type": "blank", "tips": null}
+	var out := {"rims": [], "shell": null, "inspected": -1, "shell_tracks": [], "quiet": 0.0, "hush": 0.0, "speakers": [], "both_for": 0.0, "second_type": "blank", "tips": null, "kicks": [], "shell_branch": null, "shell_look": {}}
 	var pump: Node3D = gun.get_node_or_null(PUMP) if gun != null else null
 	var fore: MeshInstance3D = pump.get_node_or_null("shotgun forestock") if pump != null else null
 	var body: MeshInstance3D = gun.get_node_or_null("shotgun mesh_base/shotgun mesh_base") if gun != null else null
@@ -298,8 +426,16 @@ func _dress_player(p) -> Dictionary:
 	p.shotgun.localanimator_cut_segment.clear_caches()
 	_dress_sounds(p, out)
 	_dress_ejection(p, out)
+	_dress_kick(p, out)
 
 	var shell_rest := Transform3D(_within(shell, frame).basis, Vector3(CX, BREECH + SHELL_HALF, AXIS_Z))
+	for n in shell.find_children("*", "", true, false):
+		if "mat_unknown_default" in n and n.shell != null:
+			out.shell_branch = n
+			out.shell_look = {
+				"mesh": n.shell.mesh, "brass": n.shell.get_surface_override_material(0), "look": n.mat_unknown_default,
+				"rest": Transform3D(shell_rest.basis, Vector3(_barrel_x(0), BREECH + SHELL_HALF, AXIS_Z)) * _within(n.shell, shell),
+			}
 	var hinged := {
 		PUMP: [_within(pump, frame), _within(pump.get_parent(), frame), 0.0],
 		TIPS: [_within(tips.get_parent(), frame), _within(tips.get_parent().get_parent(), frame), 0.0],

@@ -20,7 +20,7 @@ func ReceivePacket_Shoot(packet_dictionary : Dictionary = {}):
 	_lives = Barrels.lives_of(packet_dictionary)
 	var mod = get_node_or_null("/root/BlackoutRoulette")
 	if mod != null and packet_dictionary.sent_from_socket == properties.socket_number:
-		mod.gun_snapshots("shoot_%s_%s" % ["fp" if properties.is_active else "tp", packet_dictionary.shooter_socket_target_direction], [0.7, 1.12, 2.2, 2.45, 2.55, 2.65, 2.75, 2.85, 2.95, 3.1])
+		mod.gun_snapshots("shoot_%s_%s" % ["fp" if properties.is_active else "tp", packet_dictionary.shooter_socket_target_direction], [0.7, 1.12, 1.2, 1.4, 2.2, 2.45, 2.55, 2.65, 2.75, 2.85, 2.95, 3.1])
 	super(packet_dictionary)
 
 

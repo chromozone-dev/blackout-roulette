@@ -27,7 +27,7 @@ AXIS_Z = 0.24       # the barrels' height: the game's muzzle flash is there
 BREECH = 0.42       # where the barrels meet the receiver
 SAW = 3.94
 MUZZLE = 6.86
-HINGE = (CX, 0.5, -0.2)  # double_barrel_gun.gd has the same
+HINGE = (CX, 0.7, -0.2)  # double_barrel_gun.gd has the same
 BORE = 0.15
 SIDES = 14
 

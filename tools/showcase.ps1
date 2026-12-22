@@ -16,7 +16,9 @@ if ($Shots) {
     $out = Join-Path $RepoRoot '.tools/showcase'
     if (Test-Path $out) { Get-ChildItem $out -Filter '*.png' | Remove-Item }
     $godotArgs = @('--audio-driver', 'Dummy') + $godotArgs + $showcaseArgs + @('shots') # silent
-    & $GodotExe @godotArgs 2>&1 | Where-Object { $_ -match 'ERROR|error|saved' }
+    $p = Start-Unseen $GodotExe $RepoRoot ($godotArgs + @('--log-file', (Join-Path $out 'log.txt')))
+    if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; Write-Warning 'The showcase hung; stopped it.' }
+    Get-ChildItem $out -Filter '*.png' | ForEach-Object { "saved $($_.FullName)" }
 } else {
     Start-Process $GodotExe -ArgumentList (($godotArgs + $showcaseArgs) | ForEach-Object { "`"$_`"" })
 }

@@ -18,15 +18,18 @@
 ./tools/launch.ps1 -Install              # reinstall from mod/ and start the game
 ./tools/launch.ps1 -Install -Play        # play against 3 bots yourself, every mutation on
 ./tools/launch.ps1 -Install -Bots        # local match vs 3 bots, no lobby
-./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait
+
+# Test matches: -Sandbox plays in a copy of the game with its own install and settings, on a
+# hidden desktop, so it leaves yours alone and never shows up or takes the mouse (-Show brings
+# it on screen). Different names run side by side.
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Rounds 1 -Quit -Wait
                                          # unattended test match; prints the mod log
-./tools/launch.ps1 -Install -Bots -Autoplay -NewItems -Screenshots 1 -Wait
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -NewItems -Screenshots 1 -Wait
                                          # only our items in the briefcase; screenshots of each drink
-./tools/launch.ps1 -Install -Bots -Autoplay -Flags pour -Screenshots 1 -Wait
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags pour -Screenshots 1 -Wait
                                          # everyone pours drinks out; your seat with the X key
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Speed 3 -Flags "mutations=last_call,double_barrel"
-                                         # in a copy of the game with its own install and settings, so
-                                         # it leaves yours alone; different names run side by side
+                                         # a chosen mix of mutations
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
@@ -95,7 +98,9 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
   which barrel, and the host moves that shell to the front before the game answers, then stamps the
   barrel on the answer (`mod/core/barrels.gd`). `mod/core/barrel_tracker.gd` works out the odds per
   barrel. `mod/game/shotgun/double_barrel_gun.gd` hides the pump shotgun, puts our model on the
-  same nodes and turns the pump stroke into the gun breaking open.
+  same nodes and turns the pump stroke into the gun breaking open. `table_reload.gd` loads it in
+  view while it lies on the table. Its shells are the game's unmarked ones, since what is in the gun
+  is secret.
 - **Assets:** `assets/src/` holds the scripts that make the models: `<model>_textures.py`
   (Pillow) and `<model>_model.py` (headless Blender: the model, GLB export, a preview render and
   `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask),

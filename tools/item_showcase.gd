@@ -479,7 +479,14 @@ func _shots() -> void:
 	await _save("double_barrel_firing")
 	await _wait(1.45)
 	await _save("double_barrel_shells")
-	await _wait(1.6)
+	while not gun._refill and gun.busy: # the reload follows
+		await _wait(0.05)
+	while gun._refill:
+		await _wait(0.05)
+	await _wait(0.55)
+	await _save("double_barrel_reloading")
+	while gun.busy:
+		await _wait(0.05)
 	await gun.work()
 	gun.rotation.y = PI / 2 - 0.9 # from behind, into the breech
 	pitch = 0.75
