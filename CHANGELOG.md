@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* mutations the host switches on or off, starting with Double Barrel ([ce2f996](https://github.com/chromozone-dev/blackout-roulette/commit/ce2f9968676345a03efd25e59bebb554d3001f23))
+* pour drinks out with X, and drink amounts balanced for four players ([708ceb9](https://github.com/chromozone-dev/blackout-roulette/commit/708ceb98ab774b4d5b31d8921f0da4d9d7287f1b))
+* the F1 menu is a screen of the lobby's own terminal, with a row in the lobby's menu to open it ([ce2f996](https://github.com/chromozone-dev/blackout-roulette/commit/ce2f9968676345a03efd25e59bebb554d3001f23))
+
 ## [0.4.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
