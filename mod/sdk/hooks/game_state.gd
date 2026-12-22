@@ -1,0 +1,32 @@
+## Hook: makes room for item ids past the game's 10, and lets mutations rule items out for a player.
+extends "res://multiplayer/scripts/global scripts/MP_GameStateManager.gd"
+
+const Bridge = preload("bridge.gd")
+
+
+## The table's item counts by id, the game's only per-id array of a fixed size: 11 entries (ids 0-10).
+func SetupEmptyGlobalItemCount():
+	super()
+	var gun = Bridge.gun(self)
+	while gun != null and global_item_count_on_table_by_id.size() < gun.item_slots():
+		global_item_count_on_table_by_id.append(0)
+
+
+## One entry per item id: true = can't use it now (also decides what adrenaline can steal).
+func GetPropertyInvalidItems(user_properties : MP_UserInstanceProperties):
+	var invalid = super(user_properties)
+	var gun = Bridge.gun(self)
+	if gun != null and invalid is Array:
+		gun.restrict_items(user_properties, invalid, _stealable_from.bind(int(user_properties.socket_number)))
+	return invalid
+
+
+## Ids of the items in front of everyone else.
+func _stealable_from(socket: int) -> Array:
+	var ids := []
+	for property in instance_handler.instance_property_array:
+		if property.socket_number != socket:
+			for slot in MAIN_inventory_by_socket[property.socket_number]:
+				if slot != {}:
+					ids.append(int(slot.item_id))
+	return ids

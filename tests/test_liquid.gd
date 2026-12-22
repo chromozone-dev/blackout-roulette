@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 
-const LiquidMath = preload("res://mod/core/liquid_math.gd")
+const LiquidMath = preload("res://mod/sdk/fx/liquid_math.gd")
 
 const BOX := AABB(Vector3(-0.5, -1.0, -0.5), Vector3(1.0, 2.0, 1.0))
 

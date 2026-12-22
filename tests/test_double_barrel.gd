@@ -1,10 +1,11 @@
 extends "res://tests/test_case.gd"
 
-const Barrels = preload("res://mod/core/barrels.gd")
-const Gun = preload("res://mod/game/shotgun/double_barrel_gun.gd")
-const BarrelTracker = preload("res://mod/core/barrel_tracker.gd")
-const Referee = preload("res://mod/core/referee.gd")
-const Rules = preload("res://mod/core/rules.gd")
+const GameItems = preload("res://mod/sdk/gun/game_items.gd")
+const Barrels = preload("res://mod/mutations/double_barrel/buckshot/barrels.gd")
+const Gun = preload("res://mod/mutations/double_barrel/gun/double_barrel_gun.gd")
+const BarrelTracker = preload("res://mod/mutations/double_barrel/buckshot/barrel_tracker.gd")
+const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
+const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
 
 const L := Barrels.LEFT
 const R := Barrels.RIGHT
@@ -105,19 +106,19 @@ func test_two_lives_both_hit() -> void:
 func test_items_work_on_the_chosen_barrel() -> void:
 	var q := ["blank", "live"]
 	var b := gun(q)
-	b.begin(ask_item(Barrels.MAGNIFIER, R), q)
+	b.begin(ask_item(GameItems.MAGNIFIER, R), q)
 	eq(q[0], "live", "the glass looks at the right barrel")
-	var a := {"packet alias": "interact with item", "item_id": Barrels.MAGNIFIER, "ending_turn_after_item_use": false}
+	var a := {"packet alias": "interact with item", "item_id": GameItems.MAGNIFIER, "ending_turn_after_item_use": false}
 	ok(b.stamp(a, q), "stamped")
 	eq([a[Barrels.KEY], a.ending_turn_after_item_use], [R, false], "and says so")
 	b.end()
-	b.begin(ask_item(Barrels.BEER, R), q)
-	a = {"packet alias": "interact with item", "item_id": Barrels.BEER, "ending_turn_after_item_use": false}
+	b.begin(ask_item(GameItems.BEER, R), q)
+	a = {"packet alias": "interact with item", "item_id": GameItems.BEER, "ending_turn_after_item_use": false}
 	b.stamp(a, q)
 	ok(a.ending_turn_after_item_use, "racking the live ends the turn: the gun reloads")
 	b.end()
-	b.begin(ask_item(Barrels.BEER, L), q)
-	a = {"packet alias": "interact with item", "item_id": Barrels.BEER, "ending_turn_after_item_use": false}
+	b.begin(ask_item(GameItems.BEER, L), q)
+	a = {"packet alias": "interact with item", "item_id": GameItems.BEER, "ending_turn_after_item_use": false}
 	b.stamp(a, q)
 	eq([q, a.ending_turn_after_item_use], [["blank", "live"], false], "racking the blank doesn't")
 
@@ -204,21 +205,21 @@ func test_odds_with_an_inverter() -> void:
 # --- The drinks -------------------------------------------------------------------------------------
 
 func ref() -> Referee:
-	var r := Referee.new(Rules.standard(), 0.5, true)
+	var r := Referee.new(Rules.standard(), {}, BarrelTracker.new())
 	r.set_players([0, 1, 2, 3])
 	r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 0})
 	return r
 
 
 func shot(r: Referee, shooter: int, target: int, shell: String, barrel: int) -> Array:
-	return r.handle({"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": false, "target_health_after": 1, "barrel": barrel})
+	return r.handle({"type": "shot", "shooter": shooter, "target": target, "shell": shell, "sawed": false, "target_health_after": 1, "barrel": barrel, "both": barrel == BOTH})
 
 
 func test_an_even_bet_is_brave() -> void:
 	var c := find(shot(ref(), 1, 1, "blank", R), "brave_blank")
 	eq(drinks_of(c).size(), 3, "everyone else drinks at 50%")
 	var r := ref()
-	r.handle({"type": "item", "user": 1, "item": Referee.ITEM_MAGNIFIER, "stolen_from": -1, "chamber": "live", "barrel": L})
+	r.handle({"type": "item", "user": 1, "item": GameItems.MAGNIFIER, "stolen_from": -1, "chamber": "live", "barrel": L})
 	eq(rules_of(shot(r, 1, 1, "blank", R)), [], "not if they checked the other barrel")
 
 

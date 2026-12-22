@@ -69,35 +69,34 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
 
 ## How it works
 
+How the pieces fit together, and how to add a gamemode or a mutation: [sdk.md](sdk.md). The details:
+
 - `override.cfg` next to the exe adds an autoload, `mod/blackout_roulette.gd`. Godot reads
   `override.cfg` at startup, so the game files themselves are never modified.
 - On startup the mod swaps six of the game's multiplayer scripts for subclasses
-  (`mod/game/hooks/`, via `take_over_path`). They report shots, item use, loads, round wins and the
+  (`mod/sdk/hooks/`, via `take_over_path`). They report shots, item use, loads, round wins and the
   end of the match, then call the original code.
-- `mod/core/` is the referee, pure GDScript with no game nodes. It works out each player's odds
-  and what they know (magnifying glass, burner phone, inverters), and turns events into calls.
-  It's unit-tested in `tests/`.
-- **New items** are listed in `mod/core/items.gd`. Moonshine takes the game's unused item slot 7
+- **The referee** (`mod/mutations/last_call/buckshot/referee.gd`) turns events into calls, with
+  `mod/sdk/gun/shell_tracker.gd` for each player's odds and what they know (magnifying glass, burner
+  phone, inverters). Pure GDScript with no game nodes, unit-tested in `tests/`.
+- **New items** are listed in `mod/mutations/last_call/bar/items.gd`. Moonshine takes the game's unused item slot 7
   (singleplayer's expired medicine, which multiplayer ships but never hands out); Liquid Courage
   and Round on the House get new ids 11 and 12. The game sizes most per-id arrays from its item
   list, which the installer extends; the game-state hook widens the one fixed-size array.
-  `mod/game/items/drink_item.gd` builds each item at runtime from the beer: the table scene, the
+  `drink_item.gd` next to it builds each item at runtime from the beer: the table scene, the
   hand props and the use animations (the beer's, minus the shotgun rack). Anything random or
   hidden is decided by the host and stamped on the game's own packets, so every player applies
   the same result: the Moonshine roll on the item packet, a Liquid Courage save on the shot.
-- **Sloshing liquid** (`mod/game/fx/liquid.gd`, math in `mod/core/liquid_math.gd`): the
+- **Sloshing liquid** (`mod/sdk/fx/liquid.gd`, math in `liquid_math.gd`): the
   liquid mesh fills the whole container and a shader cuts it off at a surface plane, drawing
   the inside faces seen through the cut as the liquid's top. A damped spring tilts that plane
   when the container accelerates, and its height is chosen so the amount stays the same at any
   tilt. `fill` is animated to drain it. Any container works: give its mesh a material named
   `liquid` that fills the inside, then `Liquid.new().pour_into(mesh_instance, Liquid.material(...), fill)`.
-- **Mutations** (`mod/core/mutations.gd`): the catalog, and the match settings each fills in. The
-  host settles which are in play before the first round is rolled (waiting up to 8 seconds for
-  players who haven't answered) and sends the list in its `items` and `hello` packets.
 - **Double Barrel:** the game always fires the first shell of its queue. The player's request says
   which barrel, and the host moves that shell to the front before the game answers, then stamps the
-  barrel on the answer (`mod/core/barrels.gd`). `mod/core/barrel_tracker.gd` works out the odds per
-  barrel. `mod/game/shotgun/double_barrel_gun.gd` hides the pump shotgun, puts our model on the
+  barrel on the answer (`barrels.gd` in `mod/mutations/double_barrel/buckshot/`). `barrel_tracker.gd` works out the odds
+  per barrel. `../gun/double_barrel_gun.gd` hides the pump shotgun, puts our model on the
   same nodes and turns the pump stroke into the gun breaking open. `table_reload.gd` loads it in
   view while it lies on the table. Its shells are the game's unmarked ones, since what is in the gun
   is secret.
@@ -107,7 +106,7 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
   `house` (the tray and shot glass) and `shotgun` (the double barrel). `blender_kit.py` and `texkit.py` hold the shared parts.
 - **Sounds:** `assets/src/item_sounds.py` synthesises each item's four sounds (picked up, put
   down, used in first and third person) in plain Python, with `soundkit.py` for the shared parts.
-  The game takes them from the item resource; `game/fx/wav.gd` loads them, as Godot 4.1 can't load
+  The game takes them from the item resource; `sdk/fx/wav.gd` loads them, as Godot 4.1 can't load
   loose audio files itself. The use sounds follow the animation times in `drink_item.gd`: change
   one, change the other. `./tools/showcase.ps1` plays them (Space).
 - **The double barrel's sounds:** the game's shotgun recordings have the pump's rack in them, so
@@ -119,16 +118,11 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
   run seconds behind the log, so find sounds by their shape, not by the clock.
   The game's speakers are `AudioStreamPlayer2D`: a plain player is about 9 dB louder at the same
   volume, so play anything meant to match them on a 2D one too.
-- `mod/game/table.gd` is the only place that knows the game's node layout. After a game update,
-  check it, the hook targets in `blackout_roulette.gd`, and the method signatures in `hooks/`.
+- After a game update, check `mod/sdk/table.gd` (the only place that knows the game's node layout),
+  the hook targets in `blackout_roulette.gd`, and the method signatures in `sdk/hooks/`.
 
 ```
-mod/
-  blackout_roulette.gd   autoload: hooks, host refereeing, networking, match lifecycle
-  core/                  rules engine (drinks, rules + presets, shell tracker, referee, tab),
-                         mutations, barrels + barrel tracker (Double Barrel),
-                         items (the catalog), moonshine (the roll), courage, lobby (are items on?)
-  game/                  game-bound: table (game access), hud, settings, barrel_hud, autoplay, hooks/, items/, shotgun/
+mod/                     the mod; see sdk.md for what is where
   assets/                the items' models and sounds, built by tools/build-assets.ps1
 assets/src/              the scripts that make the models, textures and sounds
 tests/                   unit tests (Godot 4.1.1 headless)

@@ -43,8 +43,8 @@ close the game, extract the zip (right-click, Extract All) and double-click **In
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A card names the mutations and the host's rules when a
-match starts. Everyone needs the same zip for Double Barrel and the new items; the lobby shows your
-version in the bottom-left corner.
+match starts. Everyone needs the same zip for Double Barrel and the new items; press **F1** in
+the lobby to see your version.
 
 ## More
 
@@ -53,6 +53,7 @@ version in the bottom-left corner.
 - [docs/settings.md](docs/settings.md): the host's settings file
 - [docs/development.md](docs/development.md): installing from the repo, tests, bot matches,
   releases, how the mod works
+- [docs/sdk.md](docs/sdk.md): adding a mutation or a gamemode
 
 ## License
 

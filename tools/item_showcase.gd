@@ -18,11 +18,11 @@
 ## With `-- shots` it saves a set of stills to .tools/showcase/ and quits.
 extends SceneTree
 
-const Items = preload("res://mod/core/items.gd")
-const DrinkItem = preload("res://mod/game/items/drink_item.gd")
-const Liquid = preload("res://mod/game/fx/liquid.gd")
-const Wav = preload("res://mod/game/fx/wav.gd")
-const Mutations = preload("res://mod/core/mutations.gd")
+const Items = preload("res://mod/mutations/last_call/bar/items.gd")
+const DrinkItem = preload("res://mod/mutations/last_call/bar/drink_item.gd")
+const Liquid = preload("res://mod/sdk/fx/liquid.gd")
+const Wav = preload("res://mod/sdk/fx/wav.gd")
+const DoubleBarrel = preload("res://mod/mutations/double_barrel/double_barrel.gd")
 const ShowcaseGun = preload("res://tools/showcase_gun.gd")
 
 ## The game renders at 960x540; the window scales that up without smoothing.
@@ -310,7 +310,7 @@ func _select(i: int) -> void:
 
 
 static func gun_name() -> String:
-	return Mutations.CATALOG[Mutations.DOUBLE_BARREL].title
+	return DoubleBarrel.INFO.title
 
 
 func _play(i: int, sound: String) -> void:

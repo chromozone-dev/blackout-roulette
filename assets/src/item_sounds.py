@@ -1,11 +1,11 @@
 """The items' sounds, synthesised (soundkit.py): nothing recorded, nothing from the game.
-The double barrel's thump is a layer for mod/game/shotgun/gun_sounds.gd.
+The double barrel's thump is a layer for mod/mutations/double_barrel/gun/gun_sounds.gd.
 
 usage: python assets/src/item_sounds.py <out-dir> [moonshine courage house beer shotgun]
 Writes <model>_{pick_up,place_down,use_fp,use_tp,pour}.wav (the beer only pours: the rest is the game's). Deterministic (fixed seeds).
 
 The use sounds start with the use animation. The times match the animation keys in
-mod/game/items/drink_item.gd: first person drinks later than third person, and in both the empty
+mod/mutations/last_call/bar/drink_item.gd: first person drinks later than third person, and in both the empty
 is thrown to the floor at the end. Loudness follows the beer's sounds: quiet on the table, louder
 in use.
 """
@@ -21,7 +21,7 @@ from soundkit import Track, breath, glug, hiss, jitter, ring, rustle, slosh, swa
 FP = {"open": 0.1, "off": 0.4, "drink": 0.92, "gap": 0.23, "floor": 2.02}
 TP = {"open": 0.03, "off": 0.3, "drink": 0.62, "gap": 0.2, "floor": 2.05}
 
-# Poured away instead (mod/game/items/pour_anim.gd): the same in first and third person.
+# Poured away instead (mod/mutations/last_call/bar/pour_anim.gd): the same in first and third person.
 POUR = {"open": 0.1, "off": 0.38, "flow": 0.86, "end": 1.3, "floor": 2.03}
 
 JAR = [(610, 0.5, 0.09), (1480, 1.0, 0.16), (2350, 0.6, 0.13), (3720, 0.4, 0.09), (5200, 0.2, 0.06)]
@@ -201,7 +201,7 @@ def thump(rng, seconds=0.16):
 
 
 def shotgun_thump(rng):
-    """Goes under the game's own recordings: see mod/game/shotgun/gun_sounds.gd."""
+    """Goes under the game's own recordings: see mod/mutations/double_barrel/gun/gun_sounds.gd."""
     t = Track(0.3)
     t.add(0.0, thump(rng, 0.2))
     return t

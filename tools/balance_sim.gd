@@ -7,13 +7,15 @@
 ## "about this much", and compare presets rather than trusting the last digit.
 extends SceneTree
 
-const Referee = preload("res://mod/core/referee.gd")
-const Rules = preload("res://mod/core/rules.gd")
-const Drinks = preload("res://mod/core/drinks.gd")
-const Moonshine = preload("res://mod/core/moonshine.gd")
-const Items = preload("res://mod/core/items.gd")
-const Barrels = preload("res://mod/core/barrels.gd")
-const Mutations = preload("res://mod/core/mutations.gd")
+const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
+const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
+const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
+const Moonshine = preload("res://mod/mutations/last_call/bar/moonshine.gd")
+const Items = preload("res://mod/mutations/last_call/bar/items.gd")
+const Barrels = preload("res://mod/mutations/double_barrel/buckshot/barrels.gd")
+const BarrelTracker = preload("res://mod/mutations/double_barrel/buckshot/barrel_tracker.gd")
+const DoubleBarrel = preload("res://mod/mutations/double_barrel/buckshot/adapter.gd")
+const ShellTracker = preload("res://mod/sdk/gun/shell_tracker.gd")
 
 ## One drink. A shot or a chug is a whole drink, so it counts as this many sips.
 const SIPS_PER_DRINK := 12
@@ -86,7 +88,7 @@ func _init() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var rounds := int(args.get("rounds", 800))
 	double = args.has("double")
-	var charges := int(args.get("charges", Mutations.CATALOG.double_barrel.recommended.charges if double else 3))
+	var charges := int(args.get("charges", DoubleBarrel.NEEDS.charges if double else 3))
 	var name := String(args.get("preset", "standard"))
 	rng.seed = int(args.get("seed", 1))
 
@@ -140,7 +142,7 @@ func _run(preset: String, players: int, charges: int, style_name: String, rounds
 
 func _play_round(preset: String, players: int, charges: int, final: bool) -> void:
 	var sockets := range(players)
-	referee = Referee.new(Rules.preset(preset), 0.5, double)
+	referee = Referee.new(Rules.new().preset(preset), {}, BarrelTracker.new() if double else ShellTracker.new())
 	fired_both = {}
 	round_load = 0
 	aim = 0
@@ -171,7 +173,7 @@ func _play_load(players: int, turn: int, final: bool) -> int:
 	loads += 1
 	var amount := rng.randi_range(ITEMS_PER_LOAD[players][0], ITEMS_PER_LOAD[players][1])
 	if double: # the first grab of a round comes on top of the four that repeat
-		amount = Mutations.CATALOG.double_barrel.recommended.items[maxi(round_load - 1, 0) % 4]
+		amount = DoubleBarrel.NEEDS.items[maxi(round_load - 1, 0) % 4]
 		round_load += 1
 	for s in _alive():
 		for i in amount:
@@ -300,7 +302,7 @@ func _fire_barrel(s: int) -> bool:
 		health[target] = maxi(health[target] - hits * (2 if sawed else 1), 0)
 	_send({
 		"type": "shot", "shooter": s, "target": target, "shell": "live" if hits > 0 else "blank", "sawed": sawed,
-		"saved": saved, "target_health_after": health[target], "barrel": aim,
+		"saved": saved, "target_health_after": health[target], "barrel": aim, "both": aim == Barrels.BOTH,
 	})
 	sawed = false
 	return target == s and hits == 0
@@ -330,7 +332,7 @@ func _use_items(s: int) -> bool:
 		if id == POUR:
 			id = _unwanted(s, bags[s])
 			bags[s].erase(id)
-			_send({"type": "pour", "user": s, "item": id})
+			_send({"type": "discard", "user": s, "item": id})
 			continue
 		var victim := -1
 		bags[s].erase(id)

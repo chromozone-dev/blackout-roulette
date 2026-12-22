@@ -18,7 +18,7 @@ SIDES = 16
 
 # (radius, z) profiles, bottom to top.
 GLASS = [(0.0, -0.95), (0.55, -0.95), (0.6, -0.89), (0.6, 0.36), (0.53, 0.53), (0.47, 0.6), (0.47, 0.68)]
-# The liquid fills the whole inside: the mod's shader (mod/game/fx/liquid.gd) cuts it off at the
+# The liquid fills the whole inside: the mod's shader (mod/sdk/fx/liquid.gd) cuts it off at the
 # surface and sloshes it. The material must be called "liquid" for the mod to find it.
 LIQUID = [(0.0, -0.9), (0.555, -0.9), (0.555, 0.34), (0.49, 0.5), (0.43, 0.58), (0.43, 0.64), (0.0, 0.64)]
 LID = [(0.49, 0.64), (0.505, 0.67), (0.505, 0.86), (0.48, 0.9), (0.3, 0.93), (0.0, 0.94)]

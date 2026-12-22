@@ -1,11 +1,13 @@
 extends "res://tests/test_case.gd"
 
-const Referee = preload("res://mod/core/referee.gd")
-const Rules = preload("res://mod/core/rules.gd")
+const GameItems = preload("res://mod/sdk/gun/game_items.gd")
+const Items = preload("res://mod/mutations/last_call/bar/items.gd")
+const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
+const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
 
 
 func ref(preset: String = "standard", lives: int = 2, blanks: int = 1, final_round: bool = false) -> Referee:
-	var r := Referee.new(Rules.preset(preset))
+	var r := Referee.new(Rules.new().preset(preset))
 	r.set_players([0, 1, 2, 3])
 	r.handle({"type": "load", "lives": lives, "blanks": blanks, "round_index": 0, "final_round": final_round})
 	return r
@@ -40,26 +42,26 @@ func test_no_brave_blank_at_even_odds() -> void:
 
 func test_no_brave_blank_after_a_magnifier() -> void:
 	var r := ref("standard", 2, 1)
-	item(r, 1, Referee.ITEM_MAGNIFIER, "blank")
+	item(r, 1, GameItems.MAGNIFIER, "blank")
 	eq(rules_of(shot(r, 1, 1, "blank")), [], "they checked")
 
 
 func test_someone_elses_magnifier_doesnt_count() -> void:
 	var r := ref("standard", 2, 1)
-	item(r, 2, Referee.ITEM_MAGNIFIER, "blank")
+	item(r, 2, GameItems.MAGNIFIER, "blank")
 	ok(rules_of(shot(r, 1, 1, "blank")).has("brave_blank"), "the shooter didn't check")
 
 
 func test_no_brave_blank_when_the_phone_called_it() -> void:
 	var r := ref("standard", 5, 1)
-	item(r, 1, Referee.ITEM_PHONE, "live", {"phone_index": 2, "phone_shell": "blank"})
+	item(r, 1, GameItems.PHONE, "live", {"phone_index": 2, "phone_shell": "blank"})
 	shot(r, 0, 2, "live") # 4 live 1 blank left; player 1's phone said this one is the blank
 	eq(rules_of(shot(r, 1, 1, "blank")), [], "phone user knew")
 
 
 func test_inverter_turns_the_odds_around() -> void:
 	var r := ref("standard", 1, 2) # 33% live
-	item(r, 1, Referee.ITEM_INVERTER)
+	item(r, 1, GameItems.INVERTER)
 	# now 67% live from the shooter's view
 	ok(rules_of(shot(r, 1, 1, "blank")).has("brave_blank"), "inverted odds are what count")
 
@@ -81,14 +83,14 @@ func test_no_hubris_at_good_odds() -> void:
 
 func test_beer_is_half_a_drink_and_ejects_the_shell() -> void:
 	var r := ref("standard", 1, 2)
-	var c := find(item(r, 3, Referee.ITEM_BEER, "blank"), "bottoms_up")
+	var c := find(item(r, 3, GameItems.BEER, "blank"), "bottoms_up")
 	eq(drinks_of(c), {3: "sip:4"}, "beer means half a drink")
 	eq(r.shells.blanks, 1, "the ejected blank is gone")
 
 
 func test_stolen_beer_robs_the_victim_and_the_thief_drinks() -> void:
 	var r := ref()
-	var calls := item(r, 0, Referee.ITEM_BEER, "live", {"stolen_from": 2})
+	var calls := item(r, 0, GameItems.BEER, "live", {"stolen_from": 2})
 	eq(rules_of(calls), ["pickpocket", "bottoms_up"], "both rules")
 	eq(drinks_of(find(calls, "pickpocket")), {2: "sip:1"}, "victim sips")
 	eq(drinks_of(find(calls, "bottoms_up")), {0: "sip:4"}, "thief drinks")
@@ -96,13 +98,13 @@ func test_stolen_beer_robs_the_victim_and_the_thief_drinks() -> void:
 
 func test_smokers_cough_only_at_full_health() -> void:
 	var r := ref()
-	eq(rules_of(item(r, 1, Referee.ITEM_CIGARETTES, "live", {"health": 3, "max_health": 4})), [], "hurt")
-	eq(rules_of(item(r, 1, Referee.ITEM_CIGARETTES, "live", {"health": 4, "max_health": 4})), ["smokers_cough"], "full")
+	eq(rules_of(item(r, 1, GameItems.CIGARETTES, "live", {"health": 3, "max_health": 4})), [], "hurt")
+	eq(rules_of(item(r, 1, GameItems.CIGARETTES, "live", {"health": 4, "max_health": 4})), ["smokers_cough"], "full")
 
 
 func test_remote_hits_whoever_was_up_next() -> void:
 	var r := ref()
-	eq(drinks_of(find(item(r, 1, Referee.ITEM_REMOTE, "live", {"next_socket": 2}), "reversal")), {2: "sip:1"}, "next player")
+	eq(drinks_of(find(item(r, 1, GameItems.REMOTE, "live", {"next_socket": 2}), "reversal")), {2: "sip:1"}, "next player")
 
 
 func test_jammed_player_drinks() -> void:
@@ -134,7 +136,7 @@ func test_degenerate_toasts_the_dead() -> void:
 
 func test_self_own() -> void:
 	var r := ref("standard", 1, 2)
-	item(r, 2, Referee.ITEM_INVERTER)
+	item(r, 2, GameItems.INVERTER)
 	var calls := shot(r, 0, 2, "live")
 	eq(drinks_of(find(calls, "self_own")), {2: "sip:4"}, "inverted it, then took it")
 
@@ -159,7 +161,7 @@ func test_streak_breaks_when_shooting_someone_else() -> void:
 
 func test_prophecy_needs_degenerate_and_someone_elses_phone() -> void:
 	var r := ref("degenerate", 3, 3)
-	item(r, 0, Referee.ITEM_PHONE, "live", {"phone_index": 2, "phone_shell": "live"})
+	item(r, 0, GameItems.PHONE, "live", {"phone_index": 2, "phone_shell": "live"})
 	shot(r, 1, 2, "blank")
 	ok(not find(shot(r, 2, 3, "live"), "prophecy").is_empty(), "the phone saw it")
 
@@ -178,7 +180,7 @@ func test_closing_time_doubles_sips_but_not_chugs() -> void:
 	eq(find(r.handle({"type": "load", "lives": 2, "blanks": 1, "round_index": 0, "final_round": true}), "closing_time"), {}, "announced once per round")
 	var calls := shot(r, 1, 1, "blank")
 	eq(drinks_of(find(calls, "brave_blank")), {0: "sip:6", 2: "sip:6", 3: "sip:6"}, "doubled")
-	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "chug:1"}, "a chug is a chug")
+	eq(drinks_of(find(item(r, 0, GameItems.BEER), "bottoms_up")), {0: "chug:1"}, "a chug is a chug")
 
 
 func test_closing_time_is_off_in_standard() -> void:
@@ -196,7 +198,7 @@ func test_closing_time_is_announced_at_the_final_round() -> void:
 
 func test_sober_is_all_water() -> void:
 	var r := ref("sober")
-	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "water:4"}, "beer becomes water")
+	eq(drinks_of(find(item(r, 0, GameItems.BEER), "bottoms_up")), {0: "water:4"}, "beer becomes water")
 
 
 # --- Cold Feet, Misfire ---------------------------------------------------------------------
@@ -216,7 +218,7 @@ func test_cold_feet_whatever_the_shell() -> void:
 func test_no_cold_feet_at_even_odds_or_when_checked() -> void:
 	eq(rules_of(shot(ref("standard", 1, 1), 1, 2, "blank")), [], "50% is fair game")
 	var r := ref("standard", 1, 2)
-	item(r, 1, Referee.ITEM_MAGNIFIER, "live")
+	item(r, 1, GameItems.MAGNIFIER, "live")
 	eq(rules_of(shot(r, 1, 2, "live")), [], "they checked")
 
 
@@ -260,11 +262,11 @@ func test_by_a_thread_on_the_last_charge() -> void:
 
 func test_overrides_between_keeps_only_changes() -> void:
 	var cfg := Rules.standard()
-	eq(Rules.overrides_between("standard", cfg), {}, "nothing changed")
+	eq(Rules.new().overrides_between("standard", cfg), {}, "nothing changed")
 	cfg.flatline.kind = "chug"
 	cfg.misfire.enabled = true
-	eq(Rules.overrides_between("standard", cfg), {"flatline": {"kind": "chug"}, "misfire": {"enabled": true}}, "just the changes")
-	eq(Rules.build("standard", Rules.overrides_between("standard", cfg)), cfg, "round trip")
+	eq(Rules.new().overrides_between("standard", cfg), {"flatline": {"kind": "chug"}, "misfire": {"enabled": true}}, "just the changes")
+	eq(Rules.new().build("standard", Rules.new().overrides_between("standard", cfg)), cfg, "round trip")
 
 
 func test_self_blank_streak_survives_a_reload_but_not_the_round() -> void:
@@ -286,11 +288,11 @@ func test_healing_back_to_full_is_not_a_clean_sweep() -> void:
 	ok(find(r.handle(won), "clean_sweep").is_empty(), "was hit")
 	r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 1})
 	ok(not find(r.handle(won), "clean_sweep").is_empty(), "a new round forgets")
-	item(r, 2, Referee.ITEM_MOONSHINE, "live", {"moonshine_delta": -1})
+	item(r, 2, Items.MOONSHINE, "live", {"moonshine_delta": -1})
 	ok(find(r.handle(won), "clean_sweep").is_empty(), "bad moonshine counts")
 
 
 func test_bad_moonshine_can_be_the_first_charge_lost() -> void:
 	var r := ref("degenerate", 3, 3)
-	item(r, 2, Referee.ITEM_MOONSHINE, "live", {"moonshine_delta": -1})
+	item(r, 2, Items.MOONSHINE, "live", {"moonshine_delta": -1})
 	ok(find(shot(r, 1, 3, "live"), "first_blood").is_empty(), "already lost one")

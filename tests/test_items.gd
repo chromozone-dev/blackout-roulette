@@ -1,15 +1,16 @@
 extends "res://tests/test_case.gd"
 
-const Moonshine = preload("res://mod/core/moonshine.gd")
-const Items = preload("res://mod/core/items.gd")
-const Courage = preload("res://mod/core/courage.gd")
-const Lobby = preload("res://mod/core/lobby.gd")
-const Build = preload("res://mod/core/build.gd")
-const Referee = preload("res://mod/core/referee.gd")
-const Rules = preload("res://mod/core/rules.gd")
-const Drinks = preload("res://mod/core/drinks.gd")
-const DrinkItem = preload("res://mod/game/items/drink_item.gd")
-const Wav = preload("res://mod/game/fx/wav.gd")
+const GameItems = preload("res://mod/sdk/gun/game_items.gd")
+const Moonshine = preload("res://mod/mutations/last_call/bar/moonshine.gd")
+const Items = preload("res://mod/mutations/last_call/bar/items.gd")
+const Courage = preload("res://mod/mutations/last_call/bar/courage.gd")
+const Roster = preload("res://mod/sdk/roster.gd")
+const Build = preload("res://mod/sdk/build.gd")
+const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
+const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
+const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
+const DrinkItem = preload("res://mod/mutations/last_call/bar/drink_item.gd")
+const Wav = preload("res://mod/sdk/fx/wav.gd")
 
 
 func test_moonshine_good_batch_heals_two_up_to_the_cap() -> void:
@@ -36,22 +37,22 @@ func test_moonshine_stamps_once() -> void:
 
 func test_lobby_auto_needs_everyone_on_the_same_version() -> void:
 	var members := [100, 200, 300]
-	var d := Lobby.decide(Lobby.AUTO, "0.2.0", 100, members, {200: "0.2.0"})
-	ok(not d.items, "300 hasn't said hello")
+	var d := Roster.decide(Roster.AUTO, "0.2.0", 100, members, {200: "0.2.0"})
+	ok(not d.everyone, "300 hasn't said hello")
 	eq(d.missing, [300], "missing")
-	d = Lobby.decide(Lobby.AUTO, "0.2.0", 100, members, {200: "0.2.0", 300: "0.1.0"})
-	ok(not d.items, "version mismatch")
+	d = Roster.decide(Roster.AUTO, "0.2.0", 100, members, {200: "0.2.0", 300: "0.1.0"})
+	ok(not d.everyone, "version mismatch")
 	eq(d.mismatched, [300], "mismatched")
-	d = Lobby.decide(Lobby.AUTO, "0.2.0", 100, members, {200: "0.2.0", 300: "0.2.0"})
-	ok(d.items, "everyone has it")
-	ok(Lobby.decide(Lobby.AUTO, "0.2.0", 100, [100], {}).items, "host alone")
+	d = Roster.decide(Roster.AUTO, "0.2.0", 100, members, {200: "0.2.0", 300: "0.2.0"})
+	ok(d.everyone, "everyone has it")
+	ok(Roster.decide(Roster.AUTO, "0.2.0", 100, [100], {}).everyone, "host alone")
 
 
 func test_lobby_modes_and_bots() -> void:
-	ok(Lobby.decide(Lobby.ON, "1", 1, [1, 2], {}).items, "forced on")
-	eq(Lobby.decide(Lobby.ON, "1", 1, [1, 2], {}).missing, [2], "forced on still reports who's missing")
-	ok(not Lobby.decide(Lobby.OFF, "1", 1, [1], {}, true).items, "off beats bots")
-	ok(Lobby.decide(Lobby.AUTO, "1", 1234, [], {}, true).items, "bot match")
+	ok(Roster.decide(Roster.ON, "1", 1, [1, 2], {}).everyone, "forced on")
+	eq(Roster.decide(Roster.ON, "1", 1, [1, 2], {}).missing, [2], "forced on still reports who's missing")
+	ok(not Roster.decide(Roster.OFF, "1", 1, [1], {}, true).everyone, "off beats bots")
+	ok(Roster.decide(Roster.AUTO, "1", 1234, [], {}, true).everyone, "bot match")
 
 
 func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
@@ -77,9 +78,10 @@ func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
 		ok(id < Items.SLOTS, "%s fits in the item counts" % key)
 		eq(Items.key_of(id), key, "key_of %d" % id)
 		ok(Rules.INFO.has(key), "%s has a drink rule" % key)
+		ok(id in Items.POURABLE, "%s can be poured out" % key)
 		ok(Items.ITEM_HELP.has(key), "%s has menu help" % key)
 	eq(Items.CATALOG.size(), Items.ORDER.size(), "every item is in ORDER")
-	ok(not Items.is_ours(5), "beer isn't ours")
+	eq(Items.key_of(5), "", "beer isn't ours")
 
 
 func test_round_on_the_house_heals_one_up_to_the_cap() -> void:
@@ -185,20 +187,20 @@ func test_adrenaline_needs_something_it_can_take() -> void:
 	invalid.resize(Items.SLOTS)
 	invalid.fill(false)
 	invalid[Items.LIQUID_COURAGE] = true
-	ok(not Items.can_steal([], invalid), "nothing on the table")
-	ok(not Items.can_steal([Items.LIQUID_COURAGE, 8], invalid), "only a flask we can't use and adrenaline")
-	ok(Items.can_steal([Items.LIQUID_COURAGE, 5], invalid), "a beer")
+	ok(not GameItems.can_steal([], invalid), "nothing on the table")
+	ok(not GameItems.can_steal([Items.LIQUID_COURAGE, 8], invalid), "only a flask we can't use and adrenaline")
+	ok(GameItems.can_steal([Items.LIQUID_COURAGE, 5], invalid), "a beer")
 
 
 func test_only_items_everyone_installed_are_shared() -> void:
-	eq(Lobby.shared_items(["a", "b"], {}), ["a", "b"], "nobody else")
-	eq(Lobby.shared_items(["a", "b"], {200: ["b", "a"], 300: ["b"]}), ["b"], "one is missing an item")
-	eq(Lobby.shared_items(["a"], {200: []}), [], "one has none")
+	eq(Roster.shared(["a", "b"], {}), ["a", "b"], "nobody else")
+	eq(Roster.shared(["a", "b"], {200: ["b", "a"], 300: ["b"]}), ["b"], "one is missing an item")
+	eq(Roster.shared(["a"], {200: []}), [], "one has none")
 
 
 func test_same_version_different_build_keeps_items_off() -> void:
-	var d := Lobby.decide(Lobby.AUTO, "0.4.0 (aaaa)", 100, [100, 200], {200: "0.4.0 (bbbb)"})
-	ok(not d.items, "off")
+	var d := Roster.decide(Roster.AUTO, "0.4.0 (aaaa)", 100, [100, 200], {200: "0.4.0 (bbbb)"})
+	ok(not d.everyone, "off")
 	eq(d.mismatched, [200], "says who")
 
 

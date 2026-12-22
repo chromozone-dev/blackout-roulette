@@ -1,7 +1,7 @@
 # Blackout Roulette: notes for agents
 
 Buckshot Roulette multiplayer mod made of "mutations" the host switches on: Last Call (the drinking game) and
-Double Barrel. Read README.md and docs/development.md first.
+Double Barrel. Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
   Scripts must parse on 4.1.1: no `type_string`, no 4.2+ APIs. `tools/test.ps1` runs on 4.1.1.
@@ -13,24 +13,26 @@ Double Barrel. Read README.md and docs/development.md first.
   `_ready` implicitly, so don't override `_ready` in hooks.
 - **Typing:** game nodes are untyped variables (`var p = ...`); calling game methods on a
   `Node`-typed variable fails to parse. Mod scripts are typed with the preloaded consts.
-- **Authority:** only the host referees (`table.is_host()`); clients display what the host sends
-  (packet category `BlackoutRoulette`, aliases `hello`, `call`, `items`). Clients send `ack`
-  (build, item keys, steam id) to the host; the host turns items on via `core/lobby.gd`. A build
-  is the version plus a hash of the mod's files (`core/build.gd`), so any two different builds
-  keep items off, even with the same VERSION. Bot mode is host
-  + no network, items on.
-- **Mutations:** `core/mutations.gd`; ask `mod.has_mutation(id)` / `mod.double_barrel()`. Each must work without the
-  others: Last Call off means no referee, tab or new items. Settled in `before_round()`, before the game rolls the first
-  round's charges; never read `settings.mutations` in a match (someone may lack the mod). New one: catalog entry, docs/mutations.md.
-- **Double Barrel:** `core/barrels.gd` (protocol), `core/barrel_tracker.gd` (odds), `game/barrel_hud.gd`,
-  `game/shotgun/double_barrel_gun.gd`. Gun space: +Y muzzle, +Z up, +X right, middle X 0.055, saw line Y 3.94, muzzle Y 6.86.
-  `game/shotgun/table_reload.gd`: the reload on the table; its shells stay unmarked (no leaks). `HINGE`/`OPEN_ANGLE` are set so a
+- **Architecture:** `sdk/` (the kit) ← `modes/<mode>/` (gamemodes) and `mutations/<mutation>/` (with one adapter per
+  gamemode in `<mode>/adapter.gd`), listed in `catalog.gd`. Never branch on a mode or mutation id: what differs goes in an
+  adapter, and mutations learn about each other only through what `annotate()` adds to events. `sdk/` and `ui/` name no mode or
+  mutation (`tests/test_sdk.gd` checks). Hooks stay a few lines: report to the gamemode, apply its answer.
+- **Authority:** only the host decides (`session.is_host()`); clients show what it sends (packet category `BlackoutRoulette`:
+  `ack` client to host; `state` and `mutation` host to all; `sdk/session.gd`). A build is the version plus a hash of the mod's
+  files (`sdk/build.gd`), so any two different builds keep off what everyone needs, even with the same VERSION. Bot mode is
+  host + no network, so packets are covered only by `tests/test_network.gd`: extend it when they change.
+- **Mutations:** ask `session.has(id)`; each must work without the others: Last Call off means no referee, tab or new items.
+  Settled in `session.before_round()`, before the game rolls the first round's charges; never read `settings.mutations` in a
+  match (someone may lack the mod). New one: docs/sdk.md, docs/mutations.md.
+- **Double Barrel** (`mutations/double_barrel/`): `buckshot/barrels.gd` (protocol), `buckshot/barrel_tracker.gd` (odds),
+  `buckshot/barrel_hud.gd`, `gun/double_barrel_gun.gd`. Gun space: +Y muzzle, +Z up, +X right, middle X 0.055, saw line Y 3.94, muzzle Y 6.86.
+  `gun/table_reload.gd`: the reload on the table; its shells stay unmarked (no leaks). `HINGE`/`OPEN_ANGLE` are set so a
   shell clears the receiver (unit-tested). Both barrels kick harder through per-player copies of the recoil (`BOTH_KICK`).
   Animation libraries are shared between players: give each player a copy before changing one.
   The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
-- **Items:** catalog in `core/items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
-  Liquid Courage 11; Round on the House 12). `game/items/drink_item.gd` builds any drinkable item
+- **Items** (`mutations/last_call/bar/`): catalog in `items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
+  Liquid Courage 11; Round on the House 12). `drink_item.gd` builds any drinkable item
   from the beer (`SPECS`: model, liquid colours); new ids need `Items.SLOTS` raised, which the
   game-state hook uses to widen `global_item_count_on_table_by_id` (the game's only fixed
   11-entry per-id array); the installer appends the item resource and resizes the player arrays.
@@ -38,10 +40,10 @@ Double Barrel. Read README.md and docs/development.md first.
   first-person props are lit only by `light_mask backlight_beer`, so keep it on while visible.
   The host stamps hidden outcomes on the game's own packets in the packet-manager hook
   (`send_p2p_packet` and `PipeData` share the same dict): the Moonshine roll on "interact with
-  item", Liquid Courage's save on "shoot user" (`core/courage.gd`; damage 0 in the shotgun hook).
-  Effects run in the item hook's `_drink` on every machine. New item: catalog entry, `SPECS`,
+  item", Liquid Courage's save on "shoot user" (`courage.gd`; damage 0 in `before_shot`).
+  Effects run in `bar_adapter.gd`'s `play_item` on every machine. New item: catalog entry, `SPECS`,
   a model and sounds in assets/src, a rule, the effect, the referee, tests, docs.
-- **Liquids:** `game/fx/liquid.gd` + `core/liquid_math.gd` (unit-tested). Tune look and feel in
+- **Liquids:** `sdk/fx/liquid.gd` + `liquid_math.gd` (unit-tested). Tune look and feel in
   `./tools/liquid-lab.ps1`, which copies the game's grading: ACES clipped at white 1.0,
   brightness 1.49, contrast 0.85, **saturation 0.3**, no ambient light, 8-level posterize (read
   with `--blackout-dump-env`). Colours that look right in Blender wash out to white in game;
@@ -51,20 +53,21 @@ Double Barrel. Read README.md and docs/development.md first.
   `LIQUID_CANDIDATES`). `-Flags no-liquid` turns the shader off to compare performance.
   Pass `source_color` uniforms as `Color`, never `Vector3`: a Vector3 skips the sRGB-to-linear
   conversion and renders far too light (this was most of the milky-white Moonshine).
-- **Pouring drinks out (X):** `core/pour.gd`. The client marks the game's "interact with item
-  request", the host marks its answer (`begin_pour`/`stamp_item_packet`), and the item hook then
-  skips the effect and points `active_id` at 100 + id for the animation (`game/items/pour_anim.gd`,
+- **Pouring drinks out (X):** `sdk/gun/discard.gd` (which items: an adapter's `discardable()`). The client marks the game's "interact with item
+  request", the host marks its answer (`GunMode.begin_request`/`stamp`), and the item hook then
+  skips the effect and points `active_id` at 100 + id for the animation (`bar/pour_anim.gd`,
   built from the use animation; sounds `<model>_pour.wav`). Any new drink belongs in `POURABLE`
   and needs `pour`/`neck` in `SPECS`. Test with `-Flags pour -Screenshots 1` (your seat goes first
   and presses X).
 - **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
   averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1. After changing what a rule costs or adding one, run
   `./tools/balance.ps1` and update the table in docs/rules.md.
-- **Rules menu (F1):** `game/rules_menu.gd`. In the lobby it edits `settings` (saved as
-  overrides on the preset via `Rules.overrides_between`); in a match it shows the host's rules,
-  sent in `hello`. New rules: add to `Rules.ORDER`, `INFO`, `standard()`, the referee, a test,
+- **Rules menu (F1):** `ui/rules_menu.gd` on `ui/terminal.gd` (the look), with Last Call's page in
+  `last_call/rules_page.gd`. In the lobby it edits `settings` (saved as
+  overrides on the preset via the rulebook's `overrides_between`); in a match it shows the host's rules,
+  from its `state`. New rules: add to `ORDER`, `INFO`, `standard()` in `last_call/buckshot/rulebook.gd`, the referee, a test,
   and docs/rules.md; the menu picks them up. `-Flags rules-menu` screenshots the lobby
-  and both views. The way in from the lobby is `game/lobby_row.gd`, a row inside the game's own menu so its CRT effect covers it.
+  and both views. The way in from the lobby is `ui/lobby_row.gd`, a row inside the game's own menu so its CRT effect covers it.
   It's drawn as one more screen of the lobby's terminal (copy CUSTOMIZE MATCH SETTINGS: green, outlined boxes, no
   scrolling; drink calls come in pages). In the lobby it sits on canvas layer 1, under the game's `vhs` layers so their effect
   covers it, and hides the game's menu while open; on layer 0 the lobby gets the clicks. In a match it's on layer 95.
@@ -90,4 +93,5 @@ Double Barrel. Read README.md and docs/development.md first.
   (`.tools/sandbox/test/appdata/Godot/app_userdata/Buckshot Roulette/screenshots`). The game renders at 960x540.
   `-NewItems` fills the briefcase with our items only and screenshots each drink (and table loads).
   Bot timing isn't deterministic even with `-Seed`.
-- `mod/core/` stays free of game nodes so it remains unit-testable.
+- Rules, odds and protocol (referee, rulebook, trackers, barrels, courage, moonshine, discard, roster) stay free of game nodes so
+  they remain unit-testable.

@@ -9,7 +9,7 @@
 #                                                    unattended test match; prints the mod log
 #   -NewItems                                        testing: the briefcase only holds our items (Moonshine,
 #                                                    Liquid Courage, Round on the House) and autoplay uses them
-#   -Flags new-items=round_on_the_house              the same with only the items named (keys in core/items.gd)
+#   -Flags new-items=round_on_the_house              the same with only the items named (keys in last_call/bar/items.gd)
 #   -Flags no-liquid,liquid-swatches                 any other --blackout-* testing flags
 #   -Sandbox a                                       play in a copy of the game under .tools/sandbox/a, with its
 #                                                    own mod install, settings and logs: your real install and a

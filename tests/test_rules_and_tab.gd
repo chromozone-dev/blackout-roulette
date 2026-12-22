@@ -1,13 +1,13 @@
 extends "res://tests/test_case.gd"
 
-const Rules = preload("res://mod/core/rules.gd")
-const Tab = preload("res://mod/core/tab.gd")
-const Drinks = preload("res://mod/core/drinks.gd")
+const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
+const Tab = preload("res://mod/mutations/last_call/tab.gd")
+const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
 
 
 func test_every_rule_has_info_and_a_config_in_every_preset() -> void:
 	for p in Rules.PRESETS:
-		var cfg := Rules.preset(p)
+		var cfg := Rules.new().preset(p)
 		for id in Rules.ORDER:
 			ok(Rules.INFO.has(id), "info for " + id)
 			ok(cfg.has(id), "%s has %s" % [p, id])
@@ -36,7 +36,7 @@ func test_casual_has_no_chugs_or_shots() -> void:
 
 
 func test_overrides_apply_and_junk_is_ignored() -> void:
-	var r := Rules.build("standard", {
+	var r := Rules.new().build("standard", {
 		"flatline": {"kind": "chug"},
 		"last_rites": {"enabled": true, "count": 2},
 		"hubris": {"kind": "beer bong", "count": 0},

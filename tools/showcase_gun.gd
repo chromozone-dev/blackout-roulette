@@ -6,10 +6,10 @@ extends Node3D
 
 signal changed
 
-const Gun = preload("res://mod/game/shotgun/double_barrel_gun.gd")
-const Barrels = preload("res://mod/core/barrels.gd")
-const Wav = preload("res://mod/game/fx/wav.gd")
-const GunSounds = preload("res://mod/game/shotgun/gun_sounds.gd")
+const Gun = preload("res://mod/mutations/double_barrel/gun/double_barrel_gun.gd")
+const Barrels = preload("res://mod/mutations/double_barrel/buckshot/barrels.gd")
+const Wav = preload("res://mod/sdk/fx/wav.gd")
+const GunSounds = preload("res://mod/mutations/double_barrel/gun/gun_sounds.gd")
 
 const GAME_AUDIO := "res://multiplayer/audio/main audio/"
 const FOLEY := "mp_third person user shotgun foley forward.ogg"

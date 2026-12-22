@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 
-const ShellTracker = preload("res://mod/core/shell_tracker.gd")
+const ShellTracker = preload("res://mod/sdk/gun/shell_tracker.gd")
 
 
 func test_odds_come_from_the_announced_counts() -> void:

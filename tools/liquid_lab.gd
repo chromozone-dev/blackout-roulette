@@ -1,4 +1,4 @@
-## Liquid lab: renders a container with the mod's sloshing liquid (mod/game/fx/liquid.gd) close
+## Liquid lab: renders a container with the mod's sloshing liquid (mod/sdk/fx/liquid.gd) close
 ## up, outside the game, so the look and the feel can be tuned fast. Run with ./tools/liquid-lab.ps1.
 ## Writes frames to .tools/liquid_lab/<scenario>_NNN.png.
 ##
@@ -12,7 +12,7 @@
 ## not in Blender.
 extends SceneTree
 
-const Liquid = preload("res://mod/game/fx/liquid.gd")
+const Liquid = preload("res://mod/sdk/fx/liquid.gd")
 
 const FPS := 30.0
 const LIQUID_SWATCHES := [

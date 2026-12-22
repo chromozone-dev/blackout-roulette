@@ -6,7 +6,7 @@ usage (tools/build-assets.ps1 runs this):
 A side-by-side coach gun with exposed hammers. It's modelled in the space of the game's own
 shotgun, so everything that touches that one fits this one: Y runs to the muzzle, Z is up, X is
 right, the gun's middle is X 0.055, the saw cuts at Y 3.94 and the muzzle is at Y 6.86. The mod
-(game/shotgun/double_barrel_gun.gd) reads these objects by name:
+(mod/mutations/double_barrel/gun/double_barrel_gun.gd) reads these objects by name:
 
   stock    stock, receiver, hammers, triggers: stays put
   barrels  both barrels up to the saw line, with the fore-end: hinges open at HINGE

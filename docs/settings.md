@@ -13,19 +13,27 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 {
   "mutations": ["last_call", "double_barrel"],
   "recommended_settings": true,
-  "preset": "standard",
-  "brave_blank_threshold": 0.5,
   "items": "auto",
-  "disabled_items": ["round_on_the_house"],
-  "rules": {
-    "flatline": { "kind": "chug" },
-    "last_rites": { "enabled": true, "count": 2 }
+  "last_call": {
+    "preset": "standard",
+    "disabled_items": ["round_on_the_house"],
+    "buckshot": {
+      "brave_blank_threshold": 0.5,
+      "rules": {
+        "flatline": { "kind": "chug" },
+        "last_rites": { "enabled": true, "count": 2 }
+      }
+    }
   }
 }
 ```
 
 `mutations` lists the ones that are on (`[]` for none). `recommended_settings` lets them fill in match
 settings you left on random.
+
+A mutation's own settings are under its name, and what only applies to one gamemode is under that
+(`buckshot`). Files from 0.5 and older, with everything at the top, still work: they're rewritten the
+next time you change something.
 
 `preset` is `casual`, `standard`, `degenerate` or `sober`. `rules` overrides single rules:
 `enabled`, `kind` (`sip`, `shot`, `chug`, `finish`, `water`) and `count`. Rule ids are in
