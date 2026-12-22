@@ -40,6 +40,8 @@ func _ready() -> void:
 				n.defaultOption_windowed = true
 	if args.has("mutations"): # --blackout-mutations=last_call,double_barrel (not saved)
 		mod.settings.mutations = Catalog.clean(Array(String(str(args.mutations)).split(",")))
+	if Catalog.MODES.has(str(args.get("mode", ""))): # --blackout-mode=russian_roulette (not saved)
+		mod.settings.mode = str(args.mode)
 	if args.has("screenshots"):
 		_cards_left = 8 if args.screenshots is bool else int(args.screenshots)
 		mod.hud.card_shown.connect(_on_card)
@@ -231,6 +233,12 @@ func _preview_rules_menu() -> void:
 			await _click(next[0], "rules_hover")
 		mod.log_line("a click turned the page=%s" % (menu.page_number == 1))
 		await screenshot("rules_page2")
+		menu.toggle_mutation("double_barrel")
+		await screenshot("rules_double")
+		menu.step_mode(1)
+		await screenshot("rules_next_mode")
+		menu.step_mode(-1)
+		menu.toggle_mutation("double_barrel")
 		await _click(menu.return_button)
 		mod.log_line("a click on RETURN closed the rules=%s" % not menu.is_open())
 		await screenshot("lobby_after")

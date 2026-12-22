@@ -36,6 +36,11 @@ func prepare() -> void:
 	await adapter.prepare()
 
 
+func retire() -> void:
+	if is_instance_valid(_view):
+		_view.queue_free()
+
+
 func report() -> Dictionary:
 	return adapter.report()
 

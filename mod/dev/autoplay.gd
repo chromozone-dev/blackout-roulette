@@ -64,7 +64,8 @@ func _process(_delta: float) -> void:
 
 ## Last Call's drinks and Double Barrel's choice, to play them like a player would.
 func bar():
-	return mod.session.mutation("last_call").adapter
+	var m = mod.session.mutation("last_call")
+	return m.adapter if m != null else null
 
 
 func barrels():
@@ -95,7 +96,7 @@ func _take_turn(p) -> void:
 	if table.current_turn_socket() != s or not p.has_turn:
 		_acting = false
 		return
-	if mod.args.has("gun"):
+	if mod.args.has("gun") and mod.session.has("double_barrel"):
 		await _show_the_gun(p)
 		_acting = false
 		return
@@ -124,7 +125,7 @@ func _use_item(p) -> bool:
 			choices = ours
 	var node = choices[rng.randi_range(0, choices.size() - 1)]
 	var id := int(node.get_child(1).item_id)
-	if id in bar().discardable() and rng.randf() < (0.7 if mod.args.has("pour") else 0.12):
+	if bar() != null and id in bar().discardable() and rng.randf() < (0.7 if mod.args.has("pour") else 0.12):
 		if mod.args.has("pour") and p.is_active:
 			await _pour_like_a_player(p, node)
 		else:
@@ -210,9 +211,20 @@ func _item_makes_sense(s: int, id: int) -> bool:
 		1: return not gs.MAIN_barrel_sawed_off
 		3: return _random_other(s) >= 0
 		8: return _stealable_from_others(s) != null
+		9: return _would_invert(s)
 		10: return table.sockets().size() > 2
-		11: return not bar().courage.has(s)
+		11: return not _brave(s)
 	return true
+
+
+## If it can only be yourself you shoot, you don't turn a likely blank into a live.
+func _would_invert(s: int) -> bool:
+	var shells: Array = mod.session.mode.shell_queue()
+	return mod.session.mode.targets(s, table.sockets()) != [s] or shells.count("live") * 2 > shells.size()
+
+
+func _brave(s: int) -> bool:
+	return bar() != null and bar().courage.has(s)
 
 
 func _shoot(p) -> void:
@@ -221,8 +233,9 @@ func _shoot(p) -> void:
 	for q in table.all_props():
 		if int(q.health_current) > 0:
 			alive.append(int(q.socket_number))
-	var self_chance := 0.9 if bar().courage.has(s) else 0.4 # brave bots test Liquid Courage
-	var target := s if rng.randf() < self_chance else int(alive[rng.randi_range(0, alive.size() - 1)])
+	alive = mod.session.mode.targets(s, alive)
+	var self_chance := 0.9 if _brave(s) else 0.4 # brave bots test Liquid Courage
+	var target := s if s in alive and rng.randf() < self_chance else int(alive[rng.randi_range(0, alive.size() - 1)])
 	mod.log_line("autoplay: %s shoots %s" % [table.name_of(s), table.name_of(target)])
 	table.packets().PipeData({
 		"packet category": "MP_PacketVerification",
@@ -277,7 +290,8 @@ func _stealable_from_others(s: int):
 		if int(q.socket_number) == s:
 			continue
 		for node in q.user_inventory_instance_array:
-			if node != null and is_instance_valid(node) and int(node.get_child(1).item_id) in STEALABLE:
+			if node != null and is_instance_valid(node) and int(node.get_child(1).item_id) in STEALABLE \
+					and (int(node.get_child(1).item_id) != 9 or _would_invert(s)):
 				return node
 	return null
 

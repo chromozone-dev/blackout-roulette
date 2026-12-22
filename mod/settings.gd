@@ -3,6 +3,7 @@
 ## defaults the first time the game runs with the mod. Only the host's file matters.
 ##
 ##   {
+##     "mode": "buckshot",               the gamemode (catalog.gd)
 ##     "mutations": ["last_call"],       what changes the game (catalog.gd)
 ##     "recommended_settings": true,     fill in the match settings that suit them
 ##     "items": "auto",                  new items: auto (only if everyone has the mod) | on | off
@@ -15,6 +16,7 @@ const Catalog = preload("catalog.gd")
 
 const PATH := "user://blackout_roulette.json"
 
+var mode := Catalog.DEFAULT_MODE
 var mutations: Array = Catalog.defaults()
 var recommended_settings := true
 var items := Roster.AUTO
@@ -44,6 +46,8 @@ static func load_or_create():
 
 ## Anything missing or odd keeps its default.
 func read(data: Dictionary) -> void:
+	if data.get("mode", null) is String and Catalog.MODES.has(data.mode):
+		mode = data.mode
 	if data.get("mutations", null) is Array:
 		mutations = Catalog.clean(data.mutations)
 	if data.get("recommended_settings", null) is bool:
@@ -56,7 +60,7 @@ func read(data: Dictionary) -> void:
 
 
 func write() -> Dictionary:
-	var data := {"mutations": mutations, "recommended_settings": recommended_settings, "items": items}
+	var data := {"mode": mode, "mutations": mutations, "recommended_settings": recommended_settings, "items": items}
 	for id in options:
 		data[id] = options[id].write()
 	return data

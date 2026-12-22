@@ -18,7 +18,7 @@ var _round := -1
 # --- Setting up ----------------------------------------------------------------------------------------
 
 func tune(customization: Dictionary, recommended: bool) -> Dictionary:
-	return fill_settings(customization, playing().map(func(a): return a.needs()), recommended)
+	return fill_settings(customization, [needs()] + playing().map(func(a): return a.needs()), recommended)
 
 
 ## The game's match customization with these needs (gun_adapter.gd) filled in, as a copy. -1 is the
@@ -51,6 +51,17 @@ func shape_load(game_state) -> void:
 		return
 	for a in playing():
 		a.shape_load(game_state.MAIN_active_sequence_dict, game_state.MAIN_active_sequence_dict_send)
+
+
+## Who this player may shoot.
+func targets(_shooter: int, alive: Array) -> Array:
+	return alive
+
+
+## Host: a turn is about to end. `passing`: the next player is up, or else the same one again.
+## `empty`: time for a new load. Returns both as they should be.
+func turn_over(_from: int, passing: bool, empty: bool) -> Dictionary:
+	return {"passing": passing, "empty": empty}
 
 
 ## The odds, as players can work them out, for a mutation that needs them.
@@ -170,6 +181,11 @@ func shot_fired(shooter: int, target: int, shell: String, damage: int, packet: D
 	for a in playing():
 		a.before_shot(shot)
 	return shot
+
+
+## A player's hands: "pick up", "shoot", "drop".
+func gun_moved(_props, _what: String) -> void:
+	pass
 
 
 func shot_landed(shot: Dictionary) -> void:

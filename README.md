@@ -1,11 +1,13 @@
 # Blackout Roulette
 
-**Mutations** for **Buckshot Roulette** multiplayer (v2.2.0.6): switch on any mix of them with
+**Mutations** and **gamemodes** for **Buckshot Roulette** multiplayer (v2.2.0.6). Pick them with
 **F1** in the lobby.
 
 - **Last Call** (on by default): the drinking game.
 - **Double Barrel**: a side-by-side with two shells, one live and one blank. You pick the barrel.
   Fast rounds. Works with or without the drinking. Every player needs the mod.
+- **Russian Roulette** (a gamemode of its own): a revolver, one round, six chambers. You can only
+  shoot yourself. Every player needs the mod. No drinking or Double Barrel in it yet.
 
 ## Last Call
 
@@ -36,6 +38,16 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 
 More in [docs/mutations.md](docs/mutations.md).
 
+## Russian Roulette
+
+- **One live round,** loaded and spun in front of everyone. On your turn, put it to your own head
+  and pull.
+- **A click** passes it on. **A bang** costs a charge, and it's loaded and spun again.
+- **Last one alive** wins the round. Stalling won't save you: run out of time and the turn comes
+  back to you.
+
+More in [docs/gamemodes.md](docs/gamemodes.md).
+
 ## Install (every player)
 
 Windows, Buckshot Roulette on Steam. Download the latest `BlackoutRoulette-<version>.zip`,
@@ -43,11 +55,12 @@ close the game, extract the zip (right-click, Extract All) and double-click **In
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A card names the mutations and the host's rules when a
-match starts. Everyone needs the same zip for Double Barrel and the new items; press **F1** in
+match starts. Everyone needs the same zip for Russian Roulette, Double Barrel and the new items; press **F1** in
 the lobby to see your version.
 
 ## More
 
+- [docs/gamemodes.md](docs/gamemodes.md): how each gamemode plays
 - [docs/mutations.md](docs/mutations.md): what each mutation changes
 - [docs/rules.md](docs/rules.md): every rule and what each preset does
 - [docs/settings.md](docs/settings.md): the host's settings file

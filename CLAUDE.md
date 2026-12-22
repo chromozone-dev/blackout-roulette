@@ -1,7 +1,7 @@
 # Blackout Roulette: notes for agents
 
-Buckshot Roulette multiplayer mod made of "mutations" the host switches on: Last Call (the drinking game) and
-Double Barrel. Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
+Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette) and "mutations" switched on
+on top: Last Call (the drinking game) and Double Barrel (both Buckshot only so far). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
   Scripts must parse on 4.1.1: no `type_string`, no 4.2+ APIs. `tools/test.ps1` runs on 4.1.1.
@@ -31,8 +31,15 @@ Double Barrel. Read README.md, docs/development.md and docs/sdk.md (the architec
   Animation libraries are shared between players: change them only through `sdk/fx/own_library.gd`.
   The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
-- **Revolver** (`modes/russian_roulette/gun/`; the mode itself isn't written or in `catalog.gd` yet): `revolver.gd` (parts, moves),
-  `revolver_sounds.gd`. Muzzle -Z, up +Y; each part's origin is its pivot. Its texture is
+- **Russian Roulette** (`modes/russian_roulette/`): `cylinder.gd` (rules, pure) is the game's own shell list: six chambers, "blank" is an
+  empty one, so items and packets work unchanged. `mode.gd` changes the target (always yourself), whose turn is next and when to load.
+  `gun/looks.gd` takes the shotgun off every render layer (the game still shows and hides it) and hangs revolvers from it: `held.gd` per
+  player, `table_gun.gd` for the load. Test: `-Flags "mode=russian_roulette,mutations=none"`; add `gun` for pictures, but that deals
+  only shotgun tools, so no items turn up. While lying there the shotgun's own space has -X up, and it turns to face each player.
+  Plate top is world Y 0.49: for the load the gun is held `NEARER` the camera and smaller, which looks the same but clears the table and
+  the tray's box. The clamps are hidden, the pointer's collider is resized (`table_gun.gd`). The game's hand is shaped for the thin fore-end, so other players'
+  guns get a `slimmed` grip and their index finger is moved `on_trigger` (`held.gd`).
+- **Revolver** (`modes/russian_roulette/gun/`): `revolver.gd` (parts, moves), `revolver_sounds.gd`. Muzzle -Z, up +Y; each part's origin is its pivot. Its texture is
   baked in Blender (`assets/src/revolver_model.py`). Both guns share `sdk/fx/model.gd` and `sdk/fx/sound_layers.gd`, which layers the
   game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
   Guns in the showcase extend `tools/showcase_exhibit.gd`.

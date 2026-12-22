@@ -5,6 +5,9 @@
 ## heard them. The host answers every change with the whole picture ("state"): what's in play and what
 ## each mutation shares. Mutations send anything else through send().
 ##
+## Which gamemode is the host's word too. A client starts out with the usual one and changes over when
+## the host's says otherwise.
+##
 ## Knows no gamemode or mutation by name. Added under the match's scene (mp_main).
 extends Node
 
@@ -31,6 +34,9 @@ var started := false  # the first load is in
 var open := false     # the host's decisions are final and known here
 var everyone_has_mod := false # host: as far as it has heard
 
+var _modes := {}      # gamemode id -> script
+var _mutation_scripts := {}
+var _refused := ""    # host: the title of the gamemode that couldn't be played
 var _settled := false # host: what's in play won't change any more
 var _missing: Array = [] # host: steam ids without the same mod
 var _acks := {}       # host: steam id -> {build, reports: {mutation id: report()}}
@@ -39,8 +45,8 @@ var _heard := false   # client: the host runs the mod
 var _own_customization := {} # host: the match customization before tune()
 
 
-## `mode_script`: from catalog.gd, as are `mutation_scripts` ({id: script}).
-func setup(the_mod, mode_script: GDScript, mutation_scripts: Dictionary) -> void:
+## `modes` and `mutation_scripts`: from catalog.gd, {id: script}. The first mode is the one to fall back on.
+func setup(the_mod, mode_id: String, modes: Dictionary, mutation_scripts: Dictionary) -> void:
 	name = "blackout roulette"
 	mod = the_mod
 	table = mod.table
@@ -50,10 +56,16 @@ func setup(the_mod, mode_script: GDScript, mutation_scripts: Dictionary) -> void
 	rng = mod.rng
 	args = mod.args
 	base_dir = mod.base_dir
-	mode = mode_script.new()
+	_modes = modes
+	_mutation_scripts = mutation_scripts
+	_make(mode_id)
+
+
+func _make(mode_id: String) -> void:
+	mode = _modes[mode_id].new()
 	mode.session = self
-	for id in mutation_scripts:
-		var m = mutation_scripts[id].new()
+	for id in _mutation_scripts:
+		var m = _mutation_scripts[id].new()
 		var adapter_script = m.ADAPTERS.get(mode.INFO.id)
 		if adapter_script == null: # it doesn't work with this gamemode
 			continue
@@ -68,23 +80,54 @@ func setup(the_mod, mode_script: GDScript, mutation_scripts: Dictionary) -> void
 
 
 func _ready() -> void:
-	for m in mutations:
-		await m.prepare()
-	prepared = true
+	if not await _get_ready():
+		return
 	if is_host():
 		update()
 	else:
 		_ack_until_heard()
 
 
+## False if the gamemode changed meanwhile: whoever changed it sees to the rest.
+func _get_ready() -> bool:
+	var now = mode
+	mode.enter()
+	for m in mutations:
+		await m.prepare()
+		if mode != now:
+			return false
+	prepared = true
+	return true
+
+
+## Another gamemode, and the mutations again with their adapters for it.
+func change_mode(id: String) -> bool:
+	if mode.INFO.id == id or not _modes.has(id):
+		return false
+	log_line("gamemode: %s" % _modes[id].INFO.title)
+	prepared = false
+	_set_playing([])
+	mode.leave()
+	for m in mutations:
+		m.retire()
+	_let_go()
+	_make(id)
+	return await _get_ready()
+
+
 func _exit_tree() -> void:
 	if not _own_customization.is_empty():
 		table.vars().active_match_customization_dictionary = _own_customization
+	_let_go()
+
+
+func _let_go() -> void:
 	for m in mutations: # they point at each other: let go, or they'd never be freed
 		m.adapter.mode = null
 		m.adapter.mutation = null
 		m.adapter = null
 	mode.adapters.clear()
+	mutations.clear()
 
 
 func _process(delta: float) -> void:
@@ -136,7 +179,7 @@ func playing_ids() -> Array:
 func reports(id: String) -> Dictionary:
 	var out := {}
 	for steam_id in _acks:
-		var r = _acks[steam_id].reports.get(id, {})
+		var r = _acks[steam_id].reports.get(id, {}) if _acks[steam_id].mode == mode.INFO.id else {}
 		out[steam_id] = r if r is Dictionary else {}
 	return out
 
@@ -203,12 +246,15 @@ func in_play(wanted: Array) -> Array:
 func before_round() -> void:
 	if _settled or not is_host():
 		return
-	if mutations.any(func(m): return m.id in settings.mutations and m.INFO.everyone):
+	if mode.INFO.everyone or mutations.any(func(m): return m.id in settings.mutations and m.INFO.everyone):
 		var deadline := Time.get_ticks_msec() + WAIT_FOR_PLAYERS_MSEC
 		while not everyone_has_mod and table.in_match() and Time.get_ticks_msec() < deadline:
 			await get_tree().create_timer(0.1).timeout
 		if not table.in_match():
 			return
+	if mode.INFO.everyone and not everyone_has_mod:
+		_refused = mode.INFO.title
+		await change_mode(_modes.keys()[0])
 	update()
 	_settled = true
 	var custom: Dictionary = table.vars().active_match_customization_dictionary
@@ -280,7 +326,7 @@ func _on_ack(dict: Dictionary, sender: int) -> void:
 	var build := String(dict.get("build", dict.get("version", "?")))
 	if not _acks.has(sender):
 		log_line("%s has Blackout Roulette %s" % [_member_name(sender), build])
-	_acks[sender] = {"build": build, "reports": dict.get("reports", {}) if dict.get("reports", {}) is Dictionary else {}}
+	_acks[sender] = {"build": build, "mode": String(dict.get("mode", "")), "reports": dict.get("reports", {}) if dict.get("reports", {}) is Dictionary else {}}
 	update()
 
 
@@ -289,6 +335,11 @@ func _on_state(dict: Dictionary) -> void:
 	var acked: Array = dict.get("acked", []) if dict.get("acked", []) is Array else []
 	_acked = int(table.steam().STEAM_ID) in acked.map(func(i): return int(i))
 	var ids: Array = dict.get("mutations", []) if dict.get("mutations", []) is Array else []
+	if String(dict.get("mode", mode.INFO.id)) != mode.INFO.id:
+		_acked = false
+		if await change_mode(String(dict.mode)):
+			_ack_until_heard() # what we have for this one; the host answers with its state
+		return
 	_set_playing(mutations.map(func(m): return m.id).filter(func(id): return id in ids))
 	var shared: Dictionary = dict.get("shared", {}) if dict.get("shared", {}) is Dictionary else {}
 	for m in playing():
@@ -304,24 +355,29 @@ func _send_state() -> void:
 	for m in playing():
 		shared[m.id] = m.share()
 	_broadcast("state", {
-		"version": mod.VERSION, "acked": _acks.keys(), "mutations": playing_ids(), "shared": shared, "open": open,
+		"version": mod.VERSION, "mode": mode.INFO.id, "acked": _acks.keys().filter(func(id): return _acks[id].mode == mode.INFO.id), "mutations": playing_ids(), "shared": shared, "open": open,
 	})
 
 
 ## Client: tell the host we're here until it confirms (packets can beat the host's scene load).
 func _ack_until_heard() -> void:
-	var said := {}
-	for m in mutations:
-		said[m.id] = m.report()
+	var now = mode
 	for i in 20:
-		if _acked or not table.in_match():
+		if _acked or mode != now or not table.in_match():
 			return
-		_send(int(table.steam().HOST_ID), "ack", {
-			"version": mod.VERSION, "build": mod.build, "steam_id": int(table.steam().STEAM_ID), "reports": said,
-		}, "client")
+		_ack()
 		await get_tree().create_timer(1.5).timeout
 	if not _acked:
 		log_line("the host never confirmed our ack (it may not have the mod)")
+
+
+func _ack() -> void:
+	var said := {}
+	for m in mutations:
+		said[m.id] = m.report()
+	_send(int(table.steam().HOST_ID), "ack", {
+		"version": mod.VERSION, "build": mod.build, "steam_id": int(table.steam().STEAM_ID), "mode": mode.INFO.id, "reports": said,
+	}, "client")
 
 
 func _broadcast(alias: String, payload: Dictionary) -> void:
@@ -352,20 +408,24 @@ func _titles(ids: Array) -> String:
 
 
 func _show_banner() -> void:
-	if playing().is_empty():
+	var own: Array = mode.banner()
+	if playing().is_empty() and own.is_empty():
 		return
 	var top := "BLACKOUT ROULETTE"
-	var lines := []
+	var lines := own.duplicate()
 	for m in playing():
 		var b: Dictionary = m.banner()
 		if b.tag != "":
 			top += " · " + b.tag
 		lines.append_array(b.lines)
-	hud.show_card({"id": "banner", "title": _titles(playing_ids()), "detail": "\n".join([top] + lines)})
+	hud.show_card({"id": "banner", "title": " + ".join(([mode.INFO.title] if not own.is_empty() else []) + playing().map(func(m): return m.INFO.title)), "detail": "\n".join([top] + lines)})
 
 
 ## Host: what isn't in this match and why, or else what the mutations have to say.
 func _show_notes() -> void:
+	if _refused != "":
+		hud.show_note("%s needs everyone to have the same Blackout Roulette (not: %s). Playing %s instead." % [_refused.capitalize(), missing_names(), mode.INFO.title.capitalize()], 10.0)
+		return
 	var left_out: Array = settings.mutations.filter(func(id): return mutation(id) != null and not has(id))
 	if not left_out.is_empty():
 		hud.show_note("%s is off this match: not everyone has the same Blackout Roulette (%s)." % [_titles(left_out).capitalize(), missing_names()], 10.0)

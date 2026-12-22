@@ -101,7 +101,7 @@ func in_lobby() -> bool:
 
 
 func edit_rules() -> void:
-	rules_menu.open_editor(settings, Catalog.DEFAULT_MODE, lobby)
+	rules_menu.open_editor(settings, lobby)
 
 
 func _on_node_added(node: Node) -> void:
@@ -120,7 +120,7 @@ func _on_node_added(node: Node) -> void:
 		_clear_screen()
 		# Before the scene's own scripts are ready: they ask it things as they start.
 		session = Session.new()
-		session.setup(self, Catalog.MODES[Catalog.DEFAULT_MODE], Catalog.MUTATIONS)
+		session.setup(self, settings.mode if table.is_host() else Catalog.DEFAULT_MODE, Catalog.MODES, Catalog.MUTATIONS)
 		node.add_child.call_deferred(session)
 		var guard := TableGuard.new()
 		guard.menu = rules_menu

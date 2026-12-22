@@ -8,7 +8,7 @@ const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
 func _menu(s) -> RulesMenu:
 	var m := RulesMenu.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(m)
-	m.open_editor(s, "buckshot")
+	m.open_editor(s)
 	return m
 
 
@@ -63,6 +63,18 @@ func test_mutations_switch_and_save() -> void:
 	ok(not s.recommended_settings, "recommended settings off")
 	m.toggle_mutation("last_call")
 	ok(_button(m, "BRAVE BLANK", 0) == null and m.left.get_children().all(func(c): return c.is_queued_for_deletion()), "no drinks to set without Last Call")
+	m.free()
+
+
+func test_the_gamemode_is_picked_here() -> void:
+	var s := Settings.new()
+	var m := _menu(s)
+	_button(m, "BUCKSHOT ROULETTE", 1).pressed.emit() # >
+	eq(s.mode, "russian_roulette", "the next one")
+	ok(_button(m, "RUSSIAN ROULETTE", 0) != null, "and says so")
+	ok(_button(m, "DOUBLE BARREL", 0) == null, "without the mutations that aren't for it")
+	_button(m, "RUSSIAN ROULETTE", 1).pressed.emit()
+	eq(s.mode, "buckshot", "and round again")
 	m.free()
 
 

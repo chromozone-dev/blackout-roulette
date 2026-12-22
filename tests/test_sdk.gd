@@ -113,7 +113,7 @@ func session(host := true) -> Session:
 	var mod := FakeMod.new()
 	mod.table.host = host
 	var s := Session.new()
-	s.setup(mod, Buckshot, {"loud": Loud, "strict": Strict, "elsewhere": Elsewhere})
+	s.setup(mod, "buckshot", {"buckshot": Buckshot}, {"loud": Loud, "strict": Strict, "elsewhere": Elsewhere})
 	return s
 
 
@@ -137,11 +137,11 @@ func test_what_needs_everyone_waits_for_everyone() -> void:
 	var s := session()
 	s.update()
 	eq(s.playing_ids(), ["loud"], "player 2 hasn't said they have the mod")
-	s.receive({"packet alias": "ack", "steam_id": 2, "build": "1 (b)"}, 2)
+	s.receive({"packet alias": "ack", "mode": "buckshot", "steam_id": 2, "build": "1 (b)"}, 2)
 	eq(s.playing_ids(), ["loud"], "or has another build")
-	s.receive({"packet alias": "ack", "steam_id": 2, "build": "1 (a)"}, 3)
+	s.receive({"packet alias": "ack", "mode": "buckshot", "steam_id": 2, "build": "1 (a)"}, 3)
 	eq(s.playing_ids(), ["loud"], "someone else can't say it for them")
-	s.receive({"packet alias": "ack", "steam_id": 2, "build": "1 (a)", "reports": {"strict": {"ok": 1}}}, 2)
+	s.receive({"packet alias": "ack", "mode": "buckshot", "steam_id": 2, "build": "1 (a)", "reports": {"strict": {"ok": 1}}}, 2)
 	eq(s.playing_ids(), ["loud", "strict"], "now they have")
 	eq(s.reports("strict"), {2: {"ok": 1}}, "and what they reported is there")
 	eq(heard(s), ["enter"], "entered once")

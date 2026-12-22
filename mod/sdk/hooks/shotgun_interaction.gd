@@ -10,11 +10,39 @@ var shell_cause := {}
 var _shot_packet := {}
 
 
+func ReceivePacket_PickUpShotgun(packet : Dictionary = {}):
+	var gun = Bridge.gun(self)
+	if gun != null and packet.sent_from_socket == properties.socket_number:
+		gun.gun_moved(properties, "pick up")
+	super(packet)
+
+
+## You're holding it, and can pick who to shoot: not the ones the gamemode rules out.
+func PickupShotgun_FirstPerson():
+	await super()
+	var gun = Bridge.gun(self)
+	if gun == null:
+		return
+	var all: Array = intermediary.instance_handler.instance_property_array
+	var allowed: Array = gun.targets(int(properties.socket_number), all.map(func(p): return int(p.socket_number)))
+	for p in all:
+		if not int(p.socket_number) in allowed:
+			p.hover_pan.Disable()
+
+
+func DropShotgun():
+	var gun = Bridge.gun(self)
+	if gun != null:
+		gun.gun_moved(properties, "drop")
+	await super()
+
+
 ## Every player instance gets every "shoot user" packet; remember what the host put on it.
 func ReceivePacket_Shoot(packet_dictionary : Dictionary = {}):
 	_shot_packet = packet_dictionary
 	var gun = Bridge.gun(self)
 	if gun != null and packet_dictionary.sent_from_socket == properties.socket_number:
+		gun.gun_moved(properties, "shoot")
 		gun.session.dev.gun_shot_snapshots(properties, packet_dictionary)
 	super(packet_dictionary)
 

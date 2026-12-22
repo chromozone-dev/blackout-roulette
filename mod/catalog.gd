@@ -4,8 +4,9 @@ extends RefCounted
 
 const MODES := {
 	"buckshot": preload("modes/buckshot/mode.gd"),
+	"russian_roulette": preload("modes/russian_roulette/mode.gd"),
 }
-const DEFAULT_MODE := "buckshot"
+const DEFAULT_MODE := "buckshot" # and what's played when not everyone has the mod
 
 ## In display order.
 const MUTATIONS := {
@@ -29,6 +30,11 @@ static func clean(ids) -> Array:
 
 static func supports(id: String, mode: String) -> bool:
 	return MUTATIONS[id].ADAPTERS.has(mode)
+
+
+## What a gamemode's recommended match settings fill in, for the menu ("" if nothing).
+static func mode_recommended_text(mode: String) -> String:
+	return MODES[mode].new().needs().get("text", "")
 
 
 ## What a mutation's recommended match settings fill in, for the menu ("" if nothing).

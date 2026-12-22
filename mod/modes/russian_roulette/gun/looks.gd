@@ -1,0 +1,115 @@
+## Puts the revolver in the game's shotgun's place: one on the table (table_gun.gd) and one in every
+## player's hands (held.gd). The shotgun's nodes stay and the game goes on hiding, showing and fading
+## them; they just can't be seen or heard, and the revolver hangs from them.
+extends Node
+
+const OwnLibrary = preload("../../../sdk/fx/own_library.gd")
+const Held = preload("held.gd")
+const TableGun = preload("table_gun.gd")
+
+var session # sdk/session.gd
+
+var _table: TableGun
+var _held := {}  # props instance id -> Held
+var _undo: Array = []
+var _failed := false
+
+
+func _process(_delta: float) -> void:
+	if _failed or not session.table.in_match():
+		return
+	if _table == null:
+		_table = TableGun.new()
+		if not _put(_table, session.table.intermediary().globalparent_shotgun_main) or not _table.settle(self):
+			_fail("the table's shotgun")
+			return
+	for p in session.table.all_props():
+		if p == null or not p.is_node_ready() or _held.has(p.get_instance_id()):
+			continue
+		var h := Held.new()
+		_held[p.get_instance_id()] = h
+		if not _put(h, p.shotgun.localparent_shotgun) or not h.settle(self, p):
+			_fail("%s's shotgun" % p.user_name)
+			return
+
+
+func _put(thing: Node3D, parent: Node3D) -> bool:
+	parent.add_child(thing)
+	forget(thing)
+	return thing.build(session.base_dir)
+
+
+func _fail(what: String) -> void:
+	_failed = true
+	session.log_line("the revolver's looks FAILED on %s (game update?). It plays the same with the game's shotgun." % what)
+	_restore()
+
+
+## Puts the shotgun back.
+func remove() -> void:
+	_restore()
+	queue_free()
+
+
+func _restore() -> void:
+	_undo.reverse()
+	for f in _undo:
+		f.call()
+	_undo.clear()
+
+
+# --- For the two of them ------------------------------------------------------------------------------------
+
+## The game shows and hides its things itself, so this takes them off every layer instead.
+func hide_mesh(node: Node) -> void:
+	if node is GeometryInstance3D and node.layers != 0:
+		change(node, "layers", 0)
+
+
+## Something of ours in the game's scene: it goes when the revolver does.
+func forget(node: Node) -> void:
+	_undo.append(func():
+		if is_instance_valid(node):
+			node.queue_free())
+
+
+func hush(speaker: Node) -> void:
+	change(speaker, "volume_db", -80.0)
+
+
+func change(node: Node, property: String, to) -> void:
+	var was = node.get(property)
+	node.set(property, to)
+	_undo.append(func():
+		if is_instance_valid(node):
+			node.set(property, was))
+
+
+## Calls `edit` on this player's own copy of the animation named.
+func own_animation(player: AnimationPlayer, name: String, edit: Callable) -> bool:
+	if not player.has_animation(name):
+		return false
+	return OwnLibrary.give(player, _undo, func(n, a):
+		if String(n) != name:
+			return a
+		a = a.duplicate(true)
+		edit.call(a)
+		return a) != null
+
+
+# --- What happens, from the gamemode -------------------------------------------------------------------------
+
+func load_up(lives: int) -> void:
+	if not _failed and _table != null:
+		_table.load_up(lives)
+
+
+func move(props, what: String) -> void:
+	if not _failed and _held.has(props.get_instance_id()):
+		_held[props.get_instance_id()].move(what)
+
+
+func pull(socket: int, live: bool) -> void:
+	var p = session.table.props(socket)
+	if not _failed and p != null and _held.has(p.get_instance_id()):
+		_held[p.get_instance_id()].pull_trigger(live)

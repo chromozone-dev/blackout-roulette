@@ -23,6 +23,11 @@ func prepare() -> void:
 	pass
 
 
+## Another gamemode is being played after all: put away what prepare() added to the session.
+func retire() -> void:
+	pass
+
+
 ## Client: what the host should know about this machine. Any player: session.reports(id).
 func report() -> Dictionary:
 	return {}

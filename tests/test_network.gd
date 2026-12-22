@@ -4,7 +4,6 @@ extends "res://tests/test_case.gd"
 
 const Catalog = preload("res://mod/catalog.gd")
 const Settings = preload("res://mod/settings.gd")
-const Buckshot = preload("res://mod/modes/buckshot/mode.gd")
 const Sdk = preload("res://tests/test_sdk.gd")
 
 const HOST := 1
@@ -40,6 +39,12 @@ class Seat:
 		what.call()
 	func _warn_if_host_unmodded() -> void: # `later` is now, here
 		pass
+	func _get_ready() -> bool: # nothing to install into
+		mode.enter()
+		prepared = true
+		return true
+	func _ack_until_heard() -> void:
+		_ack()
 	func _send(_to: int, alias: String, payload: Dictionary, _from: String) -> void:
 		var packet := {"packet alias": alias}
 		packet.merge(payload)
@@ -47,7 +52,7 @@ class Seat:
 		other.receive(bytes_to_var(var_to_bytes(packet)), HOST if is_host() else CLIENT)
 
 
-func seat(host: bool) -> Seat:
+func seat(host: bool, mode := "buckshot") -> Seat:
 	var mod := Sdk.FakeMod.new()
 	mod.settings = Settings.new()
 	mod.table = Table.new()
@@ -58,14 +63,15 @@ func seat(host: bool) -> Seat:
 		item.id = id
 		mod.table.gs.MAIN_item_resource_array.append(item)
 	var s := Seat.new()
-	s.setup(mod, Buckshot, Catalog.MUTATIONS)
-	s.mutation("last_call").adapter.installed = ITEMS.duplicate()
+	s.setup(mod, mode, Catalog.MODES, Catalog.MUTATIONS)
+	if s.mutation("last_call") != null:
+		s.mutation("last_call").adapter.installed = ITEMS.duplicate()
 	s.prepared = true
 	return s
 
 
-func pair(mutations: Array) -> Array:
-	var h := seat(true)
+func pair(mutations: Array, mode := "buckshot") -> Array:
+	var h := seat(true, mode)
 	var c := seat(false)
 	h.other = c
 	c.other = h
@@ -84,7 +90,7 @@ func ack(c: Seat, build := "") -> void:
 	var said := {}
 	for m in c.mutations:
 		said[m.id] = m.report()
-	c._send(HOST, "ack", {"version": "1", "build": build if build != "" else c.mod.build, "steam_id": CLIENT, "reports": said}, "client")
+	c._send(HOST, "ack", {"version": "1", "build": build if build != "" else c.mod.build, "steam_id": CLIENT, "mode": c.mode.INFO.id, "reports": said}, "client")
 
 
 func test_a_match_between_two_machines() -> void:
@@ -146,4 +152,38 @@ func test_a_drink_that_didnt_install_somewhere_stays_out() -> void:
 	seats[1].mutation("last_call").adapter.installed = ["moonshine"]
 	ack(seats[1])
 	eq(seats[1].mutation("last_call").adapter.items_dealt, ["moonshine"], "only what both have")
+	done(seats)
+
+
+func test_the_client_changes_over_to_the_hosts_gamemode() -> void:
+	var seats := pair(["last_call"], "russian_roulette")
+	var h: Seat = seats[0]
+	var c: Seat = seats[1]
+	eq([h.mode.INFO.id, c.mode.INFO.id], ["russian_roulette", "buckshot"], "the client doesn't know yet")
+	h.update()
+	eq(c.mode.INFO.id, "russian_roulette", "now it does")
+	ok(c._acked, "and told the host it's ready for it")
+	ok(h.everyone_has_mod, "so everyone's in")
+	eq(c.mutations, [], "Last Call has no adapter for it yet")
+	eq(c.table.gs.MAIN_sequence_visible_duration, c.mode.SHELL_SHOW, "it's in play here too")
+	h.begin()
+	c.begin()
+	eq(c.hud.cards[-1].title, "RUSSIAN ROULETTE", "announced")
+	done(seats)
+
+
+func test_a_gamemode_someone_cant_play_gives_way() -> void:
+	var seats := pair(["last_call"], "russian_roulette")
+	var h: Seat = seats[0]
+	h.mod.build = "1 (other)"
+	h.update()
+	ok(not h.everyone_has_mod)
+	h._refused = h.mode.INFO.title # what before_round() does once it has waited
+	h.change_mode("buckshot")
+	h.update()
+	eq([h.mode.INFO.id, seats[1].mode.INFO.id], ["buckshot", "buckshot"], "both back to the game everyone has")
+	eq(h.table.gs.MAIN_sequence_visible_duration, 4.0, "as it was")
+	eq(h.playing_ids(), ["last_call"], "with what works in that")
+	h.begin()
+	ok("Russian Roulette" in h.hud.notes[-1], "the host hears why")
 	done(seats)

@@ -1,6 +1,6 @@
 # Host settings
 
-Press **F1** in the multiplayer lobby to switch [mutations](mutations.md) on or off and change your rules: the preset,
+Press **F1** in the multiplayer lobby to pick the [gamemode](gamemodes.md), switch [mutations](mutations.md) on or off and change your rules: the preset,
 the new items, the Brave Blank odds, and every rule's drink. Changes save as you go and apply to
 the matches you host. In a match, F1 shows the host's rules for that match, read-only.
 
@@ -11,6 +11,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 
 ```json
 {
+  "mode": "buckshot",
   "mutations": ["last_call", "double_barrel"],
   "recommended_settings": true,
   "items": "auto",
@@ -28,7 +29,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 }
 ```
 
-`mutations` lists the ones that are on (`[]` for none). `recommended_settings` lets them fill in match
+`mode` is `buckshot` or `russian_roulette`. `mutations` lists the ones that are on (`[]` for none). `recommended_settings` lets the gamemode and mutations fill in match
 settings you left on random.
 
 A mutation's own settings are under its name, and what only applies to one gamemode is under that

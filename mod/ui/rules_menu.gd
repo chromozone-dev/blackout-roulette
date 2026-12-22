@@ -1,4 +1,4 @@
-## F1: the mutations (catalog.gd) and whatever each has to set, as one more screen of the game's lobby.
+## F1: the gamemode and the mutations (catalog.gd) and whatever each has to set, as one more screen of the game's lobby.
 ##
 ## Outside a match it edits your own settings: what applies when you host. Every change is saved
 ## straight away (settings.gd) and takes effect from the next match you host. In a match it shows
@@ -12,14 +12,14 @@ extends "terminal.gd"
 
 const Catalog = preload("../catalog.gd")
 
-const LEFT := Rect2(130, 34, 350, 380)
-const HELP := Rect2(130, 424, 350, 66)
+const LEFT := Rect2(130, 34, 350, 450)
 const RIGHT := Rect2(500, 34, 350, 380)
+const HELP := Rect2(500, 418, 350, 70)
 const ACTIONS_Y := 494.0
 const IDLE_HELP := "Point at anything to see what it does."
 
 var version := ""   # shown on top, so friends can compare
-var mode := ""      # the gamemode it's about
+var mode := ""      # the gamemode chosen, or being played
 var settings        # settings.gd while editing
 var shared := {}    # the view: mutation id -> what the host shared
 var mutations: Array = [] # ids: switched on, or in play
@@ -27,7 +27,7 @@ var page_number := 0 # of the right side, if its owner has more than fits
 var pages := 1
 
 var title: Label
-var mutes: VBoxContainer # the mutations
+var mutes: VBoxContainer # the gamemodes and the mutations
 var left: VBoxContainer  # under them: a mutation's page
 var right: VBoxContainer
 var return_button: Button
@@ -61,12 +61,11 @@ func _ready() -> void:
 
 
 ## Your own settings, editable. `lobby`: see terminal.gd.
-func open_editor(your_settings, for_mode: String, lobby: Node = null) -> void:
+func open_editor(your_settings, lobby: Node = null) -> void:
 	if is_open():
 		return
 	editable = true
 	settings = your_settings
-	mode = for_mode
 	shared = {}
 	_open(lobby)
 
@@ -104,6 +103,8 @@ func save() -> void:
 
 
 func refresh() -> void:
+	if editable:
+		mode = settings.mode
 	point(false) # the button under the pointer is about to go
 	for box in [mutes, left, right]:
 		for c in box.get_children():
@@ -112,7 +113,13 @@ func refresh() -> void:
 	mutations = here.filter(func(id): return settings.has_mutation(id) if editable else shared.has(id))
 	pages = 1
 
+	mutes.add_child(section("GAMEMODE"))
+	var played: Dictionary = Catalog.MODES[mode].INFO
+	mutes.add_child(pick_row(played.title, "<>", played.about, step_mode) if editable else text(played.title, SIZE_ROW))
+	mutes.add_child(gap())
 	mutes.add_child(section("MUTATIONS"))
+	if here.is_empty():
+		mutes.add_child(text("(NONE FOR THIS GAMEMODE YET)", SIZE_SMALL))
 	for id in here:
 		var info := Catalog.info(id)
 		mutes.add_child(check_row(info.title, id in mutations, info.about, toggle_mutation.bind(id)))
@@ -138,18 +145,25 @@ func _menu_pages() -> Array:
 	return mutations.map(func(id): return Catalog.MUTATIONS[id].menu_page()).filter(func(p): return p != null)
 
 
+func step_mode(step: int) -> void:
+	settings.mode = step_of(Catalog.MODES.keys(), mode, step)
+	page_number = 0
+	save()
+	say(Catalog.MODES[mode].INFO.about)
+
+
 func toggle_mutation(id: String) -> void:
 	if editable:
 		settings.toggle_mutation(id)
 		save()
 
 
-## The match settings that suit the mutations that are on ("" if none asks for any).
+## The match settings that suit the gamemode and the mutations that are on ("" if none asks for any).
 func _recommended() -> String:
-	return ", ".join(mutations.map(func(id): return Catalog.recommended_text(id, mode)).filter(func(t): return t != ""))
+	return ", ".join(([Catalog.mode_recommended_text(mode)] + mutations.map(func(id): return Catalog.recommended_text(id, mode))).filter(func(t): return t != ""))
 
 
-## Fill in the match settings that suit the mutations, or leave them to the game.
+## Fill in the match settings that suit them, or leave them to the game.
 func _recommended_row() -> Control:
 	var on: bool = settings.recommended_settings
 	var help := "Fills in what you left alone in the match customization: %s. Anything you set there yourself wins. Your own settings are back after the match." % _recommended()
