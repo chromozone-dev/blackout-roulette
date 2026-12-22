@@ -27,7 +27,7 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   (`send_p2p_packet` and `PipeData` share the same dict): the Moonshine roll on "interact with
   item", Liquid Courage's save on "shoot user" (`core/courage.gd`; damage 0 in the shotgun hook).
   Effects run in the item hook's `_drink` on every machine. New item: catalog entry, `SPECS`,
-  a model in assets/src, a rule, the effect, the referee, tests, docs.
+  a model and sounds in assets/src, a rule, the effect, the referee, tests, docs.
 - **Liquids:** `game/fx/liquid.gd` + `core/liquid_math.gd` (unit-tested). Tune look and feel in
   `./tools/liquid-lab.ps1`, which copies the game's grading: ACES clipped at white 1.0,
   brightness 1.49, contrast 0.85, **saturation 0.3**, no ambient light, 8-level posterize (read
@@ -51,6 +51,10 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   on the table, centre in hand, rim at the lips). Size does: the can is about 1.2 wide, 1.9 tall.
   Objects named `table`/`hand` and empties `spot*` let one model stand on the table as one thing
   (the tray) and be drunk as another (a glass); see drink_item.gd.
+- **Sounds:** `assets/src/item_sounds.py` (plain Python, `build-assets.ps1 -SoundsOnly`) writes
+  `mod/assets/<model>_{pick_up,place_down,use_fp,use_tp}.wav`, synthesised, never the game's.
+  Its times mirror `FP_LID`/`TP_LID`/`*_DRAIN`/`TP_DROP` in drink_item.gd: keep them in step.
+  Ours are `AudioStreamWAV`; the beer's is an Ogg (fallback, cut before its shotgun rack).
 - **Verify changes:** `./tools/test.ps1` (unit), then
   `./tools/launch.ps1 -Install -Bots -Autoplay -Rounds 1 -Quit -Wait` (whole match, ~8 min,
   prints the mod log and any script errors). Add `-Screenshots 8` to see the HUD

@@ -7,6 +7,8 @@ const Lobby = preload("res://mod/core/lobby.gd")
 const Referee = preload("res://mod/core/referee.gd")
 const Rules = preload("res://mod/core/rules.gd")
 const Drinks = preload("res://mod/core/drinks.gd")
+const DrinkItem = preload("res://mod/game/items/drink_item.gd")
+const Wav = preload("res://mod/game/fx/wav.gd")
 
 
 func test_moonshine_good_batch_heals_two_up_to_the_cap() -> void:
@@ -141,3 +143,37 @@ func test_referee_round_on_the_house() -> void:
 	ok("CHARGE BACK" in c.detail, c.detail)
 	c = find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 4, "max_health": 4}), "round_on_the_house")
 	ok(not "CHARGE BACK" in c.detail, "full health: " + c.detail)
+
+
+func test_every_item_has_its_sounds() -> void:
+	for key in Items.ORDER:
+		var model := String(DrinkItem.SPECS[key].model).get_basename()
+		for sound in ["pick_up", "place_down", "use_fp", "use_tp"]:
+			var stream = Wav.load_file("res://mod/assets/%s_%s.wav" % [model, sound])
+			ok(stream != null, "%s %s loads" % [key, sound])
+			if stream != null:
+				eq(stream.mix_rate, 44100, "%s %s rate" % [key, sound])
+				ok(stream.get_length() > (2.3 if sound.begins_with("use") else 0.4), "%s %s length %.2f" % [key, sound, stream.get_length()])
+
+
+func test_wav_refuses_what_it_cannot_play() -> void:
+	ok(Wav.load_file("res://mod/assets/nope.wav") == null, "missing file")
+	ok(Wav.parse(PackedByteArray()) == null, "empty")
+	ok(Wav.parse("RIFF....WAVEdata".to_ascii_buffer()) == null, "cut short")
+
+
+func test_held_lid_comes_off_and_goes_back_on() -> void:
+	var a := Animation.new()
+	a.length = 2.1
+	DrinkItem._unscrew_lid(a, "prop/lid", DrinkItem.TP_LID, 1.68)
+	DrinkItem._drain(a, "prop/liquid:fill", DrinkItem.TP_DRAIN, 0.8, 1.68)
+	var position := a.find_track("prop/lid:position", Animation.TYPE_VALUE)
+	var visible := a.find_track("prop/lid:visible", Animation.TYPE_VALUE)
+	var fill := a.find_track("prop/liquid:fill", Animation.TYPE_VALUE)
+	eq(a.value_track_interpolate(position, 0.0), Vector3.ZERO, "starts on")
+	ok(a.value_track_interpolate(position, 0.3).y > 0.1, "loose")
+	eq(a.track_get_key_value(visible, a.track_find_key(visible, 0.9)), false, "gone while drinking")
+	eq(a.track_get_key_value(visible, a.track_find_key(visible, 2.0)), true, "back on for the next one")
+	eq(a.value_track_interpolate(position, 2.0), Vector3.ZERO, "back in place")
+	near(a.value_track_interpolate(fill, 1.5), DrinkItem.DREGS, "empty after the drink")
+	near(a.value_track_interpolate(fill, 2.0), 0.8, "full for the next one")

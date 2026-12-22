@@ -4,7 +4,7 @@
 ##
 ##   Left/Right or 1-3   pick an item (the camera moves to it, the item turns slowly)
 ##   0 or Tab            all of them
-##   Space               drink it (lift, tip, drain, put back)
+##   Space               drink it (open, lift, tip, drain, put back), with its sounds
 ##   S                   shake the table
 ##   Mouse drag / wheel  orbit / zoom
 ##   F12                 save a screenshot to .tools/showcase/
@@ -16,6 +16,7 @@ extends SceneTree
 const Items = preload("res://mod/core/items.gd")
 const DrinkItem = preload("res://mod/game/items/drink_item.gd")
 const Liquid = preload("res://mod/game/fx/liquid.gd")
+const Wav = preload("res://mod/game/fx/wav.gd")
 
 ## The game renders at 960x540; the window scales that up without smoothing.
 const GAME_RES := Vector2i(960, 540)
@@ -32,6 +33,8 @@ var out_dir := ""
 var stands: Array[Node3D] = []   # one per item: turns and lifts
 var drinks: Array[Node3D] = []   # what Space lifts (the whole item, or one glass)
 var liquids: Array = []          # the liquid node in each drink (or null)
+var lids: Array = []             # the lid on each (or null)
+var speaker: AudioStreamPlayer
 var keys: Array = []
 var selected := -1               # -1: overview
 
@@ -59,6 +62,8 @@ func _initialize() -> void:
 func _build() -> void:
 	world = Node3D.new()
 	root.add_child(world)
+	speaker = AudioStreamPlayer.new()
+	root.add_child(speaker)
 	_environment()
 	_table()
 	var mod_dir := ProjectSettings.globalize_path("res://mod")
@@ -176,6 +181,15 @@ func _place(item, x: float) -> void:
 	world.add_child(stand)
 	var body := MeshInstance3D.new()
 	body.mesh = item._table
+	var lid: MeshInstance3D = null
+	var lid_surface: int = DrinkItem._surface_named(item._table, "lid")
+	if lid_surface >= 0: # on its own, so it can come off
+		var rest: Array = range(item._table.get_surface_count()).filter(func(i): return i != lid_surface)
+		body.mesh = DrinkItem._shifted(item._table, 0.0, rest)
+		lid = MeshInstance3D.new()
+		lid.mesh = DrinkItem._shifted(item._table, 0.0, [lid_surface])
+		body.add_child(lid)
+	lids.append(lid)
 	body.position.y = -item._table.get_aabb().position.y
 	stand.add_child(body)
 	var drink: Node3D = stand
@@ -238,6 +252,13 @@ func _select(i: int) -> void:
 		dist = 4.8
 		title.text = Items.name_of(keys[i])
 		desc.text = String(Items.CATALOG[keys[i]].description)
+		_play(i, "place_down")
+
+
+func _play(i: int, sound: String) -> void:
+	var model := String(DrinkItem.SPECS[keys[i]].model).get_basename()
+	speaker.stream = Wav.load_file(ProjectSettings.globalize_path("res://mod/assets/%s_%s.wav" % [model, sound]))
+	speaker.play()
 
 
 func _process_frame(delta: float) -> void:
@@ -291,25 +312,42 @@ func _input_event(event: InputEvent) -> void:
 				_save("screenshot_%d" % Time.get_ticks_msec())
 
 
-## Lift it, tip it to the lips while it drains, put it back, top it up.
+## Open it, tip it to the lips while it drains, put it back, top it up: the first-person timing,
+## so it lines up with the sound (which ends with the empty hitting the floor; here, the table).
 func _drink(i: int) -> void:
 	_busy = true
+	_play(i, "use_fp")
 	var d := drinks[i]
 	var l = liquids[i]
+	var lid: MeshInstance3D = lids[i]
 	var home := d.transform
-	var lift := home.origin + Vector3(0, 1.4, 0)
+	if lid != null:
+		var t: Array = DrinkItem.FP_LID
+		var spin := create_tween()
+		spin.tween_interval(t[0])
+		spin.tween_property(lid, "rotation:y", 5.2, t[1] - t[0])
+		spin.parallel().tween_property(lid, "position:y", 0.14, t[1] - t[0])
+		spin.tween_property(lid, "position", Vector3(1.3, 0.6, 0.8), t[2] - t[1])
+		spin.parallel().tween_property(lid, "rotation", Vector3(1.8, 7.6, 1.5), t[2] - t[1])
+		spin.tween_callback(lid.hide)
 	var tw := create_tween()
-	tw.tween_property(d, "position", lift, 0.5).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(d, "rotation:z", 1.9, 0.6).set_trans(Tween.TRANS_SINE)
-	if l != null:
-		tw.parallel().tween_property(l, "fill", 0.05, 0.8).set_delay(0.25)
 	tw.tween_interval(0.35)
-	tw.tween_property(d, "rotation:z", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(d, "position", home.origin, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.6)
+	tw.tween_property(d, "position", home.origin + Vector3(0, 1.4, 0), 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(d, "rotation:z", 1.9, 0.25).set_trans(Tween.TRANS_SINE)
+	if l != null:
+		tw.tween_property(l, "fill", DrinkItem.DREGS, 0.5)
+	else:
+		tw.tween_interval(0.5)
+	tw.tween_interval(0.1)
+	tw.tween_property(d, "rotation:z", 0.0, 0.25).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(d, "position", home.origin, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.9)
 	if l != null:
 		tw.tween_property(l, "fill", 0.8, 0.9)
 	await tw.finished
+	if lid != null:
+		lid.transform = Transform3D()
+		lid.show()
 	_busy = false
 
 
@@ -341,9 +379,11 @@ func _shots() -> void:
 	_select(0)
 	await _wait(2.0)
 	_drink(0)
-	await _wait(1.2)
+	await _wait(0.42)
+	await _save("moonshine_opening")
+	await _wait(0.7)
 	await _save("moonshine_drinking")
-	await _wait(2.5)
+	await _wait(3.0)
 	_select(2)
 	await _wait(2.0)
 	_drink(2)

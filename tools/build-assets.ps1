@@ -3,13 +3,18 @@
 #   mod/assets/<model>.glb          loaded by the mod at runtime
 #   assets/build/<model>.blend      open it in Blender to look at or tweak by hand
 #   assets/build/<model>_preview.png
-# Pass -Only courage to rebuild one. Set BLENDER_EXE if Blender isn't in the usual places.
+#   mod/assets/<model>_*.wav        its sounds (assets/src/item_sounds.py, plain Python)
+# Pass -Only courage to rebuild one, -SoundsOnly to skip the models (no Blender needed). Set BLENDER_EXE if Blender isn't in the usual places.
 [CmdletBinding()]
-param([string[]]$Only = @())
+param([string[]]$Only = @(), [switch]$SoundsOnly)
 . "$PSScriptRoot/common.ps1"
 
 $models = @('moonshine', 'courage', 'house')
 if ($Only.Count) { $models = $Only }
+
+python (Join-Path $RepoRoot 'assets/src/item_sounds.py') (Join-Path $RepoRoot 'mod/assets') @models
+if ($LASTEXITCODE) { throw 'sounds failed' }
+if ($SoundsOnly) { return }
 
 $blender = $env:BLENDER_EXE
 if (-not $blender) {

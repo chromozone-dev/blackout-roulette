@@ -8,16 +8,18 @@
 ##
 ## The model: the first mesh (or the one named `table`) stands on the table; the one named
 ## `hand` (or the same) is held and drunk from. A surface whose material is "liquid" sloshes
-## (game/fx/liquid.gd); one called "lid" comes off in first person. Empties named spot* stand a
+## (game/fx/liquid.gd); one called "lid" comes off as the drink starts. Empties named spot* stand a
 ## copy of the hand mesh on the table model at each (Round on the House's glasses on its tray).
 extends RefCounted
 
 const Items = preload("../../core/items.gd")
 const Liquid = preload("../fx/liquid.gd")
+const Wav = preload("../fx/wav.gd")
 
 ## Settings key (core/items.gd) -> how it looks. liquid: [body, top] colours (dark and
 ## saturated: the game's grading washes colours out; see CLAUDE.md). fp_glow: first-person
 ## props are lit only by a dim backlight. full: how full the container is (0..1).
+## Its sounds are <model>_{pick_up,place_down,use_fp,use_tp}.wav, next to the model.
 const SPECS := {
 	"moonshine": {
 		"model": "moonshine.glb",
@@ -53,6 +55,10 @@ const TP_DROP := 1.63
 const DREGS := 0.05
 const FP_DRAIN := [0.9, 1.45]
 const TP_DRAIN := [0.6, 1.1]
+## The lid turns until `off`, then flies clear by `gone`: [start, off, gone]. Third person is
+## quicker, as the container is at the mouth by 0.65. assets/src/item_sounds.py uses the same times.
+const FP_LID := [0.12, 0.38, 0.62]
+const TP_LID := [0.03, 0.3, 0.58]
 const FP_ANIM := "use item id %d first person"
 const TP_ANIM := "use item id %d third person"
 
@@ -63,9 +69,11 @@ var failed := ""
 var log_line: Callable
 
 var _table: Mesh   # bottom aligned with the beer's: stands on the table
-var _hand: Mesh    # centred: held like the can
+var _hand: Mesh    # centred, no lid: held like the can
+var _hand_lid: Mesh # the lid that goes on it (null: no lid)
 var _lips: Mesh    # first person, no lid: the rim meets the mouth like the can's
-var _lid: Mesh     # first person: the lid, unscrewed and tossed as the drink starts
+var _lid: Mesh     # the lid that goes on that one
+var _assets := ""
 var _spots: Array[Vector3] = [] # where copies of the hand mesh stand on the table mesh
 var _spot_mesh: Mesh            # the hand mesh as modelled, for those copies
 var _spot_dy := 0.0
@@ -79,6 +87,7 @@ func _init(item_key: String, mod_dir: String, args: Dictionary, logger: Callable
 	id = int(Items.CATALOG[key].id)
 	spec = SPECS[key]
 	log_line = logger
+	_assets = mod_dir.path_join("assets")
 	if not _load_model(mod_dir.path_join("assets").path_join(spec.model)):
 		failed = "couldn't load assets/%s" % spec.model
 		return
@@ -151,9 +160,11 @@ func _align_to(beer: Mesh) -> void:
 	_spot_dy = b.position.y - table_src.get_aabb().position.y
 	_table = _shifted(table_src, _spot_dy)
 	var src: Mesh = _hand
-	_hand = _shifted(src, b.get_center().y - src.get_aabb().get_center().y)
 	var lid := _surface_named(src, "lid")
 	var body: Array = range(src.get_surface_count()).filter(func(i): return i != lid)
+	var to_centre := b.get_center().y - src.get_aabb().get_center().y
+	_hand = _shifted(src, to_centre, body)
+	_hand_lid = _shifted(src, to_centre, [lid]) if lid >= 0 else null
 	var rim := _shifted(src, 0.0, body).get_aabb().end.y
 	_lips = _shifted(src, b.end.y - rim, body)
 	_lid = _shifted(src, b.end.y - rim, [lid]) if lid >= 0 else null
@@ -229,6 +240,20 @@ func install_resources(gs) -> bool:
 		"rot_out_briefcase_local", "pos_Y_offset_from_carriage",
 	]:
 		slot.set(prop, beer.get(prop))
+	for sound in ["pick_up", "place_down", "use_fp", "use_tp"]:
+		var file := _assets.path_join("%s_%s.wav" % [String(spec.model).get_basename(), sound])
+		var stream := Wav.load_file(file)
+		if stream == null: # not worth losing the item over: it sounds like a beer
+			log_line.call("%s: couldn't load %s, keeping the beer's sound" % [key, file.get_file()])
+			continue
+		match sound:
+			"use_fp":
+				slot.sound_initial_interaction_fp = stream
+			"use_tp":
+				slot.sound_initial_interaction_tp = stream
+			_:
+				slot.set("sound_%s_fp" % sound, stream)
+				slot.set("sound_%s_tp" % sound, stream)
 	slot.pos_grid_offset_array_local = beer.pos_grid_offset_array_local.duplicate()
 	slot.rot_grid_offset_array_local = beer.rot_grid_offset_array_local.duplicate()
 	slot.max_amount_on_table = int(Items.CATALOG[key].per_player)
@@ -300,6 +325,7 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 		var hands: Array = p.get("user_item_array_hand_" + side)
 		var meshes: Array = p.get("user_item_array_mesh_" + side)
 		var prop := _clone(meshes[BEER], "mesh_" + key, _hand)
+		_put_lid(prop, _hand_lid)
 		_pour(prop, liquid, _full())
 		hands[id] = hands[BEER]
 		meshes[id] = prop
@@ -314,12 +340,7 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 		held.append(NodePath(String(tp_root.get_path_to(prop)) + ":visible"))
 	var fp_main := _node_name("main")
 	var fp_prop := _clone(fp_beer, fp_main, _lips)
-	if _lid != null and fp_prop.get_node_or_null("lid") == null:
-		var lid := MeshInstance3D.new()
-		lid.name = "lid"
-		lid.mesh = _lid
-		lid.layers = fp_prop.layers
-		fp_prop.add_child(lid)
+	_put_lid(fp_prop, _lid)
 	_pour(fp_prop, _fp_liquid, _full())
 	var dropped := _clone(tp_dropped, _node_name("dropped"), _hand)
 	_pour(dropped, liquid, DREGS)
@@ -332,7 +353,7 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 				return "" # the shotgun rack, the can's tab and lid
 			return path.replace("items/beer can main:", "items/%s:" % fp_main))
 		if _lid != null:
-			_unscrew_lid(fp, "../../" + FP_BEER.replace("beer can main", fp_main + "/lid"))
+			_unscrew_lid(fp, "../../" + FP_BEER.replace("beer can main", fp_main + "/lid"), FP_LID)
 		_light_early(fp)
 		if liquid != null:
 			_drain(fp, "../../" + FP_BEER.replace("beer can main", fp_main + "/liquid") + ":fill", FP_DRAIN, _full())
@@ -352,34 +373,65 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 			tp.track_set_path(t, path)
 			tp.value_track_set_update_mode(t, Animation.UPDATE_DISCRETE)
 			tp.track_insert_key(t, TP_DROP, false)
+			# The same prop is held again when the next one is taken from the briefcase, so once
+			# it's out of sight, put the lid back and fill it up.
+			if _hand_lid != null:
+				_unscrew_lid(tp, String(path).replace(":visible", "/lid"), TP_LID, TP_DROP + 0.05, -1.0)
 			if liquid != null:
-				_drain(tp, String(path).replace(":visible", "/liquid:fill"), TP_DRAIN, _full())
+				_drain(tp, String(path).replace(":visible", "/liquid:fill"), TP_DRAIN, _full(), TP_DROP + 0.05)
 		tp_player.get_animation_library("").add_animation(TP_ANIM % id, tp)
 
 
-## First person: the lid twists off and flies away while the container comes up (the beer pops
-## its tab at about the same time).
-static func _unscrew_lid(a: Animation, lid: String) -> void:
-	for spec_ in [
-		[":position", [[0.0, Vector3.ZERO], [0.12, Vector3.ZERO], [0.42, Vector3(0.5, 1.1, 0.3)]]],
-		[":rotation", [[0.0, Vector3.ZERO], [0.12, Vector3.ZERO], [0.42, Vector3(0.6, 4.0, 0.9)]]],
-		[":visible", [[0.0, true], [0.42, false]]],
-	]:
+## The lid of a prop, as its own mesh so it can come off. Its liquid and lid follow the prop's
+## own visibility.
+static func _put_lid(prop: MeshInstance3D, mesh: Mesh) -> void:
+	if mesh == null or prop.get_node_or_null("lid") != null:
+		return
+	var lid := MeshInstance3D.new()
+	lid.name = "lid"
+	lid.mesh = mesh
+	lid.layers = prop.layers
+	lid.cast_shadow = prop.cast_shadow
+	prop.add_child(lid)
+
+
+## The lid is unscrewed, rising a little, then tossed aside while the container comes up. With
+## `back_at`, it's on again from then. `side` is which way it goes: -1 for third person, or it
+## flies through the drinker's face.
+static func _unscrew_lid(a: Animation, lid: String, times: Array, back_at := -1.0, side := 1.0) -> void:
+	var start: float = times[0]
+	var off: float = times[1]
+	var gone: float = times[2]
+	var top := lerpf(off, gone, 0.45)
+	var tracks := {
+		":position": [[0.0, Vector3.ZERO], [start, Vector3.ZERO], [off, Vector3(0, 0.14, 0)], [top, Vector3(0.45 * side, 0.75, 0.3 * side)], [gone, Vector3(1.3 * side, 0.5, 0.8 * side)]],
+		":rotation": [[0.0, Vector3.ZERO], [start, Vector3.ZERO], [off, Vector3(0, 5.2, 0)], [top, Vector3(0.7, 6.4, 0.6)], [gone, Vector3(1.8, 7.6, 1.5)]],
+		":visible": [[0.0, true], [gone, false]],
+	}
+	for property in tracks:
 		var t := a.add_track(Animation.TYPE_VALUE)
-		a.track_set_path(t, NodePath(lid + spec_[0]))
-		if spec_[0] == ":visible":
+		a.track_set_path(t, NodePath(lid + property))
+		if property == ":visible":
 			a.value_track_set_update_mode(t, Animation.UPDATE_DISCRETE)
-		for k in spec_[1]:
+		var keys: Array = tracks[property]
+		if back_at >= 0.0:
+			keys.append([back_at - 0.01, keys[-1][1]])
+			keys.append([back_at, keys[0][1]])
+		for k in keys:
 			a.track_insert_key(t, k[0], k[1])
 
 
-## The container empties while it's tipped back: full at the start of every use, dregs after.
-static func _drain(a: Animation, path: String, window: Array, full: float) -> void:
+## The container empties while it's tipped back: full at the start of every use, dregs after
+## (full again from `back_at`, if given).
+static func _drain(a: Animation, path: String, window: Array, full: float, back_at := -1.0) -> void:
 	var t := a.add_track(Animation.TYPE_VALUE)
 	a.track_set_path(t, NodePath(path))
 	a.track_insert_key(t, 0.0, full)
 	a.track_insert_key(t, window[0], full)
 	a.track_insert_key(t, window[1], DREGS)
+	if back_at >= 0.0:
+		a.track_insert_key(t, back_at - 0.01, DREGS)
+		a.track_insert_key(t, back_at, full)
 
 
 ## First-person props are lit only by this backlight, which the beer brings up at 0.57 s (after

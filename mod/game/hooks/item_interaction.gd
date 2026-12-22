@@ -6,8 +6,8 @@ extends "res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd"
 const Items = preload("../../core/items.gd")
 const Moonshine = preload("../../core/moonshine.gd")
 
-## Into the use animation: when the charges change (the drink comes down) and when the borrowed
-## beer sound is cut (before its shotgun rack).
+## Into the use animation: when the charges change (the drink comes down) and when the beer's
+## sound is cut, before its shotgun rack (only if an item's own sound didn't load).
 const EFFECT_AT := 1.4
 const SOUND_UNTIL := 1.95
 
@@ -64,4 +64,5 @@ func _drink(id: int, packet: Dictionary) -> void:
 		properties.health_counter.UpdateDisplay()
 	await get_tree().create_timer(SOUND_UNTIL - EFFECT_AT, false).timeout
 	var speaker = properties.item_manager.speaker_fp_initial_interaction if first_person else properties.item_manager.speaker_tp_initial_interaction
-	speaker.stop()
+	if not speaker.stream is AudioStreamWAV: # ours are; the beer's is an Ogg
+		speaker.stop()

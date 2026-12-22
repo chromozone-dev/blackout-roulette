@@ -17,6 +17,7 @@
 ./tools/launch.ps1 -Install -Bots -Autoplay -NewItems -Screenshots 1 -Wait
                                          # only our items in the briefcase; screenshots of each drink
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
+                                         # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
 ./tools/showcase.ps1                     # the items on a table in a window, graded like the game;
@@ -78,6 +79,11 @@ versions to an existing file). Then, on the repo's `nexus-mods` environment, set
   (Pillow) and `<model>_model.py` (headless Blender: the model, GLB export, a preview render and
   `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask)
   and `house` (the tray and shot glass). `blender_kit.py` and `texkit.py` hold the shared parts.
+- **Sounds:** `assets/src/item_sounds.py` synthesises each item's four sounds (picked up, put
+  down, used in first and third person) in plain Python, with `soundkit.py` for the shared parts.
+  The game takes them from the item resource; `game/fx/wav.gd` loads them, as Godot 4.1 can't load
+  loose audio files itself. The use sounds follow the animation times in `drink_item.gd`: change
+  one, change the other. `./tools/showcase.ps1` plays them (Space).
 - `mod/game/table.gd` is the only place that knows the game's node layout. After a game update,
   check it, the hook targets in `blackout_roulette.gd`, and the method signatures in `hooks/`.
 
@@ -87,8 +93,8 @@ mod/
   core/                  rules engine (drinks, rules + presets, shell tracker, referee, tab),
                          items (the catalog), moonshine (the roll), courage, lobby (are items on?)
   game/                  game-bound: table (game access), hud, settings, autoplay, hooks/, items/
-  assets/*.glb           built by tools/build-assets.ps1
-assets/src/              Blender and Pillow scripts for the models
+  assets/                the items' models and sounds, built by tools/build-assets.ps1
+assets/src/              the scripts that make the models, textures and sounds
 tests/                   unit tests (Godot 4.1.1 headless)
 tools/                   install, uninstall, launch, test, package, get-godot, build-assets
 packaging/               the release zip's installer (Install.cmd, Uninstall.cmd) and README
