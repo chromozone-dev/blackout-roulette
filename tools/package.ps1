@@ -21,6 +21,7 @@ $packaging = Join-Path $RepoRoot 'packaging'
 foreach ($f in 'Install.cmd', 'Uninstall.cmd', 'install.ps1', 'uninstall.ps1', 'game.ps1') {
     Copy-Item (Join-Path $packaging $f) $stage
 }
+Copy-Item (Join-Path $RepoRoot 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 # Windows line endings: README.txt is read in Notepad, and the .cmd files need them.
 $readme = (Get-Content (Join-Path $packaging 'README.txt') -Raw).Replace('{version}', $version) -replace "`r?`n", "`r`n"
 [IO.File]::WriteAllText((Join-Path $stage 'README.txt'), $readme, (New-Object Text.UTF8Encoding $false))

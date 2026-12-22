@@ -31,3 +31,8 @@ version in the bottom-left corner.
 - [docs/settings.md](docs/settings.md): the host's settings file
 - [docs/development.md](docs/development.md): installing from the repo, tests, bot matches,
   releases, how the mod works
+
+## License
+
+[MIT](LICENSE). An unofficial fan mod: Buckshot Roulette belongs to its developer, Mike Klubnika,
+and none of the game's files are in this repo.
