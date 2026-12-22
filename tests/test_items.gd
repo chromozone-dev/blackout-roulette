@@ -65,7 +65,7 @@ func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
 	c = find(r.handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": -1}), "moonshine")
 	ok("LOSES" in c.detail, c.detail)
 	c = find(Referee.new(Rules.casual()).handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": 0}), "moonshine")
-	eq(drinks_of(c), {0: "sip:3"}, "casual: 3 sips")
+	eq(drinks_of(c), {0: "sip:4"}, "casual: 4 sips")
 
 
 func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
@@ -140,7 +140,7 @@ func test_referee_round_on_the_house() -> void:
 	var r := Referee.new(Rules.standard())
 	r.set_players([0, 1, 2])
 	var c := find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 2, "max_health": 4}), "round_on_the_house")
-	eq(drinks_of(c), {1: "sip:2", 2: "sip:2"}, "everyone else drinks")
+	eq(drinks_of(c), {1: "sip:1", 2: "sip:1"}, "everyone else drinks")
 	ok("CHARGE BACK" in c.detail, c.detail)
 	c = find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 4, "max_health": 4}), "round_on_the_house")
 	ok(not "CHARGE BACK" in c.detail, "full health: " + c.detail)

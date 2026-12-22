@@ -18,8 +18,15 @@ func test_every_rule_has_info_and_a_config_in_every_preset() -> void:
 func test_house_rules_are_on_by_default() -> void:
 	var s := Rules.standard()
 	ok(s.brave_blank.enabled, "brave blank")
-	eq(s.bottoms_up.kind, Drinks.CHUG, "beer is a chug")
+	ok(s.bottoms_up.enabled, "beer")
 	eq(s.flatline.kind, Drinks.SHOT, "death is a shot")
+
+
+## About one and a half drinks a round (tools/balance.ps1) leaves room for one big gamble.
+func test_only_dying_and_moonshine_cost_a_whole_drink_in_standard() -> void:
+	var s := Rules.standard()
+	for id in s:
+		ok(s[id].kind == Drinks.SIP or id in ["flatline", "moonshine"], "%s is %s" % [id, s[id].kind])
 
 
 func test_casual_has_no_chugs_or_shots() -> void:

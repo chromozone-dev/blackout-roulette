@@ -17,6 +17,11 @@ func PipeData(dict : Dictionary):
 		if mod != null:
 			mod.receive_packet(dict, temp_id)
 		return
-	if mod != null:
-		mod.stamp_item_packet(dict)
-	super(dict)
+	if mod == null:
+		super(dict)
+		return
+	mod.stamp_item_packet(dict)
+	if not mod.begin_pour(dict): # asked to pour something that can't be poured
+		return
+	super(dict) # a request is answered in here, so the answer is marked as a pour
+	mod.end_pour(dict)

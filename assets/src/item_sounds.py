@@ -1,7 +1,7 @@
 """The items' sounds, synthesised (soundkit.py): nothing recorded, nothing from the game.
 
-usage: python assets/src/item_sounds.py <out-dir> [moonshine courage house]
-Writes <model>_{pick_up,place_down,use_fp,use_tp}.wav. Deterministic (fixed seeds).
+usage: python assets/src/item_sounds.py <out-dir> [moonshine courage house beer]
+Writes <model>_{pick_up,place_down,use_fp,use_tp,pour}.wav (the beer only pours: the rest is the game's). Deterministic (fixed seeds).
 
 The use sounds start with the use animation. The times match the animation keys in
 mod/game/items/drink_item.gd: first person drinks later than third person, and in both the empty
@@ -19,10 +19,14 @@ from soundkit import Track, breath, glug, hiss, jitter, ring, rustle, slosh, swa
 FP = {"open": 0.1, "off": 0.4, "drink": 0.92, "gap": 0.23, "floor": 2.02}
 TP = {"open": 0.03, "off": 0.3, "drink": 0.62, "gap": 0.2, "floor": 2.05}
 
+# Poured away instead (mod/game/items/pour_anim.gd): the same in first and third person.
+POUR = {"open": 0.1, "off": 0.38, "flow": 0.86, "end": 1.3, "floor": 2.03}
+
 JAR = [(610, 0.5, 0.09), (1480, 1.0, 0.16), (2350, 0.6, 0.13), (3720, 0.4, 0.09), (5200, 0.2, 0.06)]
 ZINC = [(1150, 0.5, 0.07), (2680, 1.0, 0.11), (4150, 0.7, 0.09), (6100, 0.4, 0.06)]
 FLASK = [(430, 0.9, 0.16), (985, 1.0, 0.24), (1730, 0.6, 0.2), (2890, 0.45, 0.16), (4480, 0.25, 0.1)]
 CAP = [(2150, 0.6, 0.08), (3900, 1.0, 0.13), (6350, 0.6, 0.09)]
+CAN = [(1320, 0.7, 0.05), (2540, 1.0, 0.07), (4210, 0.6, 0.05), (6900, 0.3, 0.03)]
 GLASS = [(2480, 1.0, 0.28), (4390, 0.55, 0.2), (6820, 0.35, 0.13), (9100, 0.15, 0.08)]
 TRAY = [(290, 0.8, 0.18), (720, 1.0, 0.26), (1340, 0.6, 0.24), (2210, 0.4, 0.18), (3300, 0.25, 0.12)]
 TABLE = [(105, 1.0, 0.07), (190, 0.7, 0.06), (340, 0.3, 0.04)]
@@ -143,6 +147,54 @@ def house_use(rng, when):
     return t
 
 
+# --- Poured out ----------------------------------------------------------------------------------
+
+def pour(rng, opening, container, glugs, pitch, wide):
+    """Opened, tipped, the stream splashing on the floor, a last few drips, thrown away."""
+    t = Track(2.6)
+    opening(t, rng)
+    start, length = POUR["flow"], POUR["end"] - POUR["flow"]
+    t.add(start + 0.1, hiss(rng, length + 0.16, 1500 * wide, 900 * wide, 0.8, lambda x: min(1.0, x * 6) * (1 - x) ** 0.5), 0.5)
+    t.add(start + 0.12, hiss(rng, length + 0.1, 420, 300, 1.4, lambda x: min(1.0, x * 5) * (1 - x) ** 0.6), 0.5)
+    for i in range(glugs):  # air going back in through the neck
+        k = i / max(glugs - 1, 1)
+        t.add(start + length * 0.85 * k, glug(rng, pitch * (1 + 0.35 * k), pitch * (1.6 + 0.35 * k)), 0.5)
+    for dt in (0.2, 0.31, 0.47):
+        t.add(POUR["end"] + dt, glug(rng, rng.uniform(900, 1300), 2100, 0.03), 0.16)
+    bounce(t, POUR["floor"], container, rng, 0.42)
+    return t
+
+
+def open_jar(t, rng):
+    turn = (POUR["off"] - POUR["open"]) / 2
+    for i in range(2):
+        t.add(POUR["open"] + i * turn, threads(rng, turn * 0.9, 2600, 120), 0.9)
+    knock(t, POUR["off"], ZINC, rng, 0.45)
+
+
+def open_flask(t, rng):
+    turn = (POUR["off"] - POUR["open"]) / 3
+    for i in range(3):
+        t.add(POUR["open"] + i * turn, threads(rng, turn * 0.8, 4300, 210), 0.6)
+    knock(t, POUR["off"], CAP, rng, 0.4)
+
+
+def open_can(t, rng):
+    knock(t, 0.33, CAN, rng, 0.5)
+    t.add(0.34, hiss(rng, 0.2, 5200, 3600, 0.8, lambda x: (1 - x) ** 2), 0.55)  # psst
+
+
+def lift_glass(t, rng):
+    knock(t, POUR["open"], GLASS, rng, 0.35, 0.2)
+
+
+POURS = {
+    "moonshine": (open_jar, JAR, 4, 230, 1.0),
+    "courage": (open_flask, FLASK, 6, 380, 1.3),
+    "house": (lift_glass, GLASS, 1, 420, 1.4),
+    "beer": (open_can, CAN, 5, 260, 1.1),
+}
+
 ITEMS = {
     "moonshine": (7, moonshine_pick_up, moonshine_place_down, moonshine_use),
     "courage": (11, courage_pick_up, courage_place_down, courage_use),
@@ -152,7 +204,13 @@ ITEMS = {
 
 def main(out, only):
     os.makedirs(out, exist_ok=True)
-    for name in only or ITEMS:
+    for name in only or POURS:
+        track = pour(random.Random(len(name) * 31), *POURS[name])
+        track.add(0.0, rustle(random.Random(len(name)), 2.3), 0.05)
+        track.room()
+        track.write(os.path.join(out, "%s_pour.wav" % name), 0.5)
+        if name not in ITEMS:
+            continue
         seed, pick_up, place_down, use = ITEMS[name]
         for suffix, track, peak in (
             ("pick_up", pick_up(random.Random(seed)), 0.2),

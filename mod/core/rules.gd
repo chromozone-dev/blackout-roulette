@@ -10,7 +10,7 @@ const Drinks = preload("drinks.gd")
 ## Display order (settings, docs).
 const ORDER := [
 	"brave_blank", "hubris", "cold_feet", "misfire", "bottoms_up", "moonshine", "liquid_courage",
-	"round_on_the_house", "flatline",
+	"round_on_the_house", "pour_one_out", "flatline",
 	"last_rites", "took_a_live", "first_blood", "kill_shot", "sawed_off", "wasted_saw",
 	"smokers_cough", "self_own", "pickpocket", "jammed", "reversal", "prophecy", "untouchable",
 	"clean_sweep", "by_a_thread", "closing_time",
@@ -41,7 +41,7 @@ const INFO := {
 	},
 	"moonshine": {
 		"title": "MOONSHINE", "who": "subject",
-		"desc": "Drink the moonshine (a Blackout Roulette item): take a shot, whatever it does to you.",
+		"desc": "Drink the moonshine (a Blackout Roulette item), whatever it does to you.",
 	},
 	"liquid_courage": {
 		"title": "LIQUID COURAGE", "who": "subject",
@@ -50,6 +50,10 @@ const INFO := {
 	"round_on_the_house": {
 		"title": "ROUND ON THE HOUSE", "who": "others",
 		"desc": "Someone uses Round on the House (a Blackout Roulette item): everyone else drinks.",
+	},
+	"pour_one_out": {
+		"title": "POUR ONE OUT", "who": "subject",
+		"desc": "Pour out a drink you don't want (X on your turn). OFF: pouring is free.",
 	},
 	"flatline": {
 		"title": "FLATLINE", "who": "subject",
@@ -117,7 +121,7 @@ const INFO := {
 	},
 	"closing_time": {
 		"title": "CLOSING TIME", "who": "none",
-		"desc": "Final round: every sip counts double.",
+		"desc": "The last round of a match with more than one: every sip counts double.",
 	},
 }
 
@@ -128,27 +132,29 @@ static func rule(enabled: bool, kind: String, count: int = 1) -> Dictionary:
 	return {"enabled": enabled, "kind": kind, "count": count}
 
 
-## The default. Your house rules (Brave Blank, chug on beer, a shot when you die) plus the
-## ones that don't pile up too fast.
+## The default, balanced around one to one and a half drinks (12 sips each) per player per round,
+## plus a shot for dying: four players, three charges, new items on. Moonshine is the big gamble.
+## After changing a number here, check the average with tools/balance.ps1.
 static func standard() -> Dictionary:
 	return {
-		"brave_blank": rule(true, Drinks.SIP, 1),
+		"brave_blank": rule(true, Drinks.SIP, 2),
 		"hubris": rule(true, Drinks.SIP, 1),
 		"cold_feet": rule(true, Drinks.SIP, 1),
 		"misfire": rule(false, Drinks.SIP, 1),
-		"bottoms_up": rule(true, Drinks.CHUG),
+		"bottoms_up": rule(true, Drinks.SIP, 4),
 		"moonshine": rule(true, Drinks.SHOT, 1),
-		"liquid_courage": rule(true, Drinks.SHOT, 1),
-		"round_on_the_house": rule(true, Drinks.SIP, 2),
+		"liquid_courage": rule(true, Drinks.SIP, 4),
+		"round_on_the_house": rule(true, Drinks.SIP, 1),
+		"pour_one_out": rule(true, Drinks.SIP, 1),
 		"flatline": rule(true, Drinks.SHOT, 1),
 		"last_rites": rule(false, Drinks.SIP, 1),
 		"took_a_live": rule(false, Drinks.SIP, 1),
 		"first_blood": rule(false, Drinks.SIP, 1),
-		"kill_shot": rule(true, Drinks.SIP, 2),
-		"sawed_off": rule(true, Drinks.SIP, 2),
+		"kill_shot": rule(true, Drinks.SIP, 1),
+		"sawed_off": rule(true, Drinks.SIP, 1),
 		"wasted_saw": rule(true, Drinks.SIP, 2),
 		"smokers_cough": rule(true, Drinks.SIP, 1),
-		"self_own": rule(true, Drinks.SHOT, 1),
+		"self_own": rule(true, Drinks.SIP, 4),
 		"pickpocket": rule(true, Drinks.SIP, 1),
 		"jammed": rule(true, Drinks.SIP, 1),
 		"reversal": rule(true, Drinks.SIP, 1),
@@ -156,37 +162,36 @@ static func standard() -> Dictionary:
 		"untouchable": rule(true, Drinks.SIP, 3),
 		"clean_sweep": rule(true, Drinks.SIP, 2),
 		"by_a_thread": rule(true, Drinks.SIP, 2),
-		"closing_time": rule(true, Drinks.SIP, 2), # count = the sip multiplier
+		"closing_time": rule(false, Drinks.SIP, 2), # count = the sip multiplier
 	}
 
 
-## Sips only. No chugs or shots.
+## Sips only, a bit under one drink a round. No shot for dying either.
 static func casual() -> Dictionary:
 	var r := standard()
 	r.hubris.enabled = false
-	r.bottoms_up = rule(true, Drinks.SIP, 3)
-	r.moonshine = rule(true, Drinks.SIP, 3)
-	r.liquid_courage = rule(true, Drinks.SIP, 3)
-	r.round_on_the_house.count = 1
+	r.brave_blank.count = 1
+	r.bottoms_up.count = 2
+	r.moonshine = rule(true, Drinks.SIP, 4)
+	r.liquid_courage.count = 2
 	r.flatline = rule(true, Drinks.SIP, 3)
-	r.self_own = rule(true, Drinks.SIP, 2)
-	r.sawed_off.count = 1
+	r.self_own.count = 2
 	r.wasted_saw.count = 1
 	r.untouchable.count = 2
 	r.clean_sweep.count = 1
-	r.kill_shot.count = 1
 	r.by_a_thread.count = 1
-	r.closing_time.enabled = false
 	return r
 
 
-## Everything on, and it all hits harder.
+## Everything on, and it all hits harder. The items cost a whole drink.
 static func degenerate() -> Dictionary:
 	var r := standard()
 	for id in r:
 		r[id].enabled = true
 		if r[id].kind == Drinks.SIP and id != "closing_time":
 			r[id].count += 1
+	r.bottoms_up = rule(true, Drinks.CHUG)
+	r.liquid_courage = rule(true, Drinks.SHOT, 1)
 	r.flatline = rule(true, Drinks.CHUG)
 	r.self_own = rule(true, Drinks.CHUG)
 	return r

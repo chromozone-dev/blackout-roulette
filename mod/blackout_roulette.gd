@@ -29,6 +29,7 @@ const Build = preload("core/build.gd")
 const Moonshine = preload("core/moonshine.gd")
 const Items = preload("core/items.gd")
 const Courage = preload("core/courage.gd")
+const Pour = preload("core/pour.gd")
 const ItemInstaller = preload("game/items/item_installer.gd")
 const RulesMenu = preload("game/rules_menu.gd")
 
@@ -43,7 +44,7 @@ const HOOKS := {
 }
 
 ## Seconds from the game event to the callout, so it lands with the animation.
-const DELAY := {"load": 1.0, "shot": 0.5, "item": 2.4, "jam": 1.2, "round_won": 2.0}
+const DELAY := {"load": 1.0, "shot": 0.5, "item": 2.4, "pour": 1.6, "jam": 1.2, "round_won": 2.0}
 
 const LOG_PATH := "user://blackout_roulette.log"
 
@@ -70,6 +71,8 @@ var _items_in_play: Array = [] # keys the host hands out this match
 ## Who has Liquid Courage in them (every player tracks it; the host's copy decides).
 var courage := Courage.new()
 var _courage_round := -1
+var pouring := Pour.new() # host: the pour request being answered
+var pour_sounds := {}     # item id -> AudioStreamWAV (null: silent)
 var _items_reason := ""
 var _acks := {}           # host: steam id -> mod build of each modded client
 var _ack_items := {}      # host: steam id -> item keys that client installed
@@ -115,6 +118,10 @@ func _ready() -> void:
 
 ## F1: the rules. In a match, the ones in play (read-only); anywhere else, your own to edit.
 func _input(event: InputEvent) -> void:
+	if ((event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X)
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X)):
+		_pour_hovered()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1):
 		return
 	if rules_menu.is_open():
@@ -186,6 +193,13 @@ func report_item(user_props, packet: Dictionary) -> void:
 	})
 
 
+func report_pour(user: int, item: int) -> void:
+	_touch()
+	log_line("%s pours out item %d" % [table.name_of(user), item])
+	if _refereeing():
+		_host_event({"type": "pour", "user": user, "item": item})
+
+
 ## From the packet manager hook, for every packet the host sends or pipes to itself: stamps
 ## the host's decisions on the game's packets so every player applies the same result. The
 ## Moonshine roll goes on its item packet; whether Liquid Courage saves a shot on the shot.
@@ -196,6 +210,14 @@ func stamp_item_packet(packet: Dictionary) -> void:
 		if courage.stamp(packet):
 			log_line("liquid courage saves %s" % table.name_of(int(packet.shooter_socket_self)))
 		return
+	if pouring.stamp(packet):
+		# A beer that isn't drunk racks no shell, so it can't end the turn by emptying the gun. Ask
+		# again as for an item that never does (a turn that's out of time still ends).
+		var gs = table.game_state()
+		packet.ending_turn_after_item_use = gs.CheckIfEndingTurnAfterItemUse(Items.MOONSHINE, int(packet.socket_number))
+		return
+	if Pour.is_pour(packet): # already marked (every packet passes here twice): nothing to roll
+		return
 	if not Moonshine.is_use_packet(packet) or packet.has(Moonshine.PACKET_KEY):
 		return
 	var p = table.props(int(packet.get("socket_number", -1)))
@@ -203,6 +225,22 @@ func stamp_item_packet(packet: Dictionary) -> void:
 		return
 	Moonshine.stamp(packet, int(p.health_current), int(p.health_on_round_start), rng.randf())
 	log_line("moonshine for %s: %+d" % [table.name_of(int(packet.socket_number)), Moonshine.delta_of(packet)])
+
+
+## Host: a player asks to pour a drink out. False: refuse it.
+func begin_pour(packet: Dictionary) -> bool:
+	if not Pour.is_request(packet) or not table.is_host():
+		return true
+	if not items_on or not Pour.is_valid_request(packet):
+		log_line("refused a pour: %s" % packet)
+		return false
+	pouring.begin(packet)
+	return true
+
+
+func end_pour(packet: Dictionary) -> void:
+	if Pour.is_request(packet):
+		pouring.end()
 
 
 func report_jam(user: int, target: int) -> void:
@@ -510,6 +548,57 @@ func _guard_table() -> void:
 	_table_blocked = viewing
 
 
+## The drink under the pointer, if it's yours to pour out right now, else null.
+func _pourable_under_pointer(p) -> Node3D:
+	if p == null or not items_on or rules_menu.is_open():
+		return null
+	if not p.has_turn or not p.major_permission_enabled or p.is_stealing_item or p.is_interacting_with_item or p.is_holding_shotgun:
+		return null
+	if p.camera_look.looking_active or not p.mouse_raycast.getting_selection:
+		return null
+	var branch = p.interaction.activeInteractionBranch
+	if branch == null or not is_instance_valid(branch) or branch.interactionAlias != "item" or not branch.interactionAllowed:
+		return null
+	if int(branch.socket_number) != int(p.socket_number) or not Pour.can_pour(int(branch.item_id)):
+		return null
+	return branch.get_parent()
+
+
+## X over one of your drinks on your turn. Works on a greyed-out one too (a second Liquid Courage).
+func _pour_hovered() -> void:
+	if not table.in_match():
+		return
+	var p = table.props(table.local_socket())
+	var item := _pourable_under_pointer(p)
+	if item == null:
+		return
+	get_viewport().set_input_as_handled()
+	p.description.EndLerp()
+	p.item_interaction.PourRequest(item)
+	# If the host refuses (or it gets lost), don't leave the player unable to click anything.
+	await get_tree().create_timer(3.0).timeout
+	if is_instance_valid(p) and p.is_active and p.has_turn and not p.is_interacting_with_item and not p.is_holding_shotgun \
+			and is_instance_valid(item) and table.current_turn_socket() == int(p.socket_number):
+		p.permissions.SetMainPermission(true)
+
+
+const POUR_HINT := "\nX: POUR IT OUT"
+
+## Your own drinks say so in their tooltip.
+func _label_pourable() -> void:
+	if not items_on or not table.in_match():
+		return
+	var p = table.props(table.local_socket())
+	if p == null:
+		return
+	for item in p.user_inventory_instance_array:
+		if item == null or not is_instance_valid(item) or not Pour.can_pour(int(item.get_child(1).item_id)):
+			continue
+		var indicator = item.get_child(0)
+		if not String(indicator.itemDescription).ends_with(POUR_HINT):
+			indicator.itemDescription += POUR_HINT
+
+
 func _in_lobby() -> bool:
 	return _lobby != null and is_instance_valid(_lobby) and _lobby.is_inside_tree()
 
@@ -657,9 +746,10 @@ func _measure_frames(name: String) -> void:
 func _process(delta: float) -> void:
 	_worst_frame_ms = maxf(_worst_frame_ms, delta * 1000.0)
 	_guard_table()
+	_label_pourable()
 
 
-## Testing (--blackout-new-items with --blackout-screenshots): screenshots at the given seconds
+## Testing (--blackout-new-items or --blackout-pour with --blackout-screenshots): screenshots at the given seconds
 ## from now, at most a few batches per match.
 var _snapshot_batches := 0
 var _worst_frame_ms := 0.0
@@ -667,7 +757,8 @@ func debug_snapshots(name: String, at: Array) -> void:
 	if args.has("new-items") and not args.has("screenshots"):
 		_measure_frames(name)
 		return
-	if not (args.has("new-items") and args.has("screenshots")) or _snapshot_batches >= 8:
+	var wanted: bool = args.has("new-items") or (args.has("pour") and name.begins_with("pour"))
+	if not (wanted and args.has("screenshots")) or _snapshot_batches >= 14:
 		return
 	_snapshot_batches += 1
 	var start := Time.get_ticks_msec()

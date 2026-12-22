@@ -9,6 +9,7 @@ const STALL_SECONDS := 90.0
 const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12]
 const OURS := [7, 11, 12] # core/items.gd
+const Pour = preload("../core/pour.gd")
 
 var mod # blackout_roulette.gd
 var table # table.gd
@@ -26,6 +27,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not table.in_match():
 		return
+	if mod.args.has("pour") and table.current_turn_socket() < 0 and table.game_state() != null:
+		table.game_state().MAIN_active_first_socket_to_die = table.local_socket() # testing: you go first
 	if Time.get_ticks_msec() - mod.last_activity_msec > STALL_SECONDS * 1000.0:
 		mod.log_line("AUTOPLAY STALLED: nothing happened for %d s" % STALL_SECONDS)
 		mod.last_activity_msec = Time.get_ticks_msec()
@@ -63,7 +66,7 @@ func _take_turn(p) -> void:
 	if table.current_turn_socket() != s or not p.has_turn:
 		_acting = false
 		return
-	if rng.randf() < 0.5 and await _use_item(p):
+	if rng.randf() < (0.9 if mod.args.has("pour") else 0.5) and await _use_item(p):
 		await _settle(p, 7.0)
 	else:
 		await _shoot(p)
@@ -88,6 +91,12 @@ func _use_item(p) -> bool:
 			choices = ours
 	var node = choices[rng.randi_range(0, choices.size() - 1)]
 	var id := int(node.get_child(1).item_id)
+	if mod.items_on and Pour.can_pour(id) and rng.randf() < (0.7 if mod.args.has("pour") else 0.12):
+		if mod.args.has("pour") and p.is_active:
+			await _pour_like_a_player(p, node)
+		else:
+			p.item_interaction.PourRequest(node)
+		return true
 	mod.log_line("autoplay: %s uses item %d" % [table.name_of(s), id])
 	p.item_interaction.InteractWithItemRequest(node)
 	if id == 3:
@@ -101,6 +110,22 @@ func _use_item(p) -> bool:
 			mod.log_line("autoplay: %s steals item %d" % [table.name_of(s), int(loot.get_child(1).item_id)])
 			p.item_interaction.InteractWithItemRequest(loot, true)
 	return true
+
+
+## Testing: your seat does it for real: the pointer on the item, its tooltip, then the X key.
+func _pour_like_a_player(p, node: Node3D) -> void:
+	p.mouse_raycast.GetRaycastOverride(p.mouse_raycast.unproject_position(node.global_position + Vector3(0, 0.6, 0)))
+	await get_tree().create_timer(0.8).timeout
+	mod.log_line("autoplay: %s points at item %d; X would pour: %s" % [p.user_name, int(node.get_child(1).item_id), mod._pourable_under_pointer(p)])
+	mod.hud._screenshot("pour_tooltip")
+	await get_tree().create_timer(0.2).timeout
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_X
+		key.pressed = pressed
+		Input.parse_input_event(key)
+	await get_tree().create_timer(0.2).timeout
+	p.mouse_raycast.StopRaycastOverride()
 
 
 func _item_makes_sense(s: int, id: int) -> bool:

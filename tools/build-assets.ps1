@@ -12,7 +12,8 @@ param([string[]]$Only = @(), [switch]$SoundsOnly)
 $models = @('moonshine', 'courage', 'house')
 if ($Only.Count) { $models = $Only }
 
-python (Join-Path $RepoRoot 'assets/src/item_sounds.py') (Join-Path $RepoRoot 'mod/assets') @models
+$sounds = if ($Only.Count) { $Only } else { $models + 'beer' } # the beer only has a pour
+python (Join-Path $RepoRoot 'assets/src/item_sounds.py') (Join-Path $RepoRoot 'mod/assets') @sounds
 if ($LASTEXITCODE) { throw 'sounds failed' }
 if ($SoundsOnly) { return }
 

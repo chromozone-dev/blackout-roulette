@@ -15,24 +15,29 @@ extends RefCounted
 const Items = preload("../../core/items.gd")
 const Liquid = preload("../fx/liquid.gd")
 const Wav = preload("../fx/wav.gd")
+const PourAnim = preload("pour_anim.gd")
 
 ## Settings key (core/items.gd) -> how it looks. liquid: [body, top] colours (dark and
 ## saturated: the game's grading washes colours out; see CLAUDE.md). fp_glow: first-person
 ## props are lit only by a dim backlight. full: how full the container is (0..1).
+## pour, neck: the colour that runs out when it's poured away, and how wide the opening is.
 ## Its sounds are <model>_{pick_up,place_down,use_fp,use_tp}.wav, next to the model.
 const SPECS := {
 	"moonshine": {
 		"model": "moonshine.glb",
 		"liquid": [Color(0.62, 0.26, 0.03), Color(0.78, 0.4, 0.08)], # deep amber
 		"fp_glow": 0.3, "full": 0.82, # the surface sits just above the label
+		"pour": Color(0.62, 0.26, 0.03), "neck": 0.4,
 	},
 	"liquid_courage": {
 		"model": "courage.glb", # a steel flask: no liquid to see
+		"pour": Color(0.5, 0.2, 0.03), "neck": 0.12,
 	},
 	"round_on_the_house": {
 		"model": "house.glb", "table": "tray", "hand": "glass",
 		"liquid": [Color(0.5, 0.03, 0.02), Color(0.66, 0.08, 0.04)], # cinnamon schnapps red
 		"fp_glow": 0.3, "full": 0.8,
+		"pour": Color(0.5, 0.03, 0.02), "neck": 0.35,
 	},
 }
 ## --blackout-liquid-swatches deals these out across Moonshine's jars (testing colours in-game).
@@ -386,6 +391,23 @@ func install_player(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -
 				_drain(tp, String(path).replace(":visible", "/liquid:fill"), TP_DRAIN, _full(), TP_DROP + 0.05)
 		_bring_hands_home(tp)
 		tp_player.get_animation_library("").add_animation(TP_ANIM % id, tp)
+	failed = PourAnim.install(inst, fp_player, tp_player, id, fp_prop, p.user_item_array_mesh_L[id],
+		spec.pour, spec.neck, fp_player.get_animation(FP_ANIM % id), tp_player.get_animation(TP_ANIM % id))
+
+
+## The game's own beer can be poured out too: the start and end of its animations, no shotgun.
+static func install_beer_pour(p, fp_player: AnimationPlayer, tp_player: AnimationPlayer) -> String:
+	var inst: Node = p.get_parent().get_parent()
+	var fp_beer: Node3D = inst.get_node_or_null(FP_BEER)
+	if fp_beer == null:
+		return "the player scene changed shape (game update?)"
+	var no_shotgun := func(path: String) -> String: return "" if "shotgun main parent" in path else path
+	var fp := _cut(fp_player.get_animation(FP_ANIM % BEER), FP_CUT, no_shotgun)
+	_light_early(fp)
+	var tp := _cut(tp_player.get_animation(TP_ANIM % BEER), TP_CUT, no_shotgun)
+	_bring_hands_home(tp)
+	return PourAnim.install(inst, fp_player, tp_player, BEER, fp_beer, p.user_item_array_mesh_L[BEER],
+		Color(0.6, 0.36, 0.06), 0.25, fp, tp)
 
 
 static func _hide_beer(prop: Node3D, beer: Node3D) -> void:

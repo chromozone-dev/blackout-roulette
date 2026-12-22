@@ -83,8 +83,10 @@ func round_index() -> int:
 	return int(gs.MAIN_active_round_index) if gs != null else 0
 
 
+## The last round of a longer match. A one-round match has no final round to build up to:
+## Closing Time would just double the whole thing.
 func is_final_round() -> bool:
-	return round_index() == int(vars().debug_round_index_to_end_game_at)
+	return round_index() > 0 and round_index() == int(vars().debug_round_index_to_end_game_at)
 
 
 func current_turn_socket() -> int:

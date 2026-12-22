@@ -5,6 +5,7 @@ extends "res://multiplayer/scripts/user scripts/MP_ItemInteraction.gd"
 
 const Items = preload("../../core/items.gd")
 const Moonshine = preload("../../core/moonshine.gd")
+const Pour = preload("../../core/pour.gd")
 
 ## Into the use animation: when the charges show (the drink comes down) and when the beer's
 ## sound is cut, before its shotgun rack (only if an item's own sound didn't load).
@@ -16,7 +17,10 @@ func ReceivePacket_InteractWithItem(packet : Dictionary):
 	if packet.socket_number == properties.socket_number:
 		var mod = get_node_or_null("/root/BlackoutRoulette")
 		if mod != null:
-			mod.report_item(properties, packet)
+			if Pour.is_pour(packet):
+				mod.report_pour(int(packet.socket_number), int(packet.item_id))
+			else:
+				mod.report_item(properties, packet)
 	super(packet)
 
 
@@ -29,11 +33,58 @@ func ReceivePacket_InteractWithItem_Secondary(packet : Dictionary):
 
 
 func ChangeGameStateWithItem(item_id : int, packet : Dictionary = {}):
+	if Pour.is_pour(packet):
+		_pour_out(active_id)
+		return
 	if Items.is_ours(active_id):
 		properties.stat_number_of_items_used += 1
 		_drink(active_id, packet)
 		return
 	await super(item_id, packet)
+
+
+## Asks the host to pour one of our own drinks out (core/pour.gd): the game's item request, marked.
+func PourRequest(item_object_parent : Node3D) -> void:
+	properties.permissions.SetMainPermission(false)
+	GetItemVariables(item_object_parent)
+	var packet = {
+		"packet category": "MP_PacketVerification",
+		"packet alias": "interact with item request",
+		"sent_from": "client",
+		"packet_id": 22,
+		"item_socket_number": active_interaction_branch.socket_number,
+		"local_grid_index": active_interaction_branch.local_grid_index,
+		"item_id": active_id,
+		"stealing_item": false,
+		"sent_from_socket": properties.socket_number,
+		Pour.PACKET_KEY: true,
+	}
+	properties.intermediary.packets.send_p2p_packet_directly_to_host(GlobalSteam.STEAM_ID, packet)
+	if GlobalVariables.mp_debugging:
+		properties.intermediary.packets.PipeData(packet)
+
+
+## Runs on every machine. No effect to apply: the game takes the item off the table and picks it
+## up as usual, then plays "use item id <active_id>", so point that at the pour animation once the
+## pickup (which needs the real id) has started.
+func _pour_out(id: int) -> void:
+	await get_tree().process_frame
+	active_id = Pour.ANIM_BASE + id
+	var mod = get_node_or_null("/root/BlackoutRoulette")
+	var first_person: bool = properties.is_active
+	var animator: AnimationPlayer = animator_items_firstperson if first_person else animator_items_thirdperson
+	var anim := ("use item id %d first person" if first_person else "use item id %d third person") % active_id
+	var waited := 0.0
+	while animator.current_animation != anim and waited < 4.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	if mod == null:
+		return
+	mod.debug_snapshots("pour%d_%s_%s" % [id, "fp" if first_person else "tp", properties.user_name], range(12).map(func(i): return i * 0.2))
+	var speaker = properties.item_manager.speaker_fp_initial_interaction if first_person else properties.item_manager.speaker_tp_initial_interaction
+	speaker.stream = mod.pour_sounds.get(id)
+	if speaker.stream != null:
+		speaker.play()
 
 
 ## Runs on every machine for the drinker's instance, so every player ends up in the same state.

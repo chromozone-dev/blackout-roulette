@@ -40,6 +40,15 @@ Drinking-game mod ("Last Call" mode) for Buckshot Roulette multiplayer. Read REA
   `LIQUID_CANDIDATES`). `-Flags no-liquid` turns the shader off to compare performance.
   Pass `source_color` uniforms as `Color`, never `Vector3`: a Vector3 skips the sRGB-to-linear
   conversion and renders far too light (this was most of the milky-white Moonshine).
+- **Pouring drinks out (X):** `core/pour.gd`. The client marks the game's "interact with item
+  request", the host marks its answer (`begin_pour`/`stamp_item_packet`), and the item hook then
+  skips the effect and points `active_id` at 100 + id for the animation (`game/items/pour_anim.gd`,
+  built from the use animation; sounds `<model>_pour.wav`). Any new drink belongs in `POURABLE`
+  and needs `pour`/`neck` in `SPECS`. Test with `-Flags pour -Screenshots 1` (your seat goes first
+  and presses X).
+- **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
+  averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1. After changing what a rule costs or adding one, run
+  `./tools/balance.ps1` and update the table in docs/rules.md.
 - **Rules menu (F1):** `game/rules_menu.gd`. In the lobby it edits `settings` (saved as
   overrides on the preset via `Rules.overrides_between`); in a match it shows the host's rules,
   sent in `hello`. New rules: add to `Rules.ORDER`, `INFO`, `standard()`, the referee, a test,

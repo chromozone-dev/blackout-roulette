@@ -29,7 +29,7 @@ func test_brave_blank_everyone_else_drinks() -> void:
 	var calls := shot(r, 1, 1, "blank")
 	var c := find(calls, "brave_blank")
 	ok(not c.is_empty(), "brave blank called")
-	eq(drinks_of(c), {0: "sip:1", 2: "sip:1", 3: "sip:1"}, "everyone but the shooter")
+	eq(drinks_of(c), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "everyone but the shooter")
 	ok(String(c.detail).contains("67%"), "detail shows the odds: " + String(c.detail))
 
 
@@ -79,19 +79,19 @@ func test_no_hubris_at_good_odds() -> void:
 
 # --- Items -----------------------------------------------------------------------------------
 
-func test_beer_is_a_chug_and_ejects_the_shell() -> void:
+func test_beer_is_half_a_drink_and_ejects_the_shell() -> void:
 	var r := ref("standard", 1, 2)
 	var c := find(item(r, 3, Referee.ITEM_BEER, "blank"), "bottoms_up")
-	eq(drinks_of(c), {3: "chug:1"}, "beer means chug")
+	eq(drinks_of(c), {3: "sip:4"}, "beer means half a drink")
 	eq(r.shells.blanks, 1, "the ejected blank is gone")
 
 
-func test_stolen_beer_robs_the_victim_and_the_thief_chugs() -> void:
+func test_stolen_beer_robs_the_victim_and_the_thief_drinks() -> void:
 	var r := ref()
 	var calls := item(r, 0, Referee.ITEM_BEER, "live", {"stolen_from": 2})
 	eq(rules_of(calls), ["pickpocket", "bottoms_up"], "both rules")
 	eq(drinks_of(find(calls, "pickpocket")), {2: "sip:1"}, "victim sips")
-	eq(drinks_of(find(calls, "bottoms_up")), {0: "chug:1"}, "thief chugs")
+	eq(drinks_of(find(calls, "bottoms_up")), {0: "sip:4"}, "thief drinks")
 
 
 func test_smokers_cough_only_at_full_health() -> void:
@@ -114,7 +114,7 @@ func test_jammed_player_drinks() -> void:
 
 func test_sawed_off_hit_and_wasted_saw() -> void:
 	var r := ref("standard", 2, 2)
-	eq(drinks_of(find(shot(r, 0, 1, "live", true), "sawed_off")), {1: "sip:2"}, "victim of the saw")
+	eq(drinks_of(find(shot(r, 0, 1, "live", true), "sawed_off")), {1: "sip:1"}, "victim of the saw")
 	eq(drinks_of(find(shot(r, 0, 1, "blank", true), "wasted_saw")), {0: "sip:2"}, "saw wasted on a blank")
 
 
@@ -136,7 +136,7 @@ func test_self_own() -> void:
 	var r := ref("standard", 1, 2)
 	item(r, 2, Referee.ITEM_INVERTER)
 	var calls := shot(r, 0, 2, "live")
-	eq(drinks_of(find(calls, "self_own")), {2: "shot:1"}, "inverted it, then took it")
+	eq(drinks_of(find(calls, "self_own")), {2: "sip:4"}, "inverted it, then took it")
 
 
 func test_untouchable_after_three_self_blanks() -> void:
@@ -174,15 +174,20 @@ func test_clean_sweep() -> void:
 
 
 func test_closing_time_doubles_sips_but_not_chugs() -> void:
-	var r := ref("standard", 2, 1, true)
+	var r := ref("degenerate", 2, 1, true)
 	eq(find(r.handle({"type": "load", "lives": 2, "blanks": 1, "round_index": 0, "final_round": true}), "closing_time"), {}, "announced once per round")
 	var calls := shot(r, 1, 1, "blank")
-	eq(drinks_of(find(calls, "brave_blank")), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "doubled")
+	eq(drinks_of(find(calls, "brave_blank")), {0: "sip:6", 2: "sip:6", 3: "sip:6"}, "doubled")
 	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "chug:1"}, "a chug is a chug")
 
 
+func test_closing_time_is_off_in_standard() -> void:
+	var r := ref("standard", 2, 1, true)
+	eq(drinks_of(find(shot(r, 1, 1, "blank"), "brave_blank")), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "not doubled")
+
+
 func test_closing_time_is_announced_at_the_final_round() -> void:
-	var r := Referee.new(Rules.standard())
+	var r := Referee.new(Rules.degenerate())
 	r.set_players([0, 1])
 	var calls := r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 2, "final_round": true})
 	eq(rules_of(calls), ["closing_time"], "announced")
@@ -191,7 +196,7 @@ func test_closing_time_is_announced_at_the_final_round() -> void:
 
 func test_sober_is_all_water() -> void:
 	var r := ref("sober")
-	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "water:1"}, "beer becomes water")
+	eq(drinks_of(find(item(r, 0, Referee.ITEM_BEER), "bottoms_up")), {0: "water:4"}, "beer becomes water")
 
 
 # --- Cold Feet, Misfire ---------------------------------------------------------------------
@@ -240,7 +245,7 @@ func test_kill_shot_hands_out() -> void:
 	var c := find(shot(r, 0, 2, "live", false, 0), "kill_shot")
 	eq(int(c.subject), 0, "the shooter")
 	eq(c.drinks, [], "nothing on the tab")
-	eq(c.handout, {"kind": "sip", "count": 2}, "hands out 2 sips")
+	eq(c.handout, {"kind": "sip", "count": 1}, "hands out 1 sip")
 	ok(find(shot(ref("standard", 2, 1), 2, 2, "live", false, 0), "kill_shot").is_empty(), "not for shooting yourself")
 
 

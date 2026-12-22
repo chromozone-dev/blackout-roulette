@@ -7,6 +7,8 @@ extends Node
 
 const Items = preload("../../core/items.gd")
 const DrinkItem = preload("drink_item.gd")
+const Pour = preload("../../core/pour.gd")
+const Wav = preload("../fx/wav.gd")
 
 const FP_PLAYER := "user managers/animations_first person/animator_items"
 const TP_PLAYER := "user managers/animations_third person/animator_items third person"
@@ -17,6 +19,7 @@ var table
 var _items: Array = [] # DrinkItem, still installing or installed
 var _resources_done := false
 var _players_done := {}
+var _beer_failed := false
 
 
 func _ready() -> void:
@@ -60,13 +63,30 @@ func _process(_delta: float) -> void:
 				item.install_player(p, fp_player, tp_player)
 			if item.failed != "":
 				_drop(item)
+		var beer_failed := DrinkItem.install_beer_pour(p, fp_player, tp_player) if fp_player != null and tp_player != null else "no animators"
+		if beer_failed != "" and not _beer_failed:
+			_beer_failed = true
+			mod.log_line("beer pouring FAILED: %s" % beer_failed)
 		_players_done[p.get_instance_id()] = true
 	if not all.is_empty() and _players_done.size() == all.size():
 		set_process(false)
-		var keys: Array = _items.map(func(i): return i.key) if _items.size() == Items.ORDER.size() else []
+		var keys: Array = _items.map(func(i): return i.key) if _items.size() == Items.ORDER.size() and not _beer_failed else []
 		mod.log_line("items installed for %d players: %s" % [all.size(), ", ".join(keys)])
+		_load_pour_sounds()
 		_warm_up_shader()
 		mod.on_items_installed(keys)
+
+
+func _load_pour_sounds() -> void:
+	var assets: String = (mod.get_script() as Script).resource_path.get_base_dir().path_join("assets")
+	for id in Pour.POURABLE:
+		var name := "beer"
+		if id != Pour.BEER:
+			name = String(DrinkItem.SPECS[Items.key_of(id)].model).get_basename()
+		var stream := Wav.load_file(assets.path_join(name + "_pour.wav"))
+		if stream == null:
+			mod.log_line("couldn't load %s_pour.wav: pouring it is silent" % name)
+		mod.pour_sounds[id] = stream
 
 
 ## Godot compiles a shader the first time it draws it, which stalls that frame (about 50 ms here).

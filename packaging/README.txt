@@ -15,6 +15,7 @@ INSTALL (every player)
 IN GAME
   F1    the rules: edit yours in the lobby (they apply when you host); in a match, see the host's
   Tab   the bar tab
+  X     on your turn, over one of your own drinks: pour it out instead of drinking it
 
 UNINSTALL
   Double-click Uninstall.cmd. Your rules are kept in

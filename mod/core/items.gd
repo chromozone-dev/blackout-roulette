@@ -17,11 +17,11 @@ const ROUND_ON_THE_HOUSE := 12
 const CATALOG := {
 	"moonshine": {
 		"id": MOONSHINE, "name": "MOONSHINE", "label": "Moonshine", "per_player": 1, "on_table": 32,
-		"description": "50% CHANCE TO REGAIN 2 CHARGES.\nIF NOT, LOSE 1. CAN'T KILL YOU.\nTAKE A SHOT EITHER WAY.",
+		"description": "50% CHANCE TO REGAIN 2 CHARGES.\nIF NOT, LOSE 1. CAN'T KILL YOU.\nYOU DRINK EITHER WAY.",
 	},
 	"liquid_courage": {
 		"id": LIQUID_COURAGE, "name": "LIQUID COURAGE", "label": "Liquid Courage", "per_player": 1, "on_table": 32,
-		"description": "THE NEXT LIVE YOU FIRE AT YOURSELF\nCOSTS NO CHARGE. THIS ROUND ONLY.\nIT COSTS YOU A SHOT INSTEAD.",
+		"description": "THE NEXT LIVE YOU FIRE AT YOURSELF\nCOSTS NO CHARGE. THIS ROUND ONLY.\nYOU DRINK INSTEAD.",
 	},
 	"round_on_the_house": {
 		"id": ROUND_ON_THE_HOUSE, "name": "ROUND ON THE HOUSE", "label": "Round on the House", "per_player": 1, "on_table": 32,

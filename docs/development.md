@@ -9,6 +9,8 @@
 ```powershell
 ./tools/get-godot.ps1                    # Godot 4.1.1 (the game's engine) into .tools/, once
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
+./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
+                                         # -Preset casual, -Charges 5
 
 ./tools/launch.ps1 -Install              # reinstall from mod/ and start the game
 ./tools/launch.ps1 -Install -Bots        # local match vs 3 bots, no lobby
@@ -16,6 +18,8 @@
                                          # unattended test match; prints the mod log
 ./tools/launch.ps1 -Install -Bots -Autoplay -NewItems -Screenshots 1 -Wait
                                          # only our items in the briefcase; screenshots of each drink
+./tools/launch.ps1 -Install -Bots -Autoplay -Flags pour -Screenshots 1 -Wait
+                                         # everyone pours drinks out; your seat with the X key
 ./tools/build-assets.ps1                 # rebuild mod/assets/*.glb (Blender, Pillow); -Only courage
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
@@ -96,7 +100,7 @@ mod/
   assets/                the items' models and sounds, built by tools/build-assets.ps1
 assets/src/              the scripts that make the models, textures and sounds
 tests/                   unit tests (Godot 4.1.1 headless)
-tools/                   install, uninstall, launch, test, package, get-godot, build-assets
+tools/                   install, uninstall, launch, test, balance, package, get-godot, build-assets
 packaging/               the release zip's installer (Install.cmd, Uninstall.cmd) and README
 ```
 

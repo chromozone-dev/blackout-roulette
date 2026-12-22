@@ -7,6 +7,7 @@
 ##              (saved: Liquid Courage took the hit, so the live cost no charge)
 ##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell, next_socket,
 ##               moonshine_delta, moonshine_good}
+##   pour       {user, item}: poured a drink out instead of drinking it
 ##   jam        {user, target}
 ##   round_won  {winner, health, max_health}
 ##
@@ -30,6 +31,11 @@ const ITEM_INVERTER := 9
 const ITEM_REMOTE := 10
 const ITEM_LIQUID_COURAGE := 11
 const ITEM_ROUND_ON_THE_HOUSE := 12
+
+const POURED := {
+	ITEM_BEER: "A PERFECTLY GOOD BEER", ITEM_MOONSHINE: "THE MOONSHINE",
+	ITEM_LIQUID_COURAGE: "THEIR COURAGE", ITEM_ROUND_ON_THE_HOUSE: "EVERYONE'S ROUND",
+}
 
 ## Brave Blank needs the odds of a live to be strictly above this; Hubris at or above it.
 var brave_threshold := 0.5
@@ -62,6 +68,7 @@ func handle(event: Dictionary) -> Array[Dictionary]:
 		"load": return _on_load(event)
 		"shot": return _on_shot(event)
 		"item": return _on_item(event)
+		"pour": return _on_pour(event)
 		"jam": return _on_jam(event)
 		"round_won": return _on_round_won(event)
 	return []
@@ -216,6 +223,13 @@ func _moonshine_detail(e: Dictionary) -> String:
 	if bool(e.get("moonshine_good", false)):
 		return "GOOD BATCH, WASTED ON {subject}. ALREADY AT FULL HEALTH."
 	return "BAD BATCH. {subject} IS TOO FAR GONE TO NOTICE."
+
+
+func _on_pour(e: Dictionary) -> Array[Dictionary]:
+	if not _on("pour_one_out"):
+		return []
+	var user := int(e.user)
+	return [_call("pour_one_out", user, "{subject} POURS OUT %s." % POURED.get(int(e.item), "A DRINK"), [user])]
 
 
 func _on_jam(e: Dictionary) -> Array[Dictionary]:

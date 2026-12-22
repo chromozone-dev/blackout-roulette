@@ -6,11 +6,12 @@ The mod tracks the real odds and what each player knows, and calls out who drink
 happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 
 - **House rules:** Brave Blank (beat the odds on yourself, everyone else drinks), Bottoms Up
-  (beer = chug), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
-- **New items:** Moonshine (50% to regain 2 charges, otherwise lose 1; a shot either way),
-  Liquid Courage (the next live you fire at yourself costs a shot, not a charge) and Round on
+  (beer = 4 sips), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
+- **New items:** Moonshine (50% to regain 2 charges, otherwise lose 1; you drink either way),
+  Liquid Courage (the next live you fire at yourself costs a drink, not a charge) and Round on
   the House (a charge back, everyone else drinks).
-- **Presets:** Casual, Standard, Degenerate, Sober. Press **F1** in the lobby to change any
+- **Don't want it?** Press **X** on one of your own drinks to pour it out instead, for a sip.
+- **Presets:** Casual, Standard (a drink or so per round), Degenerate, Sober. Press **F1** in the lobby to change any
   rule; in a match F1 shows the rules in play.
 - **The host referees.** Friends without the mod can still join; they just don't see calls.
   New items only appear when every player installed the same zip.

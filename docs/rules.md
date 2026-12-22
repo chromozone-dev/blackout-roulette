@@ -5,23 +5,24 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 
 | Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
 |---|---|---|---|---|---|---|
-| `brave_blank` | Brave Blank | Shoot yourself when a live is **more likely than not** (above `brave_blank_threshold`, 50%), without having checked the shell, and hit a blank | Others | 1 sip | 1 sip | 2 sips |
+| `brave_blank` | Brave Blank | Shoot yourself when a live is **more likely than not** (above `brave_blank_threshold`, 50%), without having checked the shell, and hit a blank | Others | 1 sip | 2 sips | 3 sips |
 | `hubris` | Hubris | Shoot yourself at even odds or worse, unchecked, and take a live | You | off | 1 sip | 2 sips |
 | `cold_feet` | Cold Feet | Shoot someone else when a **blank** was more likely (the mirror of Brave Blank), without having checked the shell | You | 1 sip | 1 sip | 2 sips |
 | `misfire` | Misfire | Shoot someone else with a blank (unless Cold Feet or Wasted Saw already called it) | You | off | off | 2 sips |
-| `bottoms_up` | Bottoms Up | Use a beer (stolen ones too) | You | 3 sips | chug | chug |
-| `moonshine` | Moonshine | Drink the Moonshine (new item; only when everyone has the mod), good batch or bad | You | 3 sips | shot | shot |
-| `liquid_courage` | Liquid Courage | Your Liquid Courage (new item) saves you from a live you fired at yourself: no charge lost, drink instead. Drinking the flask is only announced | You | 3 sips | shot | shot |
-| `round_on_the_house` | Round on the House | Someone uses Round on the House (new item; they get a charge back) | Others | 1 sip | 2 sips | 3 sips |
+| `bottoms_up` | Bottoms Up | Use a beer (stolen ones too) | You | 2 sips | 4 sips | chug |
+| `moonshine` | Moonshine | Drink the Moonshine (new item; only when everyone has the mod), good batch or bad | You | 4 sips | shot | shot |
+| `liquid_courage` | Liquid Courage | Your Liquid Courage (new item) saves you from a live you fired at yourself: no charge lost, drink instead. Drinking the flask is only announced | You | 2 sips | 4 sips | shot |
+| `round_on_the_house` | Round on the House | Someone uses Round on the House (new item; they get a charge back) | Others | 1 sip | 1 sip | 2 sips |
+| `pour_one_out` | Pour One Out | Pour out a drink you don't want (below). Off: pouring is free | You | 1 sip | 1 sip | 2 sips |
 | `flatline` | Flatline | Lose your last charge | You | 3 sips | shot | chug |
 | `last_rites` | Last Rites | Someone loses their last charge | Others | off | off | 2 sips |
 | `took_a_live` | Took a Live | Get hit by a live round | You | off | off | 2 sips |
 | `first_blood` | First Blood | Be the first to lose a charge in a round | You | off | off | 2 sips |
-| `kill_shot` | Kill Shot | Take someone else's last charge | You hand out | 1 sip | 2 sips | 3 sips |
-| `sawed_off` | Sawed Off | Get hit by someone else's sawed-off live round | You | 1 sip | 2 sips | 3 sips |
+| `kill_shot` | Kill Shot | Take someone else's last charge | You hand out | 1 sip | 1 sip | 2 sips |
+| `sawed_off` | Sawed Off | Get hit by someone else's sawed-off live round | You | 1 sip | 1 sip | 2 sips |
 | `wasted_saw` | Wasted Saw | Saw off the barrel, then fire a blank | You | 1 sip | 2 sips | 3 sips |
 | `smokers_cough` | Smoker's Cough | Smoke cigarettes at full health | You | 1 sip | 1 sip | 2 sips |
-| `self_own` | Self-Own | Invert a shell, then take it yourself as a live | You | 2 sips | shot | chug |
+| `self_own` | Self-Own | Invert a shell, then take it yourself as a live | You | 2 sips | 4 sips | chug |
 | `pickpocket` | Pickpocket | Get robbed with adrenaline | You | 1 sip | 1 sip | 2 sips |
 | `jammed` | Jammed | Get jammed | You | 1 sip | 1 sip | 2 sips |
 | `reversal` | Reversal | You were up next when someone used the remote | You | 1 sip | 1 sip | 2 sips |
@@ -29,9 +30,26 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 | `untouchable` | Untouchable | Three self-blanks in a row, reloads included | You hand out | 2 sips | 3 sips | 4 sips |
 | `clean_sweep` | Clean Sweep | Win a round without losing a charge (healing it back doesn't count) | Others | 1 sip | 2 sips | 3 sips |
 | `by_a_thread` | By a Thread | Win a round on your last charge | You hand out | 1 sip | 2 sips | 3 sips |
-| `closing_time` | Closing Time | The final round: every sip counts double | — | off | x2 | x2 |
+| `closing_time` | Closing Time | The last round of a match with more than one: every sip counts double | — | off | off | x2 |
 
-**Sober** is Standard with every drink turned into water (a chug or a shot becomes one sip of water).
+**Sober** is Standard with every drink turned into water (the shot for dying becomes one sip of water).
+
+## How much is that?
+
+A drink is 12 sips. With four players, 3 charges each and the new items on, **Casual** averages a
+bit under one drink per player per round and **Standard** one to one and a half, plus the shot for
+dying. More charges mean longer rounds and more to drink. Sips per player per round, not counting
+the drink for dying:
+
+| Players and charges | Casual | Standard | Degenerate |
+|---|---|---|---|
+| 4 players, 3 charges | 11 | 17 | 47 |
+| 4 players, 5 charges | 25 | 42 | 99 |
+| 3 players, 3 charges | 9 | 15 | 40 |
+| 2 players, 3 charges | 5 | 8 | 24 |
+
+These are averages from simulated rounds (`tools/balance.ps1`), counting a shot or a chug as 12
+sips. A single round can easily be half or double that.
 
 ## New items
 
@@ -44,6 +62,13 @@ Only when every player has the same mod version (see [settings.md](settings.md))
   as a live for the odds, but not for Hubris, Took a Live, First Blood, Self-Own or Flatline.
 - **Round on the House**: regain 1 charge (up to what you started the round with); everyone
   else drinks.
+
+## Pouring a drink out
+
+Stuck with a drink you won't touch? On your turn, point at one of your own drinks (beer,
+Moonshine, Liquid Courage, Round on the House) and press **X** (also X on a controller, Square
+on PlayStation). It's poured on the floor: no effect, no shell racked, and it's still your turn.
+It costs a sip (Pour One Out). Works only while the new items are on.
 
 ## What counts as "checked"
 
