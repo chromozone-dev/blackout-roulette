@@ -31,6 +31,11 @@ Double Barrel. Read README.md, docs/development.md and docs/sdk.md (the architec
   Animation libraries are shared between players: give each player a copy before changing one.
   The pump's rack is baked into the game's foley oggs: the gun hushes them while the barrels move and plays `gun_sounds.gd`'s layers
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
+- **Revolver** (`modes/russian_roulette/gun/`; the mode itself isn't written or in `catalog.gd` yet): `revolver.gd` (parts, moves),
+  `revolver_sounds.gd`. Muzzle -Z, up +Y; each part's origin is its pivot. Its texture is
+  baked in Blender (`assets/src/revolver_model.py`). Both guns share `sdk/fx/model.gd` and `sdk/fx/sound_layers.gd`, which layers the
+  game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
+  Guns in the showcase extend `tools/showcase_exhibit.gd`.
 - **Items** (`mutations/last_call/bar/`): catalog in `items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
   Liquid Courage 11; Round on the House 12). `drink_item.gd` builds any drinkable item
   from the beer (`SPECS`: model, liquid colours); new ids need `Items.SLOTS` raised, which the

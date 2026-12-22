@@ -14,7 +14,9 @@ extends Node
 
 const Barrels = preload("../buckshot/barrels.gd")
 const GunSounds = preload("gun_sounds.gd")
+const Layers = preload("../../../sdk/fx/sound_layers.gd")
 const TableReload = preload("table_reload.gd")
+const Model = preload("../../../sdk/fx/model.gd")
 
 const MODEL := "assets/shotgun.glb"
 ## Same as in assets/src/shotgun_model.py.
@@ -282,26 +284,7 @@ static func _barrel_x(barrel: int) -> float:
 
 ## The model's parts (stock, barrels, tips, rim) by name, or nothing if it can't be read.
 static func load_parts(path: String) -> Dictionary:
-	var parts := {}
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK:
-		return {}
-	var root: Node = doc.generate_scene(state)
-	if root == null:
-		return {}
-	for n in root.find_children("*", "", true, false):
-		if n is MeshInstance3D and n.mesh != null:
-			parts[String(n.name)] = n.mesh
-		elif n is ImporterMeshInstance3D and n.mesh != null:
-			parts[String(n.name)] = n.mesh.get_mesh()
-	root.free()
-	for mesh in parts.values():
-		for i in mesh.get_surface_count():
-			var m = mesh.surface_get_material(i)
-			if m is BaseMaterial3D: # like the game's own gun
-				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-				m.metallic = 0.0
+	var parts := Model.load_meshes(path)
 	return parts if ["stock", "barrels", "tips", "rim"].all(func(k): return parts.has(k)) else {}
 
 
@@ -579,7 +562,7 @@ func _on_swing(who: int, opening: bool, hush: float) -> void:
 
 ## Plays the way one of the game's speakers would.
 func _play(like: AudioStreamPlayer2D, stream: AudioStream, volume_db: float, pitch := 1.0) -> void:
-	GunSounds.speak(self, stream, volume_db, pitch, like.bus)
+	Layers.speak(self, stream, volume_db, pitch, like.bus)
 
 
 func _hush(d: Dictionary, delta: float) -> void:

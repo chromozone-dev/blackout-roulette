@@ -21,7 +21,7 @@ mod/
     gun/                    for games played with the gun: gun_mode.gd (events), gun_adapter.gd,
                             shell_tracker.gd (the odds), discard.gd (getting rid of an item)
     hooks/                  the game scripts we stand in for: they report and obey, nothing more
-    fx/                     sloshing liquid, loading .wav files
+    fx/                     sloshing liquid, loading models and .wav files, layered sounds
   modes/<gamemode>/mode.gd
   mutations/<mutation>/
     <mutation>.gd           what's the same in every gamemode

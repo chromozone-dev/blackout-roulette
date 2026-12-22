@@ -34,9 +34,9 @@
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
-./tools/showcase.ps1                     # the items and the gun in a window, graded like the game;
+./tools/showcase.ps1                     # the items and the guns in a window, graded like the game;
                                          # -Shots saves stills to .tools/showcase and quits.
-                                         # The gun fires with the installed game's own sounds,
+                                         # The guns use the installed game's own sounds,
                                          # read while it runs and never copied
 ```
 

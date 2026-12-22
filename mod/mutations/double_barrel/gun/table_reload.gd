@@ -10,6 +10,7 @@
 extends Node3D
 
 const GunSounds = preload("gun_sounds.gd")
+const Layers = preload("../../../sdk/fx/sound_layers.gd")
 
 ## Seconds after the shell display starts to go down. The turn passes at 1.7.
 const OPENS := 0.0
@@ -94,7 +95,7 @@ func play(left_over: Array, unmarked: Material, blank: Material, sounds: Diction
 			_slide(_shells[k], _shell_rest[k], up, true))
 		_later(LOADS[k] + INSERT_AT, func():
 			if sounds.has(GunSounds.INSERT):
-				GunSounds.speak(self, sounds[GunSounds.INSERT], volume_db + INSERT_DB, randf_range(0.92, 1.0), speaker.bus))
+				Layers.speak(self, sounds[GunSounds.INSERT], volume_db + INSERT_DB, randf_range(0.92, 1.0), speaker.bus))
 	_later(SHUTS, func(): _turn(false, sounds, volume_db))
 	_later(DONE, stop)
 

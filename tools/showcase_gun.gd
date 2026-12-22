@@ -2,14 +2,13 @@
 ## of the game's "user shoot forward". The bang, the handling noise and the falling shells are
 ## the game's own sounds: they're read from the installed game while this runs, never copied.
 ## Without the game it works silently.
-extends Node3D
-
-signal changed
+extends "showcase_exhibit.gd"
 
 const Gun = preload("res://mod/mutations/double_barrel/gun/double_barrel_gun.gd")
 const Barrels = preload("res://mod/mutations/double_barrel/buckshot/barrels.gd")
 const Wav = preload("res://mod/sdk/fx/wav.gd")
 const GunSounds = preload("res://mod/mutations/double_barrel/gun/gun_sounds.gd")
+const DoubleBarrel = preload("res://mod/mutations/double_barrel/double_barrel.gd")
 
 const GAME_AUDIO := "res://multiplayer/audio/main audio/"
 const FOLEY := "mp_third person user shotgun foley forward.ogg"
@@ -30,11 +29,9 @@ const LIVE_PITCH := 1.18
 const FOLEY_DB := 1.5
 const DROP_DB := 1.25
 
-var busy := false
 var pick := Barrels.LEFT
 var live := [true, false]
 var loaded := [true, true]
-var has_game_sounds := false
 
 var _swing_sounds := {}      # gun_sounds.gd's streams, or none without the game
 var _game_sounds := {}       # file name -> AudioStream
@@ -44,7 +41,6 @@ var _moves: Array = []       # [node, its place in gun space]: the barrels and w
 var _tips: MeshInstance3D
 var _rims: Array = []
 var _rim_mesh: Mesh
-var _flash := Node3D.new()
 var _open := 0.0
 var _sawn := false
 var _clock := -1.0           # seconds into the shot, or -1
@@ -57,21 +53,18 @@ var _swings: Array = Gun.swings(_keys)
 var _foley: AudioStreamPlayer2D
 
 
-## The game's sounds come from `game_exe` (its pack is inside), if there is one.
-func build(model: String, game_exe: String) -> bool:
-	var parts: Dictionary = Gun.load_parts(model)
+func build(folder: String) -> bool:
+	var parts: Dictionary = Gun.load_parts(folder.path_join(Gun.MODEL))
 	if parts.is_empty():
 		return false
-	if game_exe != "" and ProjectSettings.load_resource_pack(game_exe, false):
-		has_game_sounds = ResourceLoader.exists(GAME_AUDIO + "mp_gun fire0.ogg")
-		if has_game_sounds: # now, or the first shot stutters
-			var files := [FOLEY]
-			for i in 12:
-				files.append_array(["mp_gun fire%d.ogg" % i, "mp_shell drop%d.ogg" % i])
-			for i in 3:
-				files.append("mp_dry fire%d.wav" % i)
-			for file in files:
-				_game_sounds[file] = load(GAME_AUDIO + file)
+	if ResourceLoader.exists(GAME_AUDIO + "mp_gun fire0.ogg"): # now, or the first shot stutters
+		var files := [FOLEY]
+		for i in 12:
+			files.append_array(["mp_gun fire%d.ogg" % i, "mp_shell drop%d.ogg" % i])
+		for i in 3:
+			files.append("mp_dry fire%d.wav" % i)
+		for file in files:
+			_game_sounds[file] = load(GAME_AUDIO + file)
 	_swing_sounds = GunSounds.load_all(ProjectSettings.globalize_path("res://mod/assets"))
 	add_child(_body)
 	var up: Transform3D = Gun._upright()
@@ -84,7 +77,7 @@ func build(model: String, game_exe: String) -> bool:
 		var place := _breech(i)
 		_rims.append(_part(_rim_mesh, place))
 		_moves.append([_rims[i], place])
-	_build_flash()
+	_build_flash(_body, 3.4, 9.0)
 	_shuffle()
 	return true
 
@@ -101,36 +94,39 @@ func _part(mesh: Mesh, place: Transform3D) -> MeshInstance3D:
 	return part
 
 
-func _build_flash() -> void:
-	var light := OmniLight3D.new()
-	light.omni_range = 14.0
-	light.light_energy = 9.0
-	light.light_color = Color(1.0, 0.75, 0.4)
-	_flash.add_child(light)
-	var fire := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(3.4, 3.4)
-	fire.mesh = quad
-	var glow := GradientTexture2D.new()
-	glow.fill = GradientTexture2D.FILL_RADIAL
-	glow.fill_from = Vector2(0.5, 0.5)
-	glow.fill_to = Vector2(1.0, 0.5)
-	glow.gradient = Gradient.new()
-	glow.gradient.set_color(0, Color(1.0, 0.9, 0.6, 1.0))
-	glow.gradient.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_texture = glow
-	fire.material_override = m
-	_flash.add_child(fire)
-	_flash.hide()
-	_body.add_child(_flash)
-
-
 # --- What you can do with it ---------------------------------------------------------------------
+
+func title() -> String:
+	return DoubleBarrel.INFO.title
+
+
+func hint() -> String:
+	return "F FIRE   Q/E BARREL   I INVERT   SPACE OPEN/SHUT   X SAW OFF"
+
+
+func place() -> Vector3:
+	return Vector3(0, 3.2, -2.5) # over the table, behind the items
+
+
+func picked() -> void:
+	_play("shotgun_pick", 0.0)
+
+
+func press(key: Key) -> void:
+	match key:
+		KEY_SPACE:
+			work()
+		KEY_F:
+			fire()
+		KEY_Q:
+			switch_barrel(-1)
+		KEY_E:
+			switch_barrel(1)
+		KEY_I:
+			invert()
+		KEY_X:
+			saw()
+
 
 func status() -> String:
 	var names := []
@@ -207,7 +203,7 @@ func fire() -> void:
 		_play_game("mp_gun fire%d.ogg" % n, LIVE_DB, LIVE_PITCH)
 		_show_flash(fired, lives)
 		if _both and _swing_sounds.has(GunSounds.THUMP):
-			GunSounds.speak(self, _swing_sounds[GunSounds.THUMP], LIVE_DB + Gun.BOTH_THUMP[0], Gun.BOTH_THUMP[1])
+			Layers.speak(self, _swing_sounds[GunSounds.THUMP], LIVE_DB + Gun.BOTH_THUMP[0], Gun.BOTH_THUMP[1])
 		if lives > 1:
 			_events.append([BANG + 0.07, func(): _play_game("mp_gun fire%d.ogg" % ((n + 1 + randi() % 11) % 12), LIVE_DB - 2.0, LIVE_PITCH * 0.93)])
 	else:
@@ -254,7 +250,7 @@ func _reload() -> void:
 			shell.position = rest.origin + back * minf(away / 0.4, 1.0) + Vector3.UP * 2.6 * fall * fall, 0.0, 1.0, 0.5)
 		if _swing_sounds.has(GunSounds.INSERT):
 			get_tree().create_timer(0.3).timeout.connect(func():
-				GunSounds.speak(self, _swing_sounds[GunSounds.INSERT], FOLEY_DB + Gun.SWING_DB + 2.0, randf_range(0.92, 1.0)))
+				Layers.speak(self, _swing_sounds[GunSounds.INSERT], FOLEY_DB + Gun.SWING_DB + 2.0, randf_range(0.92, 1.0)))
 		await tw.finished
 		shell.queue_free()
 		_rims[i].show()
@@ -310,11 +306,7 @@ func _shuffle() -> void:
 
 func _show_flash(fired: Array, lives: int) -> void:
 	var x: float = Gun.CX if fired.size() > 1 else Gun._barrel_x(fired[0])
-	_flash.position = Gun._upright().affine_inverse() * Vector3(x, (SAW if _sawn else MUZZLE) + 0.6, Gun.AXIS_Z)
-	_flash.scale = Vector3.ONE * (1.35 if lives > 1 else 1.0)
-	_flash.show()
-	await get_tree().create_timer(0.06).timeout
-	_flash.hide()
+	_flash_at(Gun._upright().affine_inverse() * Vector3(x, (SAW if _sawn else MUZZLE) + 0.6, Gun.AXIS_Z), 1.35 if lives > 1 else 1.0)
 
 
 func _shell(color: Color) -> Node3D:
@@ -349,16 +341,7 @@ func _eject(barrel: int, was_live: bool) -> void:
 	var from := shell.position
 	var side := global_transform.basis.x * (1.0 if barrel == Barrels.RIGHT else -0.4)
 	var land := from + global_transform.basis.z * 1.6 + side * 1.6
-	var spin := Vector3(randf_range(6, 9), randf_range(-2, 2), 0)
-	var turned := shell.rotation
-	var tw := create_tween()
-	tw.tween_method(func(t: float):
-		shell.position = from.lerp(land, t)
-		shell.position.y = lerpf(from.y, 0.17, t) + 5.0 * t * (1.0 - t)
-		shell.rotation = turned + spin * t, 0.0, 1.0, 0.6)
-	tw.tween_property(shell, "rotation:x", 0.0, 0.05)
-	tw.tween_interval(2.5)
-	tw.tween_callback(shell.queue_free)
+	_toss(shell, Vector3(land.x, 0.17, land.z), 5.0)
 
 
 # --- Sounds ----------------------------------------------------------------------------------------
@@ -370,8 +353,43 @@ func _play_swing(opening: bool) -> void:
 
 ## The mod's own.
 func _play(file: String, db: float) -> void:
-	GunSounds.speak(self, Wav.load_file(ProjectSettings.globalize_path("res://mod/assets/%s.wav" % file)), db)
+	Layers.speak(self, Wav.load_file(ProjectSettings.globalize_path("res://mod/assets/%s.wav" % file)), db)
 
 
 func _play_game(file: String, db: float, pitch := 1.0, from := 0.0) -> AudioStreamPlayer2D:
-	return GunSounds.speak(self, _game_sounds[file], db, pitch, &"Master", from) if has_game_sounds else null
+	return Layers.speak(self, _game_sounds[file], db, pitch, &"Master", from) if _game_sounds.has(file) else null
+
+
+func stills(app) -> void:
+	await app.wait(1.8)
+	await app.save_still("double_barrel")
+	live = [true, true]
+	pick = Barrels.BOTH
+	rotation.y = PI / 2 + 0.3
+	fire()
+	await app.save_still("double_barrel_firing")
+	await app.wait(1.45)
+	await app.save_still("double_barrel_shells")
+	while not _refill and busy: # the reload follows
+		await app.wait(0.05)
+	while _refill:
+		await app.wait(0.05)
+	await app.wait(0.55)
+	await app.save_still("double_barrel_reloading")
+	while busy:
+		await app.wait(0.05)
+	await work()
+	rotation.y = PI / 2 - 0.9 # from behind, into the breech
+	app.pitch = 0.75
+	app.dist = 8.0
+	await app.wait(1.5)
+	await app.save_still("double_barrel_open")
+	await work()
+	app.pitch = 0.32
+	saw()
+	rotation.y = PI / 2 + 0.6
+	app.dist = 14.0
+	await app.wait(0.3)
+	await app.save_still("double_barrel_sawing")
+	await app.wait(1.5)
+	await app.save_still("double_barrel_sawn_off")
