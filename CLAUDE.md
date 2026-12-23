@@ -1,6 +1,6 @@
 # Blackout Roulette: notes for agents
 
-Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette, Liar's Dice) and "mutations" switched on
+Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette, Liar's Dice, Liar's Deck) and "mutations" switched on
 on top: Last Call (the drinking game, in all of them) and Double Barrel (Buckshot only). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
@@ -12,7 +12,9 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   and `await super()` when the original is a coroutine. Godot 4 doesn't call a parent's
   `_ready` implicitly, so don't override `_ready` in hooks.
 - **Typing:** game nodes are untyped variables (`var p = ...`); calling game methods on a
-  `Node`-typed variable fails to parse. Mod scripts are typed with the preloaded consts.
+  `Node`-typed variable fails to parse. Mod scripts are typed with the preloaded consts. A const named like one of the game's own classes
+  (`Board`) loses to it as a type, in the real game only: `tests/test_sdk.gd` keeps the list. A lambda that only calls a static function of its
+  own script has no `self` in 4.1: make that function an ordinary one.
 - **Architecture:** `sdk/` (the kit) ← `modes/<mode>/` (gamemodes) and `mutations/<mutation>/` (with one adapter per
   gamemode in `<mode>/adapter.gd`), listed in `catalog.gd`. Never branch on a mode or mutation id: what differs goes in an
   adapter, and mutations learn about each other only through what `annotate()` adds to events. `sdk/` and `ui/` name no mode or
@@ -56,8 +58,22 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   leaves. No items. `docs/liars-dice.md` has the rules and what's undecided; `tools/liars_dice_sim.gd` its numbers; `tests/test_dice_match.gd` plays it
   on two machines. Pictures: `-Flags "mode=liars_dice,shots=dice_"` with `-Screenshots 3`; your seat's bot clicks the real buttons and logs `FAILED: clicking` if that did nothing. `me-liar=1`: your seat calls every bid.
   `spot-on=1`: every hand is a right Spot On.
+  What's the same in Liar's Deck is in `sdk/gun/hand_mode.gd`, `hand_screen.gd` and `tabletop.gd` (the queue of moves).
   A host's own move goes through in the same frame, a client's doesn't: Godot 4.1 loses a box's size if it's hidden together with something in it (`screen.gd`'s `_fit()`).
-- **Revolver** (`sdk/gun/revolver/`, for Russian Roulette and Liar's Dice): `looks.gd` takes the shotgun off every render layer (the game still shows and
+- **Liar's Deck** (`modes/liars_deck/`): same bones as Liar's Dice, but no shot is the game's: everyone has a revolver (`looks.each_their_own`,
+  `revolver/own.gd`) and `sdk/gun/volley.gd` does what the game's shot does, for several at once, on every machine. The game only hears "end turn"
+  (`UserEndTurn_Packet`) with the winner, -1 for not yet or `NOBODY` (-2); then it asks for the next load, which is the next hand.
+  `rules/round.gd` is the host's (`hand.gd` has the cards, `guns.gd` where each live is); **a play's event has how many and from which places in the hand,
+  never what, and "aimed" never at whom.** The host waits as long as `table/felt.gd` takes (`seconds_of_call`, `seconds_of_shots`): change a step, change
+  those. `fan.gd` (someone's cards; `palm` is what they're held by: yours hangs from the camera, theirs from `grip.gd`'s hand), `deck.gd` (the deck
+  and the pile on it: only the last play stays in front of someone, and on a call every hand goes there, so what's turned over has the room),
+  `tally.gd` (clicks, "2/6": on the game's name tags, yours on the table). Keep its panel small, `Hud.CARDS_FROM` is where Last Call's drink cards start.
+  Tests: `tests/test_liars_deck.gd` (rules), `test_deck_match.gd` (two machines; stand-ins shared in `hand_match.gd`), `test_volley.gd`, `test_deck_table.gd`.
+  Pictures: `-Flags "mode=liars_deck,shots=deck_" -Screenshots 3`, with `rig=chaos` or `master` (`many=3`), `live=1`, `ring=1` (with those: nobody left), `clicks=3`.
+  `docs/liars-deck.md` has the rules, `tools/liars_deck_sim.gd` its numbers.
+- **What players say** (`sdk/voice.gd`): in the singleplayer dealer's box, one pitch per seat. The game shakes the node it's in every frame, so
+  `lift` moves what's inside. `shots=says` takes pictures of it.
+- **Revolver** (`sdk/gun/revolver/`, for all but Buckshot): `looks.gd` takes the shotgun off every render layer (the game still shows and
   hides it; `layers_of()` has the ones it had) and hangs revolvers from it: `held.gd` per player, `table_gun.gd` for the one on the table and its load.
   While lying there the shotgun's own space has -X up, and it turns to face each player.
   Plate top is world Y 0.49: for the load the gun is held `NEARER` the camera and smaller, which looks the same but clears the table and
@@ -67,7 +83,7 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
   Guns in the showcase extend `tools/showcase_exhibit.gd`.
 - **Last Call in a gamemode:** `<mode>/{adapter,referee,rulebook}.gd` extend the ones in `bar/` (what's the same at any gun table: our
-  drinks, item rules), which extend Last Call's own (last charges, winning a round); without items extend those directly, as Liar's Dice does.
+  drinks, item rules), which extend Last Call's own (last charges, winning a round); without items extend those directly, as Liar's Dice and Liar's Deck do.
   Presets are built from `common()`, `eased()` and `pushed()` in `rulebook.gd` and `bar_rulebook.gd`. In Russian Roulette a load costs one charge, so anything that gives one back must be rare or a
   round never ends: `supply` in `needs()` is how many of an item the briefcase holds per round (host: `gun_mode.is_out_of()`).
   `modes/russian_roulette/odds.gd` is its tracker. Every screen works out the pot itself (`last_call/pot.gd`, shared, and one per mode), from the same events as the referee.
@@ -104,7 +120,7 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   and presses X).
 - **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
   averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1 (Russian Roulette: at its 2 charges). After changing what a rule costs
-  or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`, `-Mode liars_dice`) and update the table in docs/rules.md. A new gamemode needs a
+  or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`, `-Mode liars_dice`, `-Mode liars_deck`) and update the table in docs/rules.md. A new gamemode needs a
   table in `tools/balance/`: it also shows how long a round is with players who use items well, which bots don't.
 - **Rules menu (F1):** `ui/rules_menu.gd` on `ui/terminal.gd` (the look), with Last Call's page in
   `last_call/rules_page.gd`. In the lobby it edits `settings` (saved as

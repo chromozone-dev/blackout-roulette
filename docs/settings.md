@@ -33,11 +33,11 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 }
 ```
 
-`mode` is `buckshot` or `russian_roulette`. `mutations` lists the ones that are on (`[]` for none). `recommended_settings` lets the gamemode and mutations fill in match
+`mode` is `buckshot`, `russian_roulette`, `liars_dice` or `liars_deck`. `mutations` lists the ones that are on (`[]` for none). `recommended_settings` lets the gamemode and mutations fill in match
 settings you left on random.
 
 A mutation's own settings are under its name, and what only applies to one gamemode is under that
-(`buckshot`, `russian_roulette`, `liars_dice`). Files from 0.5 and older, with everything at the top, still work: they're rewritten the
+(`buckshot`, `russian_roulette`, `liars_dice`, `liars_deck`). Files from 0.5 and older, with everything at the top, still work: they're rewritten the
 next time you change something.
 
 `preset` is `casual`, `standard`, `degenerate` or `sober`. `rules` overrides single rules:

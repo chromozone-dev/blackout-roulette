@@ -38,6 +38,8 @@ arrow keys (or WASD), Enter, L and O work too, and so does a controller (RB is s
 **Peeking.** Everyone looks at their own dice once after shaking. To look again, at any time in the hand, hold **E** (X on a
 controller): your cup tips far enough to see all five. The others see you do it, but not what's under there.
 
+What everyone bids and calls is on the screen in the box the dealer talks in when you play alone, each in their own voice.
+
 **No cheating.** The host's machine rolls the dice, and yours only ever gets your own. Everyone else's arrive when the cups come up,
 so a peek tells the others only that you're peeking.
 

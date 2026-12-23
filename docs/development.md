@@ -11,7 +11,7 @@
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
 ./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
                                          # -Preset casual, -Charges 5, -DoubleBarrel, -Mode russian_roulette
-                                         # or liars_dice
+                                         # or liars_dice or liars_deck
 ./tools/pace.ps1                         # a whole bot match with each mix of mutations, side by side:
                                          # script errors, and how long the round took
 ./tools/gun-shots.ps1                    # screenshots of the double barrel in use, in .tools/gun-shots
@@ -37,6 +37,12 @@
                                          # Liar's Dice, with the pictures whose names start like that;
                                          # me-liar=1: your seat calls every bid (its bot hardly ever does);
                                          # spot-on=1: the first bid is spot on, and called
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags "mode=liars_deck,shots=deck_"
+                                         # Liar's Deck. rig=chaos (or master, joker, ace...): every first card is
+                                         # that one, and called (many=3: three of them); live=1: every pull goes off; ring=1: after Chaos
+                                         # everyone shoots the next one, so with live=1 nobody's left;
+                                         # clicks=3: everyone's gun has clicked three times to begin with.
+                                         # shots=says: what they say, in either of the two
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 1 -Flags "mode=russian_roulette,me-first=1,new-items=gun_oil"
                                          # only that item in the briefcase, your seat first, pictures of its use
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags late-mode=russian_roulette
@@ -51,7 +57,7 @@
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
-./tools/showcase.ps1                     # the items, guns and dice in a window, graded like the game;
+./tools/showcase.ps1                     # the items, guns, dice and cards in a window, graded like the game;
                                          # -Shots saves stills to .tools/showcase and quits.
                                          # The guns use the installed game's own sounds,
                                          # read while it runs and never copied
@@ -120,7 +126,7 @@ How the pieces fit together, and how to add a gamemode or a mutation: [sdk.md](s
 - **Assets:** `assets/src/` holds the scripts that make the models: `<model>_textures.py`
   (Pillow) and `<model>_model.py` (headless Blender: the model, GLB export, a preview render and
   `assets/build/<model>.blend` to open and tweak by hand), for `moonshine`, `courage` (the flask),
-  `house` (the tray and shot glass) and `shotgun` (the double barrel). `blender_kit.py` and `texkit.py` hold the shared parts.
+  `house` (the tray and shot glass), `shotgun` (the double barrel) and `cards` among others. `blender_kit.py` and `texkit.py` hold the shared parts.
 - **Sounds:** `assets/src/item_sounds.py` synthesises each item's four sounds (picked up, put
   down, used in first and third person) in plain Python, with `soundkit.py` for the shared parts.
   The game takes them from the item resource; `sdk/fx/wav.gd` loads them, as Godot 4.1 can't load

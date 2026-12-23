@@ -8,6 +8,7 @@ top of it.
 | Buckshot Roulette | depends on the mutations | Last Call, Double Barrel |
 | Russian Roulette | everyone (otherwise that match is Buckshot Roulette, and the host is told who's missing it) | Last Call |
 | Liar's Dice | everyone (the same) | Last Call |
+| Liar's Deck | everyone (the same) | Last Call |
 
 In all of them the others' heads turn with their cameras, so you can see who's looking at what. That works between players with the
 same build.
@@ -64,3 +65,21 @@ Five dice each, under a cup. You only see your own: hold **E** (X on a controlle
 With **Last Call** on, every raise puts a sip in the pot and whoever loses the hand drinks it: see [rules.md](rules.md#liars-dice).
 
 All the rules, bidding on ones, and why it costs what it does: [liars-dice.md](liars-dice.md).
+
+## Liar's Deck
+
+Five cards and a revolver each, one live in its six chambers. The table asks for aces, kings or queens.
+
+- **Your turn:** play one to three cards face down, as if they were all what the table asks for. Or call the last player a liar.
+- **"Liar!":** the cards they just played are turned over. Whoever was wrong pulls their own trigger, and opens the next hand.
+- **Your gun** isn't spun again until it goes off, so it's 1 in 6, then 1 in 5, and so on. How often it has clicked is over their head: 5/6 means the next one is live.
+- **Master and Chaos** are played on their own, and do something if you're called on them. Master: you shoot whoever you like. Chaos:
+  everyone picks someone, and all the guns go off at once.
+- **Last one alive** wins the round. After Chaos that can be nobody.
+
+**Recommended settings:** 1 charge each. There are no items. A round takes about 14 minutes with four players.
+
+With **Last Call** on, every play puts a sip in the pot and whoever has to pull their own trigger drinks it: see
+[rules.md](rules.md#liars-deck).
+
+All the rules: [liars-deck.md](liars-deck.md).

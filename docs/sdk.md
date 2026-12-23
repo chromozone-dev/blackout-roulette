@@ -3,7 +3,7 @@
 How the mod is put together, and how to add to it.
 
 - A **gamemode** is the game being played at the table. One per match. Today: Buckshot Roulette, Russian Roulette,
-  Liar's Dice.
+  Liar's Dice, Liar's Deck.
 - A **mutation** is something the host switches on top of it. Any mix. Today: Last Call, Double Barrel.
 - An **adapter** is what one mutation does in one gamemode. A mutation has one for each gamemode it
   supports, in its own folder. Where there's no adapter, the mutation isn't offered.
@@ -20,17 +20,22 @@ mod/
     table.gd                the game's node layout, and the only file that knows it
     heads.gd                everyone's head turns with their camera
     hud.gd                  cards, notes, the hint
+    voice.gd                what players say, in the box the singleplayer dealer talks in
     gun/                    for games played with the gun: gun_mode.gd (events), gun_adapter.gd,
                             shell_tracker.gd (the odds), discard.gd (getting rid of an item)
+                            volley.gd: several guns going off at once
+                            hand_mode.gd, hand_screen.gd, tabletop.gd: a game of hands (dice, cards) with
+                            the gun for whoever loses: packets and leaving, the screen, one move after another
       items/                putting new items into the game: installer.gd, new_item.gd (a model where the
                             game has its own), act_item.gd and stage.gd (one that's used with its act)
-      revolver/             the revolver in the shotgun's place, for any gamemode: looks.gd is all you talk to
+      revolver/             the revolver in the shotgun's place, for any gamemode: looks.gd is all you talk to.
+                            own.gd is a player's own one (looks.each_their_own)
     hooks/                  the game scripts we stand in for: they report and obey, nothing more
     fx/                     sloshing liquid, loading models and .wav files, layered sounds, poses,
                             animations of a player's own, act.gd (an item's model, moves and sounds)
   modes/<gamemode>/mode.gd  its rules, with its helpers next to it
     items/                  its own items: catalog.gd, and an act for each
-    rules/ table/ ui/       Liar's Dice: the rules and odds, the cups and dice, your dice and buttons
+    rules/ table/ ui/       Liar's Dice and Liar's Deck: the rules, what's on the table, your panel and buttons
   mutations/<mutation>/
     <mutation>.gd           what's the same in every gamemode
     <gamemode>/adapter.gd   what it does in that one, with its helpers next to it
@@ -71,6 +76,8 @@ hears the result.
   the session hides them all while `table.menu_open()`. So don't use the layer's own `visible` for anything else.
 - **Mix in any order.** Multiply damage or set it to 0; don't assume you're first.
 - Keep rules and odds in files without game nodes, so they can be tested (`tests/`).
+- **Don't name a preloaded script like one of the game's classes** (`Board`, `Dialogue`). In the real game theirs wins wherever it's used as a
+  type, and the script doesn't load. `tests/test_sdk.gd` has the list.
 
 ## Adding a mutation
 
@@ -117,15 +124,21 @@ Russian Roulette needs it for everything that gives a charge back.
 loaded, `targets()` who may be shot, `turn_over()` whose turn is next and when to load, `enter()` and
 `leave()` put its gun in and take it out. `INFO.everyone` keeps it off unless all players have the mod.
 
-`modes/liars_dice/` is the example of one with **turns of its own**, where the gun is only what losing costs:
+`modes/liars_dice/` and `modes/liars_deck/` are examples of one with **turns of its own**, where the gun is only what losing costs.
+Both extend `sdk/gun/hand_mode.gd`, which has what they share: the host's round and who hears what, someone leaving in the middle, no items.
 
 - `deal()` returns true: the game asked for a load, and this gamemode does something else with it. The game waits until a
   shot is fired, then asks for the next one.
-- `aims()` returns false: nobody picks a target. The host fires for the loser with the game's own packets, so the charge, the
+- `aims()` returns false: nobody picks a target the game's way.
+- **The shot, with the game's gun** (Liar's Dice): the host fires for the loser with the game's own packets, so the charge, the
   death and the winner are the game's business. If several have to pay, each load the game asks for is the next one's.
+- **The shot, with their own** (Liar's Deck): `looks.each_their_own` gives everyone a revolver (`looks.own(socket)`). The game can only do one
+  shot at a time, so `volley.gd` does what the game's shot does, for as many as there are, on every machine. The game only hears that the
+  turn is over, and who has won.
+- `_voice.say()` puts a line in the dealer's box. `_voice.lift` raises it above your own panel.
 - `session.ask()` takes a move to the host, which gets it in `asked()`. `session.tell()` takes what came of it to everyone or to one
   player, in `receive()`.
-- Its events (`on_hand()`, `on_bid()`, `on_call()`, `on_left()`) are in its own `adapter.gd`, which extends `gun_adapter.gd`.
+- Its events (`on_hand()`, `on_bid()` or `on_play()`, `on_call()`, `on_left()`) are in its own `adapter.gd`, which extends `gun_adapter.gd`.
 - `bot_turn()` and `play_bot()` let bots play it. In a test match your own seat's bot clicks the real buttons.
 - `Table.look()` moves a player's camera, `Table.seat_of()` is the space they sit in.
 - `session.heads` turns heads with cameras by itself, in every gamemode. `heads.nod` bends yours on top of that (over a cup, say), and

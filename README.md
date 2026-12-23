@@ -10,6 +10,8 @@
   shoot yourself. Works with or without the drinking. Every player needs the mod.
 - **Liar's Dice** (a gamemode too): five dice each under a cup. Bid, bluff, call the liar, or call it spot on.
   Works with or without the drinking. Every player needs the mod.
+- **Liar's Deck** (and another one): five cards and a revolver each. Play what the table asks for, or lie about it.
+  Works with or without the drinking. Every player needs the mod.
 
 Whatever you play, everyone's head turns with their camera, so you can see who's looking at you (between
 players with the same zip).
@@ -67,6 +69,17 @@ More in [docs/gamemodes.md](docs/gamemodes.md).
 
 All the rules: [docs/liars-dice.md](docs/liars-dice.md).
 
+## Liar's Deck
+
+- **Five cards each,** and the table asks for aces, kings or queens. Play one to three face down: you always claim they're right.
+- **Call the liar,** and those cards are turned over. Whoever was wrong puts their own revolver to their head.
+- **One live in six,** and it isn't spun again until it goes off: every click makes your next pull worse.
+- **The Master:** get called on it, and you pick who to shoot. **Chaos:** everyone picks someone, and all the guns go off at once.
+- **One charge each.** Last one alive wins the round. No items.
+- **With Last Call on,** every play puts a sip in the pot. Whoever has to pull their own trigger drinks it.
+
+All the rules: [docs/liars-deck.md](docs/liars-deck.md).
+
 ## Install (every player)
 
 Windows, Buckshot Roulette on Steam. Download the latest `BlackoutRoulette-<version>.zip`,
@@ -74,7 +87,7 @@ close the game, extract the zip (right-click, Extract All) and double-click **In
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A card names the mutations and the host's rules when a
-match starts. Everyone needs the same zip for Russian Roulette, Liar's Dice, Double Barrel and the new items; press **F1** in
+match starts. Everyone needs the same zip for Russian Roulette, Liar's Dice, Liar's Deck, Double Barrel and the new items; press **F1** in
 the lobby to see your version.
 
 ## More

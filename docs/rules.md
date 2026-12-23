@@ -1,7 +1,7 @@
 # Rules
 
 What [Last Call](mutations.md) calls. Each [gamemode](gamemodes.md) has its own rules:
-[Buckshot Roulette](#buckshot-roulette), [Russian Roulette](#russian-roulette), [Liar's Dice](#liars-dice). Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
+[Buckshot Roulette](#buckshot-roulette), [Russian Roulette](#russian-roulette), [Liar's Dice](#liars-dice), [Liar's Deck](#liars-deck). Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
 "Others" means everyone else at the table, including players who are already out.
 
 ## Buckshot Roulette
@@ -85,6 +85,33 @@ turns out to be a Bald-Faced Lie isn't lost to Lie Detector: it comes with the n
 
 There are no items at this table, so no new drinks either.
 
+## Liar's Deck
+
+About lying, catching it, and what your gun thinks of that. A call about the cards only comes once they're turned over, and one about
+the guns once they've all gone off, so nothing is given away.
+
+| Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
+|---|---|---|---|---|---|---|
+| `the_pot` | The Pot | Every play puts a sip in the pot (everyone's first of a hand is free), and whoever has to pull their own trigger drinks it. After Master that's whoever gets picked, hit or not; after Chaos everyone still in, all of it each. If a hand is called off, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a play | 1 sip a play | 2 sips a play |
+| `bald_faced_lie` | Bald-Faced Lie | Get caught playing two or three cards, and **not one** of them is real. A joker is | You | 1 sip | 4 sips | chug |
+| `lie_detector` | Lie Detector | Catch your second liar in a round (then count again). Chaos and Master are no lies | You hand out | 1 sip | 3 sips | shot |
+| `bar_fight` | Bar Fight | Chaos gets turned over | Everyone, also who's out | off | 2 sips | 3 sips |
+| `not_today` | Not Today | Pull your own trigger at bad odds (from `not_today_threshold`, 33%: the fourth pull since your gun was loaded), and hear a click | You hand out | 1 sip | 3 sips | 4 sips |
+| `most_wanted` | Most Wanted | Have two or more guns on you after Chaos, and live. If that's two of you, you both do | You hand out | 1 sip | 3 sips | 4 sips |
+| `empty_threat` | Empty Threat | Shoot at someone with the Master, and it only clicks | You | 1 sip | 3 sips | 4 sips |
+| `flatline` | Flatline | Lose your last charge. If Chaos leaves **nobody** alive, everyone at the table drinks it, once | You | 3 sips | shot | chug |
+| `last_rites` | Last Rites | Someone loses their last charge. On here: whoever's out has a while to watch, and gets to toast the rest | Others | off | 1 sip | 2 sips |
+| `first_blood` | First Blood | Be the first to lose a charge in a round | You | off | off | 2 sips |
+
+`closing_time` is the same as in Buckshot Roulette. With one charge each, Took a Live would be Flatline again, and every winner would
+get Clean Sweep and By a Thread, so those aren't here.
+
+After The Pot there's at most one call about the cards in a hand. A second liar who turns out to be a Bald-Faced Lie isn't lost to Lie
+Detector: it comes with the next one you catch. If several die at once, there's one card for all of them: nobody was first, so they share
+First Blood, and for Last Rites they drink to each other.
+
+There are no items at this table either.
+
 ## How much is that?
 
 A drink is 12 sips. With four players, 3 charges each and the new items on, **Casual** averages a
@@ -106,13 +133,17 @@ the drink for dying:
 | 4 players, Liar's Dice, 3 charges | 16 | 20 | 38 |
 | 3 players, Liar's Dice, 3 charges | 11 | 14 | 27 |
 | 2 players, Liar's Dice, 4 charges | 8 | 11 | 21 |
+| 4 players, Liar's Deck, 1 charge | 11 | 16 | 34 |
+| 4 players, Liar's Deck, 2 charges | 24 | 32 | 66 |
+| 3 players, Liar's Deck, 1 charge | 11 | 15 | 33 |
+| 2 players, Liar's Deck, 1 charge | 10 | 13 | 31 |
 
 These are averages from simulated rounds (`tools/balance.ps1`), counting a shot or a chug as 12
 sips. A single round can easily be half or double that.
 
 ## New items
 
-Only when every player has the same mod version (see [settings.md](settings.md)), and not in Liar's Dice.
+Only when every player has the same mod version (see [settings.md](settings.md)), and not in Liar's Dice or Liar's Deck.
 
 - **Moonshine**: 50% to regain 2 charges, otherwise lose 1. It can't take your last charge.
 - **Liquid Courage**: the next live round you fire at yourself this round costs no charge (you
@@ -149,6 +180,6 @@ every shell that has come out (shot or ejected by beer).
 
 ## Not tracked by the mod
 
-- Handouts (Untouchable, Kill Shot, By a Thread, Short Straw, Lie Detector, Dead On, Bullseye, Poker Face): the player names who drinks out loud. They
+- Handouts (Untouchable, Kill Shot, By a Thread, Short Straw, Lie Detector, Dead On, Bullseye, Poker Face, Not Today, Most Wanted): the player names who drinks out loud. They
   aren't on the tab.
 - Anything said on voice. Bring your own house rules on top.
