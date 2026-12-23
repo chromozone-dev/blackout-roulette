@@ -18,14 +18,34 @@ func ids() -> Array:
 
 
 ## {title: shown in the callout, desc, who: subject = the player the rule is about, others = everyone
-## else at the table, handout = the subject hands the drinks out, none = an announcement,
+## else at the table, handout = the subject hands the drinks out, pot = the subject drinks what everyone
+## has put in, none = an announcement,
 ## needs: (optional) a mutation it's about, with: (optional) {mutation: desc while that's on}}
 func info(_id: String) -> Dictionary:
 	return {}
 
 
 ## {rule: config}. Unknown names are Standard.
-func preset(_name: String) -> Dictionary:
+func preset(name: String) -> Dictionary:
+	match name:
+		"casual": return casual()
+		"degenerate": return degenerate()
+		"sober": return watered(standard())
+	return standard()
+
+
+## The default: every rule in ids(), and what it costs.
+func standard() -> Dictionary:
+	return {}
+
+
+## Sips only, a bit under one drink a round.
+func casual() -> Dictionary:
+	return {}
+
+
+## Everything on, and it all hits harder.
+func degenerate() -> Dictionary:
 	return {}
 
 

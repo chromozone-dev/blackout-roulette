@@ -7,7 +7,7 @@
 - **Double Barrel**: a side-by-side with two shells, one live and one blank. You pick the barrel.
   Fast rounds. Works with or without the drinking. Every player needs the mod.
 - **Russian Roulette** (a gamemode of its own): a revolver, one round, six chambers. You can only
-  shoot yourself. Every player needs the mod. No drinking or Double Barrel in it yet.
+  shoot yourself. Works with or without the drinking. Every player needs the mod.
 
 ## Last Call
 
@@ -43,8 +43,8 @@ More in [docs/mutations.md](docs/mutations.md).
 - **One live round,** loaded and spun in front of everyone. On your turn, put it to your own head
   and pull.
 - **A click** passes it on. **A bang** costs a charge, and it's loaded and spun again.
-- **Last one alive** wins the round. Stalling won't save you: run out of time and the turn comes
-  back to you.
+- **Last one alive** wins the round.
+- **With Last Call on,** every click puts a sip in the pot. The bang drinks it.
 
 More in [docs/gamemodes.md](docs/gamemodes.md).
 

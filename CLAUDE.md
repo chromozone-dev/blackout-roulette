@@ -1,7 +1,7 @@
 # Blackout Roulette: notes for agents
 
 Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette) and "mutations" switched on
-on top: Last Call (the drinking game) and Double Barrel (both Buckshot only so far). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
+on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
   Scripts must parse on 4.1.1: no `type_string`, no 4.2+ APIs. `tools/test.ps1` runs on 4.1.1.
@@ -43,6 +43,14 @@ on top: Last Call (the drinking game) and Double Barrel (both Buckshot only so f
   baked in Blender (`assets/src/revolver_model.py`). Both guns share `sdk/fx/model.gd` and `sdk/fx/sound_layers.gd`, which layers the
   game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
   Guns in the showcase extend `tools/showcase_exhibit.gd`.
+- **Last Call in a gamemode:** `<mode>/{adapter,referee,rulebook}.gd` extend the ones in `bar/` (what's the same at any gun table: our
+  drinks, item rules, last charges, winning a round), which extend Last Call's own. Presets are built from `common()`, `eased()` and
+  `pushed()` in `bar_rulebook.gd`. In Russian Roulette a load costs one charge, so anything that gives one back must be rare or a
+  round never ends: `supply` in `needs()` is how many of an item the briefcase holds per round (host: `gun_mode.is_out_of()`).
+  `modes/russian_roulette/odds.gd` is its tracker. Every screen works out the pot itself (`pot.gd`), from the same events as the referee.
+  A client starts in the first gamemode and changes over when the host says so (`-Flags late-mode=russian_roulette` does that in a
+  bot match), so what a mutation puts into the game must go in once per match (`ItemInstaller.of(session)`).
+- **The game's turn clock never runs** (`GlobalVariables.timeouts_enabled` is false and nothing sets it): no rules about running out of time.
 - **Items** (`mutations/last_call/bar/`): catalog in `items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
   Liquid Courage 11; Round on the House 12). `drink_item.gd` builds any drinkable item
   from the beer (`SPECS`: model, liquid colours); new ids need `Items.SLOTS` raised, which the
@@ -72,12 +80,13 @@ on top: Last Call (the drinking game) and Double Barrel (both Buckshot only so f
   and needs `pour`/`neck` in `SPECS`. Test with `-Flags pour -Screenshots 1` (your seat goes first
   and presses X).
 - **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
-  averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1. After changing what a rule costs or adding one, run
-  `./tools/balance.ps1` and update the table in docs/rules.md.
+  averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1 (Russian Roulette: at its 2 charges). After changing what a rule costs
+  or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`) and update the table in docs/rules.md. A new gamemode needs a
+  table in `tools/balance/`: it also shows how long a round is with players who use items well, which bots don't.
 - **Rules menu (F1):** `ui/rules_menu.gd` on `ui/terminal.gd` (the look), with Last Call's page in
   `last_call/rules_page.gd`. In the lobby it edits `settings` (saved as
   overrides on the preset via the rulebook's `overrides_between`); in a match it shows the host's rules,
-  from its `state`. New rules: add to `ORDER`, `INFO`, `standard()` in `last_call/buckshot/rulebook.gd`, the referee, a test,
+  from its `state`. New rules: add to `ORDER`, `INFO`, `standard()` in `last_call/<mode>/rulebook.gd` (or `COMMON` and `common()` in `bar/`), the referee, a test,
   and docs/rules.md; the menu picks them up. `-Flags rules-menu` screenshots the lobby
   and both views. The way in from the lobby is `ui/lobby_row.gd`, a row inside the game's own menu so its CRT effect covers it.
   It's drawn as one more screen of the lobby's terminal (copy CUSTOMIZE MATCH SETTINGS: green, outlined boxes, no

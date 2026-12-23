@@ -1,7 +1,10 @@
 # Rules
 
-Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
+What [Last Call](mutations.md) calls. Each [gamemode](gamemodes.md) has its own rules:
+[Buckshot Roulette](#buckshot-roulette), [Russian Roulette](#russian-roulette). Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
 "Others" means everyone else at the table, including players who are already out.
+
+## Buckshot Roulette
 
 | Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
 |---|---|---|---|---|---|---|
@@ -35,6 +38,28 @@ Who drinks is fixed per rule. Presets change whether a rule is on and how hard i
 
 **Sober** is Standard with every drink turned into water (the shot for dying becomes one sip of water).
 
+## Russian Roulette
+
+Nobody picks a target here, so the rules are about luck, nerve and what you knew.
+
+| Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
+|---|---|---|---|---|---|---|
+| `the_pot` | The Pot | Every click puts a sip in the pot, and whoever gets the live drinks it. If a load ends without a bang, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a click | 1 sip a click | 2 sips a click |
+| `brave_blank` | Brave Blank | Pull at **even odds or worse** (from `brave_blank_threshold`, 50%: the fifth chamber), without knowing what's coming, and hear a click | Others | 1 sip | 2 sips | 3 sips |
+| `short_straw` | Short Straw | Get the live on the very first pull of a load (unless you put it there with an inverter) | You hand out | off | 2 sips | 3 sips |
+| `untouchable` | Untouchable | Six clicks in a row, reloads included: a whole cylinder's worth | You hand out | 1 sip | 2 sips | 3 sips |
+| `silent_witness` | Silent Witness | You knew a chamber was live (from your burner phone), and someone else found out | You | 1 sip | 1 sip | 2 sips |
+| `self_own` | Self-Own | Invert a chamber, then get a live out of it | You | 2 sips | 4 sips | chug |
+| `reversal` | Reversal | Someone uses the remote, and the gun comes back to you | You | off | 1 sip | 2 sips |
+| `pickpocket` | Pickpocket | Get robbed with adrenaline | You | off | off | 2 sips |
+
+`moonshine`, `liquid_courage`, `round_on_the_house`, `pour_one_out`, `flatline`, `last_rites`, `took_a_live`,
+`first_blood`, `clean_sweep`, `by_a_thread` and `closing_time` are the same as in Buckshot Roulette. A bang that Liquid
+Courage saves you from still empties the pot.
+
+The briefcase holds one Moonshine, one Liquid Courage and one Round on the House **per round**, and no
+cigarettes. A load only ever costs one charge, so with more ways to get one back a round wouldn't end.
+
 ## How much is that?
 
 A drink is 12 sips. With four players, 3 charges each and the new items on, **Casual** averages a
@@ -50,6 +75,8 @@ the drink for dying:
 | 2 players, 3 charges | 5 | 8 | 24 |
 | 4 players, Double Barrel, 2 charges | 6 | 10 | 26 |
 | 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
+| 4 players, Russian Roulette, 2 charges | 12 | 17 | 40 |
+| 4 players, Russian Roulette, 3 charges | 16 | 23 | 53 |
 
 These are averages from simulated rounds (`tools/balance.ps1`), counting a shot or a chug as 12
 sips. A single round can easily be half or double that.
@@ -82,6 +109,8 @@ The referee tracks what each player knows about the shell in the chamber:
 - **Inverter**: flips the odds for everyone. If you already knew the shell, you know the flip.
   Inverting alone tells you nothing.
 - **Double Barrel**: the odds are per barrel. Checking one tells you both.
+- **Russian Roulette**: there's one live, so hearing about any chamber tells you something about yours.
+  Told the fourth is live, you know you're safe until then.
 - **Counting**: when only one kind of shell is left, the odds are 0% or 100%. That's not
   "checking", but it also can't make a Brave Blank (a 100% live is never a blank).
 
@@ -90,6 +119,6 @@ every shell that has come out (shot or ejected by beer).
 
 ## Not tracked by the mod
 
-- Handouts (Untouchable, Kill Shot, By a Thread): the player names who drinks out loud. They
+- Handouts (Untouchable, Kill Shot, By a Thread, Short Straw): the player names who drinks out loud. They
   aren't on the tab.
 - Anything said on voice. Bring your own house rules on top.

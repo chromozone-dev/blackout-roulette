@@ -189,7 +189,7 @@ func test_closing_time_is_off_in_standard() -> void:
 
 
 func test_closing_time_is_announced_at_the_final_round() -> void:
-	var r := Referee.new(Rules.degenerate())
+	var r := Referee.new(Rules.new().degenerate())
 	r.set_players([0, 1])
 	var calls := r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 2, "final_round": true})
 	eq(rules_of(calls), ["closing_time"], "announced")
@@ -261,7 +261,7 @@ func test_by_a_thread_on_the_last_charge() -> void:
 # --- Rules menu ---------------------------------------------------------------------------
 
 func test_overrides_between_keeps_only_changes() -> void:
-	var cfg := Rules.standard()
+	var cfg := Rules.new().standard()
 	eq(Rules.new().overrides_between("standard", cfg), {}, "nothing changed")
 	cfg.flatline.kind = "chug"
 	cfg.misfire.enabled = true

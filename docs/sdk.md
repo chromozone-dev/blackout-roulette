@@ -78,7 +78,11 @@ hears the result.
 2. A line in `catalog.gd`: the F1 screen offers it, and the host's choice reaches everyone.
 3. An adapter in each mutation that should work with it, and an entry in its `ADAPTERS`. For Last
    Call also a referee and a rulebook, listed in `BOOKS` in `options.gd`; the tab, cards, presets and menu
-   page are shared already. If there's a gun, extend `bar/bar_adapter.gd` and the drinks come along.
+   page are shared already. If there's a gun, extend the ones in `bar/`: the drinks come along, and so do
+   the rules that are the same whatever gun it is. A file in `tools/balance/` tells you how much people drink.
+
+Check that a round ends. `supply` in `needs()` limits how many of an item the briefcase holds each round:
+Russian Roulette needs it for everything that gives a charge back.
 
 `modes/russian_roulette/` is the example of one that changes the game: `shape_load()` decides what's
 loaded, `targets()` who may be shot, `turn_over()` whose turn is next and when to load, `enter()` and

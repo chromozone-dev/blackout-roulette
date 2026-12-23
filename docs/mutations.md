@@ -10,7 +10,8 @@ any mix is fine, including none.
 
 ## Last Call
 
-The drinking game: calls, the tab and the new items. See [rules.md](rules.md). With it off there
+The drinking game: calls, the tab and the new items. Each gamemode has its own calls: see
+[rules.md](rules.md). With it off there
 are no drink calls, no tab and no new items.
 
 ## Double Barrel

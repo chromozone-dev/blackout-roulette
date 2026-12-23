@@ -24,6 +24,10 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
         "flatline": { "kind": "chug" },
         "last_rites": { "enabled": true, "count": 2 }
       }
+    },
+    "russian_roulette": {
+      "brave_blank_threshold": 0.33,
+      "rules": { "the_pot": { "count": 2 } }
     }
   }
 }
@@ -33,7 +37,7 @@ The host's rules live in `%APPDATA%\Godot\app_userdata\Buckshot Roulette\blackou
 settings you left on random.
 
 A mutation's own settings are under its name, and what only applies to one gamemode is under that
-(`buckshot`). Files from 0.5 and older, with everything at the top, still work: they're rewritten the
+(`buckshot`, `russian_roulette`). Files from 0.5 and older, with everything at the top, still work: they're rewritten the
 next time you change something.
 
 `preset` is `casual`, `standard`, `degenerate` or `sober`. `rules` overrides single rules:

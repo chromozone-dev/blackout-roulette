@@ -8,7 +8,10 @@ const INFO := {
 	"about": "The drinking game: the table calls who drinks and keeps the tab. Brings the new drinks to the briefcase.",
 	"off": "LAST CALL IS OFF: NO DRINK CALLS, NO NEW ITEMS",
 }
-const ADAPTERS := {"buckshot": preload("buckshot/adapter.gd")}
+const ADAPTERS := {
+	"buckshot": preload("buckshot/adapter.gd"),
+	"russian_roulette": preload("russian_roulette/adapter.gd"),
+}
 const OPTIONS := preload("options.gd")
 
 const Tab = preload("tab.gd")
@@ -71,8 +74,13 @@ func take(shared: Dictionary) -> void:
 	adapter.take_items(shared.get("items", {}) if shared.get("items", {}) is Dictionary else {})
 
 
+## The drink rules in play (rulebook.gd).
+func rules() -> Dictionary:
+	return _rules
+
+
 func banner() -> Dictionary:
-	return {"tag": "%s RULES" % _label.to_upper(), "lines": ["HOLD TAB FOR THE TAB · F1 FOR THE RULES"]}
+	return {"tag": "%s RULES" % _label.to_upper(), "lines": adapter.banner() + ["HOLD TAB FOR THE TAB · F1 FOR THE RULES"]}
 
 
 func note() -> String:

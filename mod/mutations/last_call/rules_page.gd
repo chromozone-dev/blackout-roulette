@@ -12,7 +12,7 @@ const MAX_COUNT := 10
 const PAGE_ROWS := 14
 const WHO := {
 	"subject": "You drink", "others": "Everyone else drinks",
-	"handout": "You hand out", "none": "",
+	"handout": "You hand out", "pot": "Every click puts one in", "none": "",
 }
 const ITEMS_TEXT := {
 	Roster.AUTO: "IF ALL HAVE THE MOD", Roster.ON: "ALWAYS", Roster.OFF: "NEVER",

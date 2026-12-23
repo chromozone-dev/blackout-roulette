@@ -205,7 +205,7 @@ func test_odds_with_an_inverter() -> void:
 # --- The drinks -------------------------------------------------------------------------------------
 
 func ref() -> Referee:
-	var r := Referee.new(Rules.standard(), {}, BarrelTracker.new())
+	var r := Referee.new(Rules.new().standard(), {}, BarrelTracker.new())
 	r.set_players([0, 1, 2, 3])
 	r.handle({"type": "load", "lives": 1, "blanks": 1, "round_index": 0})
 	return r

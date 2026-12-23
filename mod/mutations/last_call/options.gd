@@ -14,7 +14,10 @@ extends RefCounted
 const Items = preload("bar/items.gd")
 const Rulebook = preload("rulebook.gd")
 ## Gamemode -> its drink rules.
-const BOOKS := {"buckshot": preload("buckshot/rulebook.gd")}
+const BOOKS := {
+	"buckshot": preload("buckshot/rulebook.gd"),
+	"russian_roulette": preload("russian_roulette/rulebook.gd"),
+}
 
 var preset := "standard"
 var disabled_items: Array = []

@@ -10,7 +10,7 @@
 ./tools/get-godot.ps1                    # Godot 4.1.1 (the game's engine) into .tools/, once
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
 ./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
-                                         # -Preset casual, -Charges 5, -DoubleBarrel
+                                         # -Preset casual, -Charges 5, -DoubleBarrel, -Mode russian_roulette
 ./tools/pace.ps1                         # a whole bot match with each mix of mutations, side by side:
                                          # script errors, and how long the round took
 ./tools/gun-shots.ps1                    # screenshots of the double barrel in use, in .tools/gun-shots
@@ -32,6 +32,8 @@
                                          # a chosen mix of mutations
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mode=russian_roulette,mutations=none"
                                          # another gamemode
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags late-mode=russian_roulette
+                                         # changing over to it once the match is up, as a client does
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mutations=double_barrel,both=1"
                                          # bots fire both barrels whenever they can
 ./tools/launch.ps1 -Sandbox a -Play -Flags intro

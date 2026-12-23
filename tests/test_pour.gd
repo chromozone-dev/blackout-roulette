@@ -56,7 +56,7 @@ func test_an_ordinary_use_is_not_a_pour() -> void:
 
 
 func test_referee_charges_a_sip_and_nothing_else() -> void:
-	var r := Referee.new(Rules.standard())
+	var r := Referee.new(Rules.new().standard())
 	r.set_players([0, 1, 2, 3])
 	r.handle({"type": "load", "lives": 1, "blanks": 2, "round_index": 0})
 	var calls := r.handle({"type": "discard", "user": 2, "item": GameItems.BEER})

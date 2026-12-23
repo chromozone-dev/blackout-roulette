@@ -1,5 +1,5 @@
-## Last Call at any table with the gun: our drinks in the briefcase (items.gd), what they do, and
-## pouring them out. A gamemode's adapter extends this and adds its referee.
+## Last Call at any table with the gun: our drinks in the briefcase (items.gd), what they do, pouring
+## them out, and telling the referee what happens. A gamemode's adapter extends this and brings the referee.
 ##
 ## Everyone needs the mod to see and play the drinks, so the host only deals them when everyone has
 ## the same build (sdk/roster.gd) and they installed on every machine. It decides what's hidden or
@@ -15,6 +15,8 @@ const ItemInstaller = preload("item_installer.gd")
 const Drinking = preload("drinking.gd")
 
 const POUR_HINT := "\nX: POUR IT OUT"
+## Seconds from an event to its cards, so they land with the animation.
+const DELAY := {"load": 1.0, "shot": 0.5, "item": 2.4, "discard": 1.6, "jam": 1.2, "round_won": 2.0}
 
 var installed: Array = [] # keys of the drinks this machine can show and play
 var items_on := false     # the host's word
@@ -24,14 +26,22 @@ var courage := Courage.new()
 var pour_sounds := {}     # item id -> AudioStreamWAV (null: silent)
 
 
+## The one who calls the drinks (bar_referee.gd), with the host's rules.
+func make_referee(_rules: Dictionary, _dials: Dictionary):
+	return null
+
+
+## What else to say when the match starts.
+func banner() -> Array:
+	return []
+
+
 # --- What goes in the briefcase ------------------------------------------------------------------------
 
 ## Always, whatever ends up in play: the game needs to have them before anyone knows.
 func prepare() -> void:
-	var installer := ItemInstaller.new()
-	installer.session = session
-	session.add_child(installer)
-	installed = await installer.finished
+	var installer = ItemInstaller.of(session)
+	installed = await installer.installed()
 	pour_sounds = installer.pour_sounds
 
 
@@ -228,3 +238,33 @@ func pourable_under_pointer(p) -> Node3D:
 	if int(branch.socket_number) != int(p.socket_number) or not int(branch.item_id) in Items.POURABLE:
 		return null
 	return branch.get_parent()
+
+
+# --- What the referee hears ----------------------------------------------------------------------------------------
+
+func _judge(event: Dictionary) -> void:
+	mutation.judge(event, DELAY[event.type])
+
+
+func on_load(event: Dictionary) -> void:
+	_judge(event)
+
+
+func on_shot(event: Dictionary) -> void:
+	_judge(event)
+
+
+func on_item(event: Dictionary) -> void:
+	_judge(event)
+
+
+func on_discard(event: Dictionary) -> void:
+	_judge(event)
+
+
+func on_jam(event: Dictionary) -> void:
+	_judge(event)
+
+
+func on_round_won(event: Dictionary) -> void:
+	_judge(event)

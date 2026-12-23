@@ -41,6 +41,8 @@ class Seat:
 		pass
 	func _get_ready() -> bool: # nothing to install into
 		mode.enter()
+		if mutation("last_call") != null:
+			mutation("last_call").adapter.installed = ITEMS.duplicate()
 		prepared = true
 		return true
 	func _ack_until_heard() -> void:
@@ -64,8 +66,7 @@ func seat(host: bool, mode := "buckshot") -> Seat:
 		mod.table.gs.MAIN_item_resource_array.append(item)
 	var s := Seat.new()
 	s.setup(mod, mode, Catalog.MODES, Catalog.MUTATIONS)
-	if s.mutation("last_call") != null:
-		s.mutation("last_call").adapter.installed = ITEMS.duplicate()
+	s.mutation("last_call").adapter.installed = ITEMS.duplicate()
 	s.prepared = true
 	return s
 
@@ -137,6 +138,26 @@ func test_calls_reach_everyones_tab() -> void:
 	done(seats)
 
 
+func test_every_screen_keeps_the_pot_the_host_calls() -> void:
+	var seats := pair(["last_call"], "russian_roulette")
+	seats[0].update()
+	seats[0].begin()
+	var bars := seats.map(func(s): return s.mutation("last_call").adapter)
+	var pull := func(who: int, shell: String) -> void:
+		for b in bars:
+			b.on_shot({"type": "shot", "shooter": who, "target": who, "shell": shell, "target_health_after": 1})
+	var pots := func() -> Array: return bars.map(func(b): return b._view._amount.text)
+	for b in bars:
+		b.on_load({"type": "load", "lives": 1, "blanks": 5, "round_index": 0, "final_round": false})
+	pull.call(0, "blank")
+	pull.call(1, "blank")
+	eq(pots.call(), ["2 SIPS", "2 SIPS"])
+	pull.call(0, "live")
+	eq(seats[1].mutation("last_call").tab.summary(0), "2 SIPS", "and that's what goes on the tab")
+	eq(pots.call(), ["EMPTY", "EMPTY"])
+	done(seats)
+
+
 func test_a_different_build_keeps_shared_things_off() -> void:
 	var seats := pair(["last_call", "double_barrel"])
 	ack(seats[1], "1 (other)")
@@ -164,11 +185,13 @@ func test_the_client_changes_over_to_the_hosts_gamemode() -> void:
 	eq(c.mode.INFO.id, "russian_roulette", "now it does")
 	ok(c._acked, "and told the host it's ready for it")
 	ok(h.everyone_has_mod, "so everyone's in")
-	eq(c.mutations, [], "Last Call has no adapter for it yet")
+	eq([h.playing_ids(), c.playing_ids()], [["last_call"], ["last_call"]], "with the drinking")
+	eq(c.mutation("last_call").adapter.items_dealt, ITEMS, "and the drinks in the briefcase")
 	eq(c.table.gs.MAIN_sequence_visible_duration, c.mode.SHELL_SHOW, "it's in play here too")
 	h.begin()
 	c.begin()
-	eq(c.hud.cards[-1].title, "RUSSIAN ROULETTE", "announced")
+	eq(c.hud.cards[-1].title, "RUSSIAN ROULETTE + LAST CALL", "announced")
+	eq(c.mutation("last_call").rules(), h.settings.options.last_call.rules("russian_roulette"), "by that game's rules")
 	done(seats)
 
 

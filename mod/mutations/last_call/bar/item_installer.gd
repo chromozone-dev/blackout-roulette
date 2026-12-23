@@ -1,10 +1,11 @@
 ## Puts our drinks (items.gd) into the match on this machine: one drink_item.gd per item. Waits for the
-## player instances, installs, says which ones made it (finished), and goes idle. Installing only
-## makes an item *possible*: the host hands it out only when they're on (bar_adapter.gd).
+## player instances, installs, and goes idle. Installing only makes an item *possible*: the host hands it
+## out only when they're on (bar_adapter.gd). Once a match, even if the gamemode changes before it starts.
 extends Node
 
-## The keys of the items that installed on every player.
-signal finished(keys: Array)
+signal finished
+
+const NAME := "item installer"
 
 const Items = preload("items.gd")
 const DrinkItem = preload("drink_item.gd")
@@ -17,10 +18,30 @@ const TP_PLAYER := "user managers/animations_third person/animator_items third p
 var session # sdk/session.gd
 var pour_sounds := {} # item id -> AudioStreamWAV (null: silent)
 
+var _done := false
+var _keys: Array = []
 var _items: Array = [] # DrinkItem, still installing or installed
 var _resources_done := false
 var _players_done := {}
 var _beer_failed := false
+
+
+## The one at work in this match.
+static func of(for_session: Node) -> Node:
+	var it := for_session.get_node_or_null(NAME)
+	if it == null:
+		it = new()
+		it.name = NAME
+		it.session = for_session
+		for_session.add_child(it)
+	return it
+
+
+## The keys of the items that installed on every player, once they have.
+func installed() -> Array:
+	if not _done:
+		await finished
+	return _keys
 
 
 func _ready() -> void:
@@ -71,11 +92,12 @@ func _process(_delta: float) -> void:
 		_players_done[p.get_instance_id()] = true
 	if not all.is_empty() and _players_done.size() == all.size():
 		set_process(false)
-		var keys: Array = _items.map(func(i): return i.key) if _items.size() == Items.ORDER.size() and not _beer_failed else []
-		session.log_line("items installed for %d players: %s" % [all.size(), ", ".join(keys)])
+		_keys = _items.map(func(i): return i.key) if _items.size() == Items.ORDER.size() and not _beer_failed else []
+		session.log_line("items installed for %d players: %s" % [all.size(), ", ".join(_keys)])
 		_load_pour_sounds()
 		_warm_up_shader()
-		finished.emit(keys)
+		_done = true
+		finished.emit()
 
 
 func _load_pour_sounds() -> void:

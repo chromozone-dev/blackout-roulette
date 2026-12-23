@@ -41,7 +41,7 @@ func test_buttons_change_rules_and_save() -> void:
 func test_view_is_read_only() -> void:
 	var m := RulesMenu.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(m)
-	m.show_match("buckshot", {"last_call": {"label": "standard", "rules": Rules.standard()}})
+	m.show_match("buckshot", {"last_call": {"label": "standard", "rules": Rules.new().standard()}})
 	eq(m.title.text, "THIS MATCH: STANDARD", "says whose rules")
 	var buttons: Array = [m.mutes, m.left, m.right].map(func(box): return box.find_children("*", "Button", true, false)).reduce(func(a, b): return a + b)
 	var pages: Array = buttons.filter(func(b): return b.text in ["<", ">"])

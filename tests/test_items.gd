@@ -8,7 +8,9 @@ const Roster = preload("res://mod/sdk/roster.gd")
 const Build = preload("res://mod/sdk/build.gd")
 const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
 const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
+const ItemInstaller = preload("res://mod/mutations/last_call/bar/item_installer.gd")
 const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
+const Options = preload("res://mod/mutations/last_call/options.gd")
 const DrinkItem = preload("res://mod/mutations/last_call/bar/drink_item.gd")
 const Wav = preload("res://mod/sdk/fx/wav.gd")
 
@@ -56,7 +58,7 @@ func test_lobby_modes_and_bots() -> void:
 
 
 func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
-	var r := Referee.new(Rules.standard())
+	var r := Referee.new(Rules.new().standard())
 	r.set_players([0, 1, 2])
 	var calls := r.handle({"type": "item", "user": 1, "item": 7, "health": 2, "max_health": 4, "moonshine_delta": 2, "moonshine_good": true})
 	var c := find(calls, "moonshine")
@@ -65,8 +67,16 @@ func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
 	ok("GAINS 2 CHARGES" in c.detail, c.detail)
 	c = find(r.handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": -1}), "moonshine")
 	ok("LOSES" in c.detail, c.detail)
-	c = find(Referee.new(Rules.casual()).handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": 0}), "moonshine")
+	c = find(Referee.new(Rules.new().casual()).handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": 0}), "moonshine")
 	eq(drinks_of(c), {0: "sip:4"}, "casual: 4 sips")
+
+
+## The gamemode can change before a match starts: the items are in by then, and mustn't go in twice.
+func test_the_items_install_once_a_match() -> void:
+	var session := Node.new()
+	var it := ItemInstaller.of(session)
+	ok(it.get_parent() == session and ItemInstaller.of(session) == it, "the same one")
+	session.free()
 
 
 func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
@@ -77,7 +87,8 @@ func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
 		ids[id] = key
 		ok(id < Items.SLOTS, "%s fits in the item counts" % key)
 		eq(Items.key_of(id), key, "key_of %d" % id)
-		ok(Rules.INFO.has(key), "%s has a drink rule" % key)
+		for mode in Options.BOOKS:
+			ok(key in Options.book(mode).ids(), "%s has a drink rule in %s" % [key, mode])
 		ok(id in Items.POURABLE, "%s can be poured out" % key)
 		ok(Items.ITEM_HELP.has(key), "%s has menu help" % key)
 	eq(Items.CATALOG.size(), Items.ORDER.size(), "every item is in ORDER")
@@ -123,7 +134,7 @@ func test_courage_ends_with_the_round() -> void:
 
 
 func test_referee_courage_save_replaces_the_hit_rules() -> void:
-	var r := Referee.new(Rules.degenerate())
+	var r := Referee.new(Rules.new().degenerate())
 	r.set_players([0, 1, 2])
 	r.handle({"type": "load", "lives": 3, "blanks": 1, "round_index": 0})
 	var drink := r.handle({"type": "item", "user": 1, "item": Items.LIQUID_COURAGE, "health": 2, "max_health": 4})
@@ -139,7 +150,7 @@ func test_referee_courage_save_replaces_the_hit_rules() -> void:
 
 
 func test_referee_round_on_the_house() -> void:
-	var r := Referee.new(Rules.standard())
+	var r := Referee.new(Rules.new().standard())
 	r.set_players([0, 1, 2])
 	var c := find(r.handle({"type": "item", "user": 0, "item": Items.ROUND_ON_THE_HOUSE, "health": 2, "max_health": 4}), "round_on_the_house")
 	eq(drinks_of(c), {1: "sip:1", 2: "sip:1"}, "everyone else drinks")
@@ -205,7 +216,7 @@ func test_same_version_different_build_keeps_items_off() -> void:
 
 
 func test_build_fingerprint() -> void:
-	var dir := "user://fingerprint_test"
+	var dir := "user://fingerprint_test_%d" % OS.get_process_id() # test runs can overlap
 	DirAccess.make_dir_recursive_absolute(dir.path_join("sub"))
 	var write := func(path: String, text: String) -> void:
 		var f := FileAccess.open(dir.path_join(path), FileAccess.WRITE)
