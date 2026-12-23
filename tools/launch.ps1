@@ -10,7 +10,8 @@
 #                                                    unattended test match; prints the mod log
 #   -NewItems                                        testing: the briefcase only holds our items (Moonshine,
 #                                                    Liquid Courage, Round on the House) and autoplay uses them
-#   -Flags new-items=round_on_the_house              the same with only the items named (keys in last_call/bar/items.gd)
+#   -Flags new-items=round_on_the_house              the same with only the items named (keys in last_call/bar/items.gd
+#                                                    and russian_roulette/items/catalog.gd); me-first=1: your seat starts
 #   -Flags no-liquid,liquid-swatches                 any other --blackout-* testing flags
 #   -Sandbox a                                       play in a copy of the game under .tools/sandbox/a, with its
 #                                                    own mod install, settings and logs: your real install and a
@@ -67,6 +68,8 @@ if ($Sandbox) {
 }
 elseif ($Install) { & "$PSScriptRoot/install.ps1" -GameDir $GameDir } else { Stop-Game }
 
+# In quotes it's all one string: "mode=russian_roulette,mutations=last_call,double_barrel" is two flags.
+$Flags = @($Flags -split ',(?=[\w-]+=)')
 if ($Play) {
     $Bots = $Autoplay = $Sound = $true
     $Flags = @($Flags | Where-Object { $_ }) + 'play'

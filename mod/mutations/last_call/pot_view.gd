@@ -1,19 +1,23 @@
 ## The pot (pot.gd), at the bottom right of everyone's screen. Never takes the mouse.
 extends CanvasLayer
 
-const Hud = preload("../../../sdk/hud.gd")
-const Drinks = preload("../drinks.gd")
+const Hud = preload("../../sdk/hud.gd")
+const Drinks = preload("drinks.gd")
+const Pot = preload("pot.gd")
 
 ## Seconds the amount stays lit after it changes.
 const LIT := 1.2
 
+var _pot: Pot
 var _box: PanelContainer
 var _amount: Label
 var _lit := 0.0
 var _color := Hud.DIM
 
 
-func _init() -> void:
+## `pot`: a new one, the gamemode's. The referee has its own.
+func _init(pot: Pot) -> void:
+	_pot = pot
 	layer = 89
 	_box = Hud.panel(0.0, 1.0)
 	_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -32,6 +36,16 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	_lit = maxf(_lit - delta, 0.0)
 	_amount.modulate = _color.lerp(Hud.YOU, minf(_lit * 2.0, 1.0))
+
+
+## Something happened at the table. `rules`: the ones in play. The pot is gone between rounds.
+func hear(event: Dictionary, rules: Dictionary) -> void:
+	_pot.hear(event, rules)
+	var rule: Dictionary = rules.get(Pot.RULE, {})
+	if event.type == "round_won" or not rule.get("enabled", false):
+		show_pot("", -1)
+	else:
+		show_pot(rule.kind, _pot.count(rule))
 
 
 ## `count` of 0: nothing in it. Less than 0: hide it.

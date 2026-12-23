@@ -34,6 +34,8 @@ func LoadShotgun():
 	var gun = Bridge.gun(self)
 	if gun != null:
 		gun.load_started()
+		if gun.deal():
+			return
 	await super()
 
 

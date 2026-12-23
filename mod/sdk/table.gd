@@ -78,6 +78,28 @@ func local_socket() -> int:
 	return int(i.intermed_properties.socket_number)
 
 
+## A player's own space: the middle of the table is at 0, they sit at +X, the table top is at y 0.49.
+static func seat_of(p) -> Transform3D:
+	return p.get_parent().get_parent().global_transform.orthonormalized()
+
+
+## Moves this player's camera, in their own space. The game's goes to places it has by name, so `place` is one more.
+## With fields of view it doesn't know (42, 48, 51.5, 58.5...) the game leaves its defibrillator in the picture.
+static func look(p, place: String, pos: Vector3, rot: Vector3, fov: float) -> void:
+	var there = null
+	for s in p.cam.socketArray:
+		if s.socketName == place:
+			there = s
+	if there == null:
+		there = p.cam.socketArray[0].duplicate()
+		there.socketName = place
+		p.cam.socketArray.append(there)
+	there.pos = pos
+	there.rot = rot
+	there.fov = fov
+	p.cam.BeginLerp(place, true)
+
+
 func round_index() -> int:
 	var gs = game_state()
 	return int(gs.MAIN_active_round_index) if gs != null else 0

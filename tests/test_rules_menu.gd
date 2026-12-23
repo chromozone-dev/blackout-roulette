@@ -1,5 +1,6 @@
 extends "res://tests/test_case.gd"
 
+const Catalog = preload("res://mod/catalog.gd")
 const Settings = preload("res://mod/settings.gd")
 const RulesMenu = preload("res://mod/ui/rules_menu.gd")
 const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
@@ -73,7 +74,8 @@ func test_the_gamemode_is_picked_here() -> void:
 	eq(s.mode, "russian_roulette", "the next one")
 	ok(_button(m, "RUSSIAN ROULETTE", 0) != null, "and says so")
 	ok(_button(m, "DOUBLE BARREL", 0) == null, "without the mutations that aren't for it")
-	_button(m, "RUSSIAN ROULETTE", 1).pressed.emit()
+	for i in Catalog.MODES.size() - 1:
+		_button(m, Catalog.MODES[s.mode].INFO.title, 1).pressed.emit()
 	eq(s.mode, "buckshot", "and round again")
 	m.free()
 

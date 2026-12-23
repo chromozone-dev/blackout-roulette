@@ -11,7 +11,7 @@ const ORDER := [
 
 const INFO := {
 	Pot.RULE: {
-		"title": "THE POT", "who": "pot",
+		"title": "THE POT", "who": "pot", "each": "click",
 		"desc": "Whoever gets the live drinks the pot. No bang before the next load? It stays in.",
 	},
 	"brave_blank": {

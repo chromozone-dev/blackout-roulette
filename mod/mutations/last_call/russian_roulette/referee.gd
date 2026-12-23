@@ -30,8 +30,8 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if live:
 		if shells.spent == 0 and shells.inverted_by.is_empty() and _on("short_straw"):
 			out.append(_handout("short_straw", shooter, "FIRST PULL. {subject} HANDS OUT %s."))
-		if pot.clicks > 0 and _on(Pot.RULE):
-			var call := _call(Pot.RULE, shooter, "%d CLICK%s, AND {subject} GETS THE BANG." % [pot.clicks, "" if pot.clicks == 1 else "S"], [shooter])
+		if pot.inside > 0 and _on(Pot.RULE):
+			var call := _call(Pot.RULE, shooter, "%d CLICK%s, AND {subject} GETS THE BANG." % [pot.inside, "" if pot.inside == 1 else "S"], [shooter])
 			call.drinks[0].count = pot.count(config[Pot.RULE])
 			out.append(call)
 	elif not shells.is_informed(shooter) and p > dials.brave_blank_threshold - 0.005 and _on("brave_blank"):
@@ -39,7 +39,7 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 
 	out.append_array(_saved_by_courage(e))
 	if hit:
-		out.append_array(_hurt(shooter, pot.clicks > 0 and _on(Pot.RULE)))
+		out.append_array(_hurt(shooter, pot.inside > 0 and _on(Pot.RULE)))
 	if hit and shells.inverted_by.has(shooter) and _on("self_own"):
 		out.append(_call("self_own", shooter, "{subject} INVERTED THAT CHAMBER. IT WAS LIVE.", [shooter]))
 	if live and _on("silent_witness"):

@@ -23,11 +23,6 @@ func needs() -> Dictionary:
 	return {}
 
 
-## How many item ids it needs room for (the highest one, plus 1).
-func item_slots() -> int:
-	return 0
-
-
 ## Host: the shells of a new load, before anyone's told. `full` has them all; `sent` is what players get.
 func shape_load(_full: Dictionary, _sent: Dictionary) -> void:
 	pass

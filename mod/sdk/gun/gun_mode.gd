@@ -7,6 +7,7 @@ const GunAdapter = preload("gun_adapter.gd")
 const ShellTracker = preload("shell_tracker.gd")
 const Discard = preload("discard.gd")
 const GameItems = preload("game_items.gd")
+const ItemInstaller = preload("items/installer.gd")
 
 var discard := Discard.new() # host: the one being answered
 var loads := 0
@@ -41,9 +42,9 @@ static func fill_settings(customization: Dictionary, needs: Array, recommended: 
 	return out
 
 
-## In play or not: the game makes room before anyone knows what is.
+## How long the game's lists by item id have to be. In play or not: it makes them before anyone knows what is.
 func item_slots() -> int:
-	return adapters.reduce(func(most, a): return maxi(most, a.item_slots()), 0)
+	return ItemInstaller.slots(session.makers())
 
 
 ## Host: the game just made a new load.
@@ -52,6 +53,17 @@ func shape_load(game_state) -> void:
 		return
 	for a in playing():
 		a.shape_load(game_state.MAIN_active_sequence_dict, game_state.MAIN_active_sequence_dict_send)
+
+
+## Every machine, right after load_started(). True: this gamemode sees to it, and the game doesn't show the shells
+## or give anyone a turn.
+func deal() -> bool:
+	return false
+
+
+## Do players pick who to shoot? If not, the host fires for them (the game's "shoot user" packet).
+func aims() -> bool:
+	return true
 
 
 ## Who this player may shoot.
@@ -121,6 +133,21 @@ func stamp(packet: Dictionary) -> void:
 
 # --- Items -------------------------------------------------------------------------------------------------
 
+## What this gamemode brings itself (new_items()), by id; use_item() is told when one's used.
+func own_items() -> Array:
+	return []
+
+
+## On every machine, for the user's instance.
+func use_item(_interaction: Node, _id: int, _packet: Dictionary) -> void:
+	pass
+
+
+## Its own say in what this player can't use now (`invalid`: by item id). True if it changed anything.
+func rule_out(_socket: int, _invalid: Array) -> bool:
+	return false
+
+
 ## Host: has the briefcase run out of this one, for this round? See `supply` in gun_adapter.gd's needs().
 func is_out_of(id: int) -> bool:
 	if session.args.has("new-items"): # testing: lots of them
@@ -137,8 +164,11 @@ func discardable() -> Array:
 	return playing().reduce(func(ids, a): return ids + a.discardable(), [])
 
 
-## The game's item code goes first; true: a mutation played this one instead.
+## The game's item code goes first; true: this one's ours, and it's been done.
 func play_item(interaction: Node, id: int, packet: Dictionary) -> bool:
+	if id in own_items() and not Discard.is_discard(packet):
+		use_item(interaction, id, packet)
+		return true
 	for a in playing():
 		if Discard.is_discard(packet):
 			if id in a.discardable():
@@ -153,7 +183,7 @@ func play_item(interaction: Node, id: int, packet: Dictionary) -> bool:
 ## The game's list of what this player can't use now, with the mutations' say. `stealable`: gives the
 ## ids of the items in front of everyone else.
 func restrict_items(props, invalid: Array, stealable: Callable) -> void:
-	var changed := false
+	var changed := rule_out(int(props.socket_number), invalid)
 	for a in playing():
 		changed = a.restrict_items(int(props.socket_number), invalid) or changed
 	# The game greys out adrenaline when there's nothing to steal, but it decided that before we

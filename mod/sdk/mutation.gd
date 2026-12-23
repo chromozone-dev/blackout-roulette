@@ -18,6 +18,11 @@ var adapter        # its adapter for the gamemode being played
 var on := false    # in play this match (the host's word)
 
 
+## The items it brings, if any: specs for sdk/gun/items/installer.gd.
+static func new_items() -> Array:
+	return []
+
+
 ## At the start of every match, in play or not: get ready what takes time. Can await.
 func prepare() -> void:
 	pass

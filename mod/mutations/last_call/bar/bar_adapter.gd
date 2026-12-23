@@ -11,7 +11,10 @@ const Roster = preload("../../../sdk/roster.gd")
 const Items = preload("items.gd")
 const Moonshine = preload("moonshine.gd")
 const Courage = preload("courage.gd")
-const ItemInstaller = preload("item_installer.gd")
+const ItemInstaller = preload("../../../sdk/gun/items/installer.gd")
+const DrinkItem = preload("drink_item.gd")
+const GameItems = preload("../../../sdk/gun/game_items.gd")
+const Wav = preload("../../../sdk/fx/wav.gd")
 const Drinking = preload("drinking.gd")
 
 const POUR_HINT := "\nX: POUR IT OUT"
@@ -40,9 +43,26 @@ func banner() -> Array:
 
 ## Always, whatever ends up in play: the game needs to have them before anyone knows.
 func prepare() -> void:
-	var installer = ItemInstaller.of(session)
-	installed = await installer.installed()
-	pour_sounds = installer.pour_sounds
+	var there: Array = await ItemInstaller.of(session).installed()
+	installed = Items.ORDER.filter(func(k): return k in there)
+	for p in session.table.all_props(): # the game's own beer can be poured out too
+		var wrong := DrinkItem.install_beer_pour(p)
+		if wrong != "":
+			session.log_line("beer pouring FAILED: %s. No new items this match." % wrong)
+			installed = []
+			break
+	_load_pour_sounds()
+
+
+func _load_pour_sounds() -> void:
+	for id in Items.POURABLE:
+		var name := "beer"
+		if id != GameItems.BEER:
+			name = String(DrinkItem.SPECS[Items.key_of(id)].model).get_basename()
+		var stream := Wav.load_file(session.path("assets").path_join(name + "_pour.wav"))
+		if stream == null:
+			session.log_line("couldn't load %s_pour.wav: pouring it is silent" % name)
+		pour_sounds[id] = stream
 
 
 func report() -> Dictionary:
@@ -112,10 +132,6 @@ func note() -> String:
 
 func _in_the_briefcase() -> String:
 	return "New in the briefcase this match: %s." % ", ".join(items_dealt.map(func(k): return Items.label_of(k)))
-
-
-func item_slots() -> int:
-	return Items.SLOTS
 
 
 # --- Drinking them ------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 extends SceneTree
 
 
-func _init() -> void:
+func _initialize() -> void:
 	var total := 0
 	var failed := 0
 	var dir := DirAccess.open("res://tests")
@@ -25,7 +25,7 @@ func _init() -> void:
 				continue
 			total += 1
 			var t = script.new()
-			t.call(name)
+			await t.call(name)
 			if t.failures.is_empty():
 				print("  ok   %s :: %s" % [f, name])
 			else:

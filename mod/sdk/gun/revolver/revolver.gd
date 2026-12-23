@@ -8,7 +8,7 @@ extends Node3D
 signal turned_past # a chamber went by, spinning
 signal fired(live: bool)
 
-const Model = preload("../../../sdk/fx/model.gd")
+const Model = preload("../../fx/model.gd")
 const Sounds = preload("revolver_sounds.gd")
 
 const MODEL := "assets/revolver.glb"

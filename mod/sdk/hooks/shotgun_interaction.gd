@@ -19,8 +19,17 @@ func ReceivePacket_PickUpShotgun(packet : Dictionary = {}):
 
 ## You're holding it, and can pick who to shoot: not the ones the gamemode rules out.
 func PickupShotgun_FirstPerson():
-	await super()
 	var gun = Bridge.gun(self)
+	if gun != null and not gun.aims(): # the same, without the picking
+		SetShotgunVisible_Local(true)
+		SetShotgunVisible_Global(false)
+		PlaySound_ShotgunFoley(true, "pickup")
+		animator_shotgun.play("pick up shotgun")
+		await get_tree().create_timer(1.15, false).timeout
+		cam.BeginLerp("select opponent")
+		return
+	await super()
+	gun = Bridge.gun(self)
 	if gun == null:
 		return
 	var all: Array = intermediary.instance_handler.instance_property_array

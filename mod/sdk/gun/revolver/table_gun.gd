@@ -3,7 +3,7 @@
 ## that, and the chambers are shown empty from then on.
 extends "revolver.gd"
 
-const Poses = preload("../../../sdk/fx/poses.gd")
+const Poses = preload("../../fx/poses.gd")
 
 const FRAME := "shotgun visible model parent"
 ## On its side, resting on the cylinder. In the space of the game's gun lying there: +Y is its muzzle and +Z
@@ -93,7 +93,7 @@ func _relabel(collider: Node3D, looks) -> void:
 	for n in collider.get_children():
 		if "itemName" in n:
 			looks.change(n, "itemName", "REVOLVER")
-			looks.change(n, "itemDescription", "PULL THE TRIGGER ON YOURSELF.\nIF IT CLICKS, PASS IT ON.")
+			looks.change(n, "itemDescription", looks.about)
 	var t := collider.transform
 	looks.change(collider, "transform", Transform3D(t.basis * Basis.from_scale(Vector3(REACH, 1, 1)) * Basis(Vector3.RIGHT, PI), t.origin + Vector3(-0.3, 0, 0)))
 

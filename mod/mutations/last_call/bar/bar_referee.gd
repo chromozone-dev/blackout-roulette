@@ -1,6 +1,6 @@
-## Calls the rules that are the same at any table with the gun (bar_rulebook.gd), from the events in
-## sdk/gun/gun_adapter.gd and by what each player could know. A gamemode's referee extends this with
-## _on_shot(), and with what its own rules need.
+## Calls the rules that are the same at any table with the gun and its items (bar_rulebook.gd), from the
+## events in sdk/gun/gun_adapter.gd and by what each player could know. A gamemode's referee extends this
+## with _on_shot(), and with what its own rules need.
 ##
 ## Reads what our own items add to those events:
 ##   saved  Liquid Courage took the hit, so the live cost no charge
@@ -18,10 +18,7 @@ const POURED := {
 
 ## The odds as players can work them out: a ShellTracker, or a stand-in for one.
 var shells
-var round_index := -1
-var _blood_drawn := false # this round
-var _scratched := {}      # socket -> true: lost a charge this round, even if it healed since
-var _streak := {}         # socket -> how many blanks in a row they've had at themself
+var _streak := {} # socket -> how many blanks in a row they've had at themself
 
 
 func _init(rulebook: Rulebook, rules: Dictionary = {}, tuning: Dictionary = {}, tracker = null) -> void:
@@ -50,22 +47,13 @@ func _on_jam(_e: Dictionary) -> Array[Dictionary]:
 
 
 func _on_load(e: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
 	shells.load_shells(int(e.lives), int(e.blanks))
-	var idx := int(e.get("round_index", 0))
-	if idx != round_index:
-		round_index = idx
-		final_round = bool(e.get("final_round", false))
-		_on_new_round()
-		if final_round and _on("closing_time"):
-			out.append(_call("closing_time", -1, "FINAL ROUND. EVERY SIP COUNTS x%d." % int(config.closing_time.count), []))
-	return out
+	return _on_round(e)
 
 
 func _on_new_round() -> void:
+	super()
 	_streak = {}
-	_scratched = {}
-	_blood_drawn = false
 
 
 func _on_item(e: Dictionary) -> Array[Dictionary]:
@@ -121,19 +109,6 @@ func _on_discard(e: Dictionary) -> Array[Dictionary]:
 	return [_call("pour_one_out", user, "{subject} POURS OUT %s." % POURED.get(int(e.item), "A DRINK"), [user])]
 
 
-func _on_round_won(e: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var winner := int(e.winner)
-	if winner < 0:
-		return out
-	var health := int(e.health)
-	if health >= int(e.max_health) and not _scratched.has(winner) and _on("clean_sweep"):
-		out.append(_call("clean_sweep", winner, "{subject} WON THE ROUND WITHOUT A SCRATCH.", _others(winner)))
-	elif health == 1 and _on("by_a_thread"):
-		out.append(_handout("by_a_thread", winner, "{subject} WON ON THEIR LAST CHARGE AND HANDS OUT %s."))
-	return out
-
-
 # --- For _on_shot() ------------------------------------------------------------------------------------
 
 ## A live went off. Did it cost a charge? Liquid Courage's saves don't: none of the "you got hit" rules.
@@ -153,26 +128,3 @@ func _saved_by_courage(e: Dictionary) -> Array[Dictionary]:
 	if e.shell != ShellTracker.LIVE or _is_hit(e) or not _on("liquid_courage"):
 		return []
 	return [_call("liquid_courage", int(e.shooter), "LIVE ROUND. LIQUID COURAGE KEPT {subject} STANDING.", [int(e.shooter)])]
-
-
-## They lost a charge. `named`: another call says so already.
-func _hurt(target: int, named := false) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	_scratched[target] = true
-	if not _blood_drawn:
-		_blood_drawn = true
-		if _on("first_blood"):
-			out.append(_call("first_blood", target, "{subject} LOST THE FIRST CHARGE OF THE ROUND.", [target]))
-	if not named and _on("took_a_live"):
-		out.append(_call("took_a_live", target, "{subject} TOOK A LIVE ROUND.", [target]))
-	return out
-
-
-## They lost their last one.
-func _finished(target: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if _on("flatline"):
-		out.append(_call("flatline", target, "{subject} IS OUT OF CHARGES.", [target]))
-	if _on("last_rites"):
-		out.append(_call("last_rites", target, "A TOAST TO {subject}.", _others(target)))
-	return out

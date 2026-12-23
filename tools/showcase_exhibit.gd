@@ -44,6 +44,11 @@ func stage() -> Vector3:
 	return place()
 
 
+## What the camera looks at, from there.
+func middle() -> Vector3:
+	return Vector3.ZERO
+
+
 ## Turned so its good side shows.
 func facing() -> float:
 	return PI / 2

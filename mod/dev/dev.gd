@@ -167,18 +167,26 @@ func gun_item_snapshots(p, packet: Dictionary) -> void:
 		gun_snapshots("item%d_%s" % [int(packet.item_id), "fp" if p.is_active else "tp"], [1.6, 1.95, 2.05, 2.1, 2.15, 2.2, 2.3, 2.7, 3.0])
 
 
+## An item's act: before it, at its moments, and after.
+func act_snapshots(act, p) -> void:
+	var at: Array = [0.2] + act.moments().map(func(m): return m + 0.45) + [act.seconds() + 0.65]
+	debug_snapshots("%s_%s_%s" % [act.name, "fp" if p.is_active else "tp", p.user_name], at)
+
+
 func load_snapshots(loads: int) -> void:
 	if loads <= 2:
 		debug_snapshots("table_load%d" % loads, [0.2])
 	gun_snapshots("table", [1.6, 2.0, 2.15, 2.25, 2.35, 2.45, 2.55, 2.65, 2.75, 2.85, 3.0, 3.15, 3.4])
 
 
-## With --blackout-new-items or --blackout-pour: at the given seconds from now, a few batches a match.
+## With --blackout-new-items, --blackout-pour or --blackout-shots=<what their names begin with>: at the given
+## seconds from now, a few batches a match.
 func debug_snapshots(name: String, at: Array) -> void:
 	if args.has("new-items") and not args.has("screenshots"):
 		_measure_frames(name)
 		return
-	var wanted: bool = args.has("new-items") or (args.has("pour") and name.begins_with("pour"))
+	var wanted: bool = args.has("new-items") or (args.has("pour") and name.begins_with("pour")) \
+		or (args.has("shots") and name.begins_with(str(args.shots)))
 	if not (wanted and args.has("screenshots")) or _batches >= 14:
 		return
 	_batches += 1
@@ -260,6 +268,12 @@ func _preview_rules_menu() -> void:
 	mod.log_line("rules closed: table clickable=%s" % p.mouse_raycast.getting_selection)
 	if args.has("quit") and not args.has("autoplay"):
 		get_tree().quit()
+
+
+## Every one of these, like a player would.
+func click_all(controls: Array) -> void:
+	for c in controls:
+		await _click(c)
 
 
 ## With the mouse, like a player. `shot`: a screenshot while the pointer is on it.

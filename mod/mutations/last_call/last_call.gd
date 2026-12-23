@@ -5,7 +5,7 @@ extends "../../sdk/mutation.gd"
 
 const INFO := {
 	"id": "last_call", "title": "LAST CALL", "default": true, "everyone": false,
-	"about": "The drinking game: the table calls who drinks and keeps the tab. Brings the new drinks to the briefcase.",
+	"about": "The drinking game: the table calls who drinks and keeps the tab. Where there's a briefcase, it brings new drinks.",
 	"off": "LAST CALL IS OFF: NO DRINK CALLS, NO NEW ITEMS",
 }
 const ADAPTERS := {
@@ -18,6 +18,8 @@ const Tab = preload("tab.gd")
 const TabView = preload("tab_view.gd")
 const Drinks = preload("drinks.gd")
 const RulesPage = preload("rules_page.gd")
+const Items = preload("bar/items.gd")
+const DrinkItem = preload("bar/drink_item.gd")
 
 var tab := Tab.new()
 var referee              # host: referee.gd
@@ -30,6 +32,10 @@ var _label := ""
 
 static func menu_page():
 	return RulesPage.new()
+
+
+static func new_items() -> Array:
+	return Items.specs(DrinkItem)
 
 
 func prepare() -> void:

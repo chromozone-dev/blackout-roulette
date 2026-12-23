@@ -1,9 +1,7 @@
 ## Last Call's drinks, as items in the briefcase: the catalog. Pure data.
 ##
 ## The game's multiplayer items are ids 1-10. Moonshine reuses 7 (singleplayer's expired
-## medicine, which multiplayer never hands out); the others get new ids from 11 up. The game
-## sizes almost everything that's indexed by item id from its item list, which the installer
-## extends; the one fixed-size array (the table's item counts) is widened by a hook (item_slots()).
+## medicine, which multiplayer never hands out); the others get new ids from 11 up (sdk/gun/items).
 extends RefCounted
 
 const GameItems = preload("../../../sdk/gun/game_items.gd")
@@ -39,8 +37,13 @@ const ITEM_HELP := {
 ## Drinks you can get rid of without drinking them (X): ours, and the game's beer.
 const POURABLE := [GameItems.BEER, MOONSHINE, LIQUID_COURAGE, ROUND_ON_THE_HOUSE]
 
-## The table's per-id item counts need at least this many entries.
-const SLOTS := 13
+
+## For the installer (sdk/gun/items/installer.gd).
+static func specs(maker: Script) -> Array:
+	return ORDER.map(func(key):
+		var spec: Dictionary = CATALOG[key].duplicate()
+		spec.merge({"key": key, "maker": maker})
+		return spec)
 
 
 static func key_of(id: int) -> String:

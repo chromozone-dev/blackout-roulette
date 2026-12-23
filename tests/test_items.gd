@@ -8,8 +8,9 @@ const Roster = preload("res://mod/sdk/roster.gd")
 const Build = preload("res://mod/sdk/build.gd")
 const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
 const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
-const ItemInstaller = preload("res://mod/mutations/last_call/bar/item_installer.gd")
+const ItemInstaller = preload("res://mod/sdk/gun/items/installer.gd")
 const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
+const Catalog = preload("res://mod/catalog.gd")
 const Options = preload("res://mod/mutations/last_call/options.gd")
 const DrinkItem = preload("res://mod/mutations/last_call/bar/drink_item.gd")
 const Wav = preload("res://mod/sdk/fx/wav.gd")
@@ -79,16 +80,27 @@ func test_the_items_install_once_a_match() -> void:
 	session.free()
 
 
+## The game looks items up by id: one missing would break the ones after it.
+func test_no_gaps_between_ids() -> void:
+	var makers := Catalog.MODES.values() + Catalog.MUTATIONS.values()
+	var specs := ItemInstaller.specs(makers)
+	var ids := range(1, 11).filter(func(i): return i != GameItems.MEDICINE) + specs.map(func(s): return s.id)
+	ids.sort()
+	eq(ids, range(1, ids.size() + 1), "every id once, none missing")
+	eq(ItemInstaller.slots(makers), ids.size() + 1)
+	for spec in specs:
+		ok(spec.has_all(["key", "name", "description", "per_player", "on_table", "maker"]), "%s has everything" % spec.get("key"))
+
+
 func test_catalog_ids_are_unique_and_fit_the_slots() -> void:
 	var ids := {}
 	for key in Items.ORDER:
 		var id := int(Items.CATALOG[key].id)
 		ok(not ids.has(id), "%s has its own id" % key)
 		ids[id] = key
-		ok(id < Items.SLOTS, "%s fits in the item counts" % key)
 		eq(Items.key_of(id), key, "key_of %d" % id)
 		for mode in Options.BOOKS:
-			ok(key in Options.book(mode).ids(), "%s has a drink rule in %s" % [key, mode])
+			eq(key in Options.book(mode).ids(), key in Options.book(mode).items(), "%s has a drink rule in %s if it's dealt there" % [key, mode])
 		ok(id in Items.POURABLE, "%s can be poured out" % key)
 		ok(Items.ITEM_HELP.has(key), "%s has menu help" % key)
 	eq(Items.CATALOG.size(), Items.ORDER.size(), "every item is in ORDER")
@@ -195,7 +207,7 @@ func test_held_lid_comes_off_and_goes_back_on() -> void:
 
 func test_adrenaline_needs_something_it_can_take() -> void:
 	var invalid := []
-	invalid.resize(Items.SLOTS)
+	invalid.resize(16)
 	invalid.fill(false)
 	invalid[Items.LIQUID_COURAGE] = true
 	ok(not GameItems.can_steal([], invalid), "nothing on the table")

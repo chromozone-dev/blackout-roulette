@@ -1,5 +1,5 @@
 # Rebuilds the mod's 3D assets from assets/src with Blender (headless) and Pillow. For each
-# model (moonshine, courage, house, shotgun, revolver):
+# model ($models below):
 #   mod/assets/<model>.glb          loaded by the mod at runtime
 #   assets/build/<model>.blend      open it in Blender to look at or tweak by hand
 #   assets/build/<model>_preview.png
@@ -9,8 +9,8 @@
 param([string[]]$Only = @(), [switch]$SoundsOnly)
 . "$PSScriptRoot/common.ps1"
 
-$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver')
-$silent = @('revolver') # its sounds are all the game's own
+$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver', 'gun_oil', 'loose_round', 'bad_penny')
+$silent = @('revolver', 'gun_oil', 'loose_round', 'bad_penny') # their sounds are all the game's own
 if ($Only.Count) { $models = $Only }
 
 $sounds = @(if ($Only.Count) { $Only } else { $models + 'beer' }) | Where-Object { $_ -notin $silent } # the beer only has a pour

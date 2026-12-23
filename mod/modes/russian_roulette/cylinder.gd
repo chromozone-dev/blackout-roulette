@@ -36,6 +36,21 @@ static func spun(lives: int, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## Spun again halfway: the chambers that have been pulled are back in it, empty, and so is every live round
+## that hasn't gone off.
+static func spun_again(chambers: Array, rng: RandomNumberGenerator) -> Array:
+	return spun(chambers.count(LIVE), rng)
+
+
+## Another live round goes in, in any empty chamber but the one in line. False if there's none.
+static func slip_in(chambers: Array, rng: RandomNumberGenerator) -> bool:
+	var free := range(1, chambers.size()).filter(func(i): return chambers[i] == EMPTY)
+	if free.is_empty():
+		return false
+	chambers[free[rng.randi_range(0, free.size() - 1)]] = LIVE
+	return true
+
+
 ## No live round left to find: time to load it again.
 static func is_spent(chambers: Array) -> bool:
 	return not LIVE in chambers

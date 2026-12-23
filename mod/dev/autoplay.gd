@@ -6,8 +6,8 @@ extends Node
 
 const STALL_SECONDS := 90.0
 ## Items the bots use. Stolen items are limited to ones with no follow-up choice.
-const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12]
+const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]
 const Items = preload("../mutations/last_call/bar/items.gd")
 const Barrels = preload("../mutations/double_barrel/buckshot/barrels.gd")
 
@@ -43,7 +43,7 @@ func _record() -> void:
 func _process(_delta: float) -> void:
 	if not table.in_match():
 		return
-	if (mod.args.has("pour") or mod.args.has("gun")) and mod.session.mode.loads == 0 and table.game_state() != null:
+	if (mod.args.has("pour") or mod.args.has("gun") or mod.args.has("me-first")) and mod.session.mode.loads == 0 and table.game_state() != null:
 		table.game_state().MAIN_active_first_socket_to_die = table.local_socket() # testing: you go first
 	if not mod.args.has("play") and Time.get_ticks_msec() - mod.dev.last_activity_msec > STALL_SECONDS * 1000.0:
 		mod.log_line("AUTOPLAY STALLED: nothing happened for %d s" % STALL_SECONDS)
@@ -56,6 +56,12 @@ func _process(_delta: float) -> void:
 		if not _yours(p) and p.is_grabbing_items and int(p.health_current) > 0 and not _grabbing.get(s, false):
 			_grab_step(p)
 	if _acting:
+		return
+	var turn: int = mod.session.mode.bot_turn()
+	var player = table.props(turn)
+	if player != null:
+		if not _yours(player):
+			_take_own_turn(turn)
 		return
 	var tp = table.props(table.current_turn_socket())
 	if tp != null and not _yours(tp) and tp.has_turn and not tp.is_grabbing_items and not tp.is_interacting_with_item:
@@ -108,6 +114,15 @@ func _take_turn(p) -> void:
 	_acting = false
 
 
+## The gamemode has turns of its own.
+func _take_own_turn(socket: int) -> void:
+	_acting = true
+	await get_tree().create_timer(rng.randf_range(1.0, 2.4)).timeout
+	if table.in_match() and mod.session.mode.bot_turn() == socket:
+		await mod.session.mode.play_bot(socket, rng)
+	_acting = false
+
+
 func _use_item(p) -> bool:
 	var s := int(p.socket_number)
 	var choices := []
@@ -120,7 +135,7 @@ func _use_item(p) -> bool:
 	if choices.is_empty():
 		return false
 	if mod.args.has("new-items"): # testing: use ours whenever there are some
-		var ours := choices.filter(func(n): return int(n.get_child(1).item_id) in [Items.MOONSHINE, Items.LIQUID_COURAGE, Items.ROUND_ON_THE_HOUSE])
+		var ours := choices.filter(func(n): return int(n.get_child(1).item_id) in [Items.MOONSHINE, Items.LIQUID_COURAGE, Items.ROUND_ON_THE_HOUSE] + mod.session.mode.own_items())
 		if not ours.is_empty():
 			choices = ours
 	var node = choices[rng.randi_range(0, choices.size() - 1)]
@@ -214,6 +229,7 @@ func _item_makes_sense(s: int, id: int) -> bool:
 		9: return _would_invert(s)
 		10: return table.sockets().size() > 2
 		11: return not _brave(s)
+		14: return mod.session.mode.shell_queue().size() > 1
 	return true
 
 

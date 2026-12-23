@@ -1,6 +1,9 @@
 ## One multiplayer match: who's here and has the mod, which mutations are in play, and the packets
 ## between host and players. Made when the match loads and gone with it, so nothing carries over.
 ##
+## A gamemode with turns of its own talks through tell() (the host to players, "gamemode") and ask() (a player
+## to the host, "ask").
+##
 ## The host decides, everyone else shows. Players say what they have ("ack") until the host has
 ## heard them. The host answers every change with the whole picture ("state"): what's in play and what
 ## each mutation shares. Mutations send anything else through send().
@@ -16,6 +19,7 @@ const PACKET_CATEGORY := "BlackoutRoulette"
 
 ## How long the host holds the first round for players who haven't said they have the mod.
 const WAIT_FOR_PLAYERS_MSEC := 8000
+const GAMEMODE := "gamemode" # its report()'s place among the mutations'
 
 var mod # blackout_roulette.gd
 var table
@@ -92,6 +96,9 @@ func _ready() -> void:
 func _get_ready() -> bool:
 	var now = mode
 	mode.enter()
+	await mode.prepare()
+	if mode != now:
+		return false
 	for m in mutations:
 		await m.prepare()
 		if mode != now:
@@ -154,6 +161,11 @@ func path(file: String) -> String:
 	return base_dir.path_join(file)
 
 
+## The scripts of every gamemode and mutation, played or not: what brings new items (new_items()).
+func makers() -> Array:
+	return _modes.values() + _mutation_scripts.values()
+
+
 func mutation(id: String):
 	for m in mutations:
 		if m.id == id:
@@ -175,7 +187,7 @@ func playing_ids() -> Array:
 	return playing().map(func(m): return m.id)
 
 
-## Host: what every other modded player reported for this mutation: {steam id: report()}.
+## Host: what every other modded player reported for this mutation (or GAMEMODE): {steam id: report()}.
 func reports(id: String) -> Dictionary:
 	var out := {}
 	for steam_id in _acks:
@@ -191,6 +203,14 @@ func decide(roster_mode: String) -> Dictionary:
 	for id in _acks:
 		builds[id] = _acks[id].build
 	return Roster.decide(roster_mode, mod.build, int(table.steam().HOST_ID), members, builds, bool(table.vars().mp_debugging))
+
+
+## Which seat that's from, or -1.
+func socket_of(steam_id: int) -> int:
+	for p in table.all_props():
+		if int(p.user_id) == steam_id:
+			return int(p.socket_number)
+	return -1
 
 
 ## Host: the names of the players who don't have the same mod.
@@ -217,6 +237,28 @@ func send(id: String, alias: String, payload: Dictionary) -> void:
 	_broadcast("mutation", {"mutation": id, "about": alias, "payload": payload})
 
 
+## Host: to everyone's copy of the gamemode (its receive()), this machine's too, or only to whoever sits at `socket`.
+func tell(about: String, payload: Dictionary, socket := -1) -> void:
+	var packet := {"mode": mode.INFO.id, "about": about, "payload": payload}
+	var mine: bool = socket == table.local_socket()
+	if socket < 0:
+		_broadcast("gamemode", packet)
+	elif not mine:
+		var p = table.props(socket)
+		if p != null:
+			_send(int(p.user_id), "gamemode", packet, "host")
+	if socket < 0 or mine:
+		mode.receive(about, payload)
+
+
+## A player: to the host's copy of the gamemode (its asked()).
+func ask(about: String, payload: Dictionary) -> void:
+	if is_host():
+		mode.asked(table.local_socket(), about, payload)
+	else:
+		_send(int(table.steam().HOST_ID), "ask", {"mode": mode.INFO.id, "about": about, "payload": payload}, "client")
+
+
 # --- The match, step by step --------------------------------------------------------------------------
 
 ## Host: who's here changed. Settle what can be settled and tell everyone.
@@ -229,6 +271,7 @@ func update() -> void:
 	if not _settled:
 		_set_playing(in_play(settings.mutations))
 	if prepared:
+		mode.on_roster()
 		for m in mutations:
 			m.on_roster()
 	_send_state()
@@ -309,6 +352,10 @@ func receive(dict: Dictionary, sender: int = 0) -> void:
 	if is_host():
 		if alias == "ack" and sender != 0 and int(dict.get("steam_id", 0)) == sender:
 			_on_ack(dict, sender)
+		elif alias == "ask" and sender != 0 and _is_for_mode(dict):
+			var from := socket_of(sender) # who it is, is who sent it, whatever it says
+			if from >= 0:
+				mode.asked(from, String(dict.get("about", "")), dict.payload)
 		return
 	match alias:
 		"state":
@@ -317,9 +364,16 @@ func receive(dict: Dictionary, sender: int = 0) -> void:
 			var m = mutation(String(dict.get("mutation", "")))
 			if m != null and m.on and dict.get("payload") is Dictionary:
 				m.receive(String(dict.get("about", "")), dict.payload)
+		"gamemode":
+			if _is_for_mode(dict):
+				mode.receive(String(dict.get("about", "")), dict.payload)
 		"hello": # 0.5 and older
 			_heard = true
 			hud.show_note("The host has an older Blackout Roulette. Everyone needs the same version.", 10.0)
+
+
+func _is_for_mode(dict: Dictionary) -> bool:
+	return dict.get("mode", "") is String and dict.get("mode", "") == mode.INFO.id and dict.get("payload") is Dictionary
 
 
 func _on_ack(dict: Dictionary, sender: int) -> void:
@@ -372,7 +426,7 @@ func _ack_until_heard() -> void:
 
 
 func _ack() -> void:
-	var said := {}
+	var said := {GAMEMODE: mode.report()}
 	for m in mutations:
 		said[m.id] = m.report()
 	_send(int(table.steam().HOST_ID), "ack", {

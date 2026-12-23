@@ -35,15 +35,19 @@ func _init() -> void:
 	_report("  same, with Closing Time if it's on", table.run(preset, PLAYERS, charges, "normal", rounds, true))
 	_report("%d players, %d charges, normal" % [PLAYERS, table.more_charges()], table.run(preset, PLAYERS, table.more_charges(), "normal", rounds, false))
 	for n in [2, 3]:
-		_report("%d players, %d charges, normal" % [n, charges], table.run(preset, n, charges, "normal", rounds, false))
+		var theirs: int = charges if args.has("charges") else table.usual(n)
+		_report("%d players, %d charges, normal" % [n, theirs], table.run(preset, n, theirs, "normal", rounds, false))
 
 	print("\nWHERE IT COMES FROM (%d players, %d charges, normal)" % [PLAYERS, charges])
-	print("%-20s %14s %18s" % ["", "calls a round", "sips per player"])
+	print("%-20s %14s %18s %8s" % ["", "calls a round", "sips per player", "share"])
+	var all: int = main.by_rule.values().reduce(func(sum, n): return sum + n, 0)
 	var ids: Array = main.by_rule.keys()
 	ids.sort_custom(func(a, b): return main.by_rule[a] > main.by_rule[b])
 	for id in ids:
-		print("%-20s %14.2f %18.2f" % [id, main.calls[id] / float(rounds), main.by_rule[id] / float(rounds) / PLAYERS])
-	print("\n%.1f loads and %.1f items used a round" % [main.loads / float(rounds), main.item_uses / float(rounds)])
+		print("%-20s %14.2f %18.2f %7.0f%%" % [id, main.calls[id] / float(rounds), main.by_rule[id] / float(rounds) / PLAYERS, 100.0 * main.by_rule[id] / all])
+	if main.by_rule[ids[0]] * 2 > all:
+		print("%s is more than all the others together" % ids[0])
+	print("\n" + main.tempo)
 	quit()
 
 

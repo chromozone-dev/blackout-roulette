@@ -4,10 +4,13 @@ extends "table.gd"
 
 const Mode = preload("res://mod/modes/russian_roulette/mode.gd")
 const Cylinder = preload("res://mod/modes/russian_roulette/cylinder.gd")
+const Own = preload("res://mod/modes/russian_roulette/items/catalog.gd")
 const Odds = preload("res://mod/modes/russian_roulette/odds.gd")
 const Adapter = preload("res://mod/mutations/last_call/russian_roulette/adapter.gd")
 const Referee = preload("res://mod/mutations/last_call/russian_roulette/referee.gd")
 const Rules = preload("res://mod/mutations/last_call/russian_roulette/rulebook.gd")
+
+var _pulls := 1 # how many whoever's turn it is still has to do
 
 
 func title() -> String:
@@ -30,6 +33,13 @@ func left_out(players: int) -> Array:
 	return Mode.NEEDS.without + Adapter.NEEDS.without + ([REMOTE] if players == 2 else [])
 
 
+func limits() -> Dictionary:
+	var out := super().duplicate()
+	for item in Own.CATALOG:
+		out[item.id] = [item.per_player, item.on_table]
+	return out
+
+
 func supplies() -> Array:
 	return [Mode.NEEDS.supply, Adapter.NEEDS.supply]
 
@@ -40,8 +50,12 @@ func play_load(players: int, turn: int, final: bool) -> int:
 	shells.assign(Cylinder.spun(Cylinder.LIVES, rng))
 	send({"type": "load", "lives": Cylinder.LIVES, "blanks": Cylinder.CHAMBERS - Cylinder.LIVES, "round_index": 0, "final_round": final})
 	while alive().size() > 1:
+		_pulls = 1
 		use_items(turn)
-		var bang := _pull(turn)
+		var bang := false
+		while _pulls > 0 and not bang and not Cylinder.is_spent(shells):
+			_pulls -= 1
+			bang = _pull(turn)
 		turn = next(turn)
 		if bang or Cylinder.is_spent(shells):
 			break
@@ -53,14 +67,22 @@ func is_empty() -> bool:
 
 
 func wants(s: int, bag: Array) -> int:
+	if _pulls == 0:
+		return -1 # heads: it's passed them by
 	var p: float = referee.shells.p_live(s)
 	var hurt: bool = health[s] < max_health
 	if hurt and bag.has(Items.ROUND_ON_THE_HOUSE):
 		return Items.ROUND_ON_THE_HOUSE
 	if hurt and bag.has(Items.MOONSHINE) and itch():
 		return Items.MOONSHINE
+	if bag.has(Own.GUN_OIL) and (p >= 0.5 or (p >= 0.33 and itch())):
+		return Own.GUN_OIL
 	if bag.has(INVERTER) and (p > 0.5 or (p > 0.0 and itch(0.05))):
 		return INVERTER
+	if bag.has(Own.BAD_PENNY) and (p > 0.5 or itch(0.25)):
+		return Own.BAD_PENNY
+	if bag.has(Own.LOOSE_ROUND) and shells.size() > 2 and itch(0.6):
+		return Own.LOOSE_ROUND
 	if bag.has(PHONE) and shells.size() > 2 and itch():
 		return PHONE
 	if bag.has(ADRENALINE) and not steal(s).is_empty() and (p > 0.5 or itch()):
@@ -84,8 +106,11 @@ func loot(s: int) -> Array:
 
 
 func used(id: int) -> void:
-	if id == INVERTER:
-		shells[0] = "blank" if shells[0] == "live" else "live"
+	match id:
+		INVERTER: shells[0] = "blank" if shells[0] == "live" else "live"
+		Own.GUN_OIL: shells.assign(Cylinder.spun_again(shells, rng))
+		Own.LOOSE_ROUND: Cylinder.slip_in(shells, rng)
+		Own.BAD_PENNY: _pulls = 0 if rng.randf() < 0.5 else _pulls + 1
 
 
 ## True if it went off.

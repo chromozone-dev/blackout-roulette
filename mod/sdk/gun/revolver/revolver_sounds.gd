@@ -2,7 +2,7 @@
 ## latches, clicks and shells, sharper and higher than on the shotgun because everything's smaller.
 extends RefCounted
 
-const Layers = preload("../../../sdk/fx/sound_layers.gd")
+const Layers = preload("../../fx/sound_layers.gd")
 
 const A := "res://audio/"
 const M := "res://multiplayer/audio/main audio/"

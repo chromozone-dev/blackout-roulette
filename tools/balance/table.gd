@@ -71,13 +71,28 @@ func more_charges() -> int:
 	return 5
 
 
+## What this many players usually have.
+func usual(_players: int) -> int:
+	return charges()
+
+
 func make_referee(_preset: String):
 	return null
+
+
+## How long a round was in the last run.
+func tempo(rounds: int) -> String:
+	return "%.1f loads and %.1f items used a round" % [loads / float(rounds), item_uses / float(rounds)]
 
 
 ## Item ids that aren't dealt.
 func left_out(_players: int) -> Array:
 	return []
+
+
+## {item id: [per player, on the table]}
+func limits() -> Dictionary:
+	return LIMITS
 
 
 ## [{item id: how many there are of it each round}]
@@ -119,7 +134,7 @@ func run(preset: String, players: int, with_charges: int, style_name: String, ro
 		_play_round(preset, players, with_charges, final)
 		for s in sips:
 			samples.append(sips[s])
-	return {"samples": samples, "by_rule": by_rule, "calls": calls, "item_uses": item_uses, "loads": loads}
+	return {"samples": samples, "by_rule": by_rule, "calls": calls, "tempo": tempo(rounds)}
 
 
 func begin_run() -> void:
@@ -171,13 +186,14 @@ func _grab(s: int, players: int) -> void:
 		return
 	var pool := []
 	var out := left_out(players)
-	for id in LIMITS:
+	var most := limits()
+	for id in most:
 		if id in out or supplies().any(func(has): return _handed.get(id, 0) >= has.get(id, 1 << 30)):
 			continue
 		var on_table := 0
 		for o in bags:
 			on_table += bags[o].count(id)
-		if bags[s].count(id) < LIMITS[id][0] and on_table < LIMITS[id][1]:
+		if bags[s].count(id) < most[id][0] and on_table < most[id][1]:
 			pool.append(id)
 	var got: int = pool[rng.randi_range(0, pool.size() - 1)]
 	bags[s].append(got)

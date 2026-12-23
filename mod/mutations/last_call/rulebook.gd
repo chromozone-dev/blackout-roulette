@@ -11,6 +11,39 @@ const PRESETS := ["casual", "standard", "degenerate", "sober"]
 ## The one rule that isn't a drink: in the last round of a longer match, every sip counts this many times.
 const MULTIPLIER := "closing_time"
 
+## The rules that fit any table where you play for charges, round after round: losing them, and how a round is won.
+## A rulebook starts from these (common()), and may leave some out or put them its own way.
+const COMMON := {
+	"flatline": {
+		"title": "FLATLINE", "who": "subject",
+		"desc": "Lose your last charge.",
+	},
+	"last_rites": {
+		"title": "LAST RITES", "who": "others",
+		"desc": "Someone loses their last charge: everyone else drinks to them.",
+	},
+	"took_a_live": {
+		"title": "TOOK A LIVE", "who": "subject",
+		"desc": "Get hit by a live round.",
+	},
+	"first_blood": {
+		"title": "FIRST BLOOD", "who": "subject",
+		"desc": "Be the first to lose a charge in a round.",
+	},
+	"clean_sweep": {
+		"title": "CLEAN SWEEP", "who": "others",
+		"desc": "Win a round without losing a charge.",
+	},
+	"by_a_thread": {
+		"title": "BY A THREAD", "who": "handout",
+		"desc": "Win a round on your last charge: hand out drinks.",
+	},
+	MULTIPLIER: {
+		"title": "CLOSING TIME", "who": "none",
+		"desc": "The last round of a match with more than one: every sip counts double.",
+	},
+}
+
 
 ## Rule ids in display order.
 func ids() -> Array:
@@ -20,9 +53,15 @@ func ids() -> Array:
 ## {title: shown in the callout, desc, who: subject = the player the rule is about, others = everyone
 ## else at the table, handout = the subject hands the drinks out, pot = the subject drinks what everyone
 ## has put in, none = an announcement,
+## each: (pot only) what puts one in,
 ## needs: (optional) a mutation it's about, with: (optional) {mutation: desc while that's on}}
-func info(_id: String) -> Dictionary:
-	return {}
+func info(id: String) -> Dictionary:
+	return COMMON[id]
+
+
+## The new items dealt at this table (keys in bar/items.gd), for the menu.
+func items() -> Array:
+	return []
 
 
 ## {rule: config}. Unknown names are Standard.
@@ -52,6 +91,40 @@ func degenerate() -> Dictionary:
 ## Percentages that tune the rules: [{id, title (with a %d), help, default, steps}].
 func dials() -> Array:
 	return []
+
+
+# --- What presets are made of ---------------------------------------------------------------------------
+
+## Standard's numbers for COMMON.
+func common() -> Dictionary:
+	return {
+		"flatline": rule(true, Drinks.SHOT, 1),
+		"last_rites": rule(false, Drinks.SIP, 1),
+		"took_a_live": rule(false, Drinks.SIP, 1),
+		"first_blood": rule(false, Drinks.SIP, 1),
+		"clean_sweep": rule(true, Drinks.SIP, 2),
+		"by_a_thread": rule(true, Drinks.SIP, 2),
+		MULTIPLIER: rule(false, Drinks.SIP, 2), # count = the sip multiplier
+	}
+
+
+## Standard, turned down to Casual as far as COMMON goes: sips only, no shot for dying either.
+func eased(r: Dictionary) -> Dictionary:
+	r.flatline = rule(true, Drinks.SIP, 3)
+	r.clean_sweep.count = 1
+	r.by_a_thread.count = 1
+	return r
+
+
+## Standard, turned up to Degenerate: everything on, and it all hits harder. The big ones cost a whole
+## drink.
+func pushed(r: Dictionary) -> Dictionary:
+	for id in r:
+		r[id].enabled = true
+		if r[id].kind == Drinks.SIP and id != MULTIPLIER:
+			r[id].count += 1
+	r.flatline = rule(true, Drinks.CHUG)
+	return r
 
 
 static func rule(enabled: bool, kind: String, count: int = 1) -> Dictionary:

@@ -1,7 +1,18 @@
-## Base for test files. Methods named test_* run in order; each gets a fresh instance.
+## Base for test files. Methods named test_* run in order; each gets a fresh instance. One that has to see something
+## laid out can `await frames(2)`.
 extends RefCounted
 
 var failures: Array[String] = []
+
+
+## The scene tree, for a test that has to put something in it.
+static func tree() -> SceneTree:
+	return Engine.get_main_loop()
+
+
+static func frames(n: int) -> void:
+	for i in n:
+		await tree().process_frame
 
 
 func eq(actual, expected, what: String = "") -> void:

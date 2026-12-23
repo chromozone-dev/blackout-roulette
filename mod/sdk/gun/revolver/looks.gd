@@ -3,15 +3,17 @@
 ## them; they just can't be seen or heard, and the revolver hangs from them.
 extends Node
 
-const OwnLibrary = preload("../../../sdk/fx/own_library.gd")
+const OwnLibrary = preload("../../fx/own_library.gd")
 const Held = preload("held.gd")
 const TableGun = preload("table_gun.gd")
 
 var session # sdk/session.gd
+var about := "PULL THE TRIGGER ON YOURSELF." # what it says when you point at it
 
 var _table: TableGun
 var _held := {}  # props instance id -> Held
 var _undo: Array = []
+var _lit := {}   # what we've hidden -> the layers it was on
 var _failed := false
 
 
@@ -56,6 +58,7 @@ func _restore() -> void:
 	for f in _undo:
 		f.call()
 	_undo.clear()
+	_lit.clear()
 
 
 # --- For the two of them ------------------------------------------------------------------------------------
@@ -63,7 +66,13 @@ func _restore() -> void:
 ## The game shows and hides its things itself, so this takes them off every layer instead.
 func hide_mesh(node: Node) -> void:
 	if node is GeometryInstance3D and node.layers != 0:
+		_lit[node] = node.layers
 		change(node, "layers", 0)
+
+
+## What light falls on something of the game's, also if we've hidden it: for things of yours that lie next to it.
+func layers_of(node: GeometryInstance3D) -> int:
+	return _lit.get(node, node.layers)
 
 
 ## Something of ours in the game's scene: it goes when the revolver does.
@@ -113,3 +122,13 @@ func pull(socket: int, live: bool) -> void:
 	var p = session.table.props(socket)
 	if not _failed and p != null and _held.has(p.get_instance_id()):
 		_held[p.get_instance_id()].pull_trigger(live)
+
+
+## An item's act borrows the revolver this player is about to pick up: it follows `hold` until this is called again
+## with null. Returns it, or null if there's none.
+func lend(props, hold: Node3D):
+	var h = _held.get(props.get_instance_id())
+	if _failed or h == null:
+		return null
+	h.lend(hold)
+	return h

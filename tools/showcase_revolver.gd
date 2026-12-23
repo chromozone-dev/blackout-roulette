@@ -1,8 +1,8 @@
-## The revolver in the showcase: the mod's own (modes/russian_roulette/gun), with the kick, the flash
+## The revolver in the showcase: the mod's own (sdk/gun/revolver), with the kick, the flash
 ## and the falling cases around it.
 extends "showcase_exhibit.gd"
 
-const Revolver = preload("res://mod/modes/russian_roulette/gun/revolver.gd")
+const Revolver = preload("res://mod/sdk/gun/revolver/revolver.gd")
 
 ## After a live one: [time, back, muzzle up].
 const KICK := [[0.0, 0.0, 0.0], [0.03, 0.55, 0.55], [0.11, 0.5, 0.62], [0.75, 0.0, 0.0]]

@@ -1,4 +1,4 @@
-## Item showcase: our items and the double barrel in a window, outside the game, lit and graded like the
+## Item showcase: our items and guns in a window, outside the game, lit and graded like the
 ## game's camera (the same grading as tools/liquid_lab.gd), with the sloshing liquid live.
 ## Run with ./tools/showcase.ps1.
 ##
@@ -10,16 +10,28 @@
 ##   F12                 save a screenshot to .tools/showcase/
 ##   Esc                 quit
 ##
-## A gun has keys of its own, listed at the bottom of the window (showcase_gun.gd, showcase_revolver.gd).
+## The rest (GUNS) have keys of their own, listed at the bottom of the window.
 ## With `-- shots` it saves a set of stills to .tools/showcase/ and quits; `-- shots only=revolver`
 ## just those of one gun.
 extends SceneTree
 
 const Items = preload("res://mod/mutations/last_call/bar/items.gd")
+const RevolverItems = preload("res://mod/modes/russian_roulette/items/catalog.gd")
 const DrinkItem = preload("res://mod/mutations/last_call/bar/drink_item.gd")
 const Liquid = preload("res://mod/sdk/fx/liquid.gd")
 const Wav = preload("res://mod/sdk/fx/wav.gd")
-const GUNS := {"double_barrel": preload("res://tools/showcase_gun.gd"), "revolver": preload("res://tools/showcase_revolver.gd")}
+const Exhibit = preload("showcase_exhibit.gd")
+const Act = preload("showcase_act.gd")
+
+## What isn't a drink: id -> its script. An exhibit (showcase_exhibit.gd) has keys of its own; an item with moves
+## (mod/sdk/fx/act.gd) also says where it stands. Loaded one by one, so one that's broken only leaves itself out.
+const GUNS := {
+	"double_barrel": {"script": "res://tools/showcase_gun.gd"},
+	"revolver": {"script": "res://tools/showcase_revolver.gd"},
+	"gun_oil": {"script": "res://mod/modes/russian_roulette/items/gun_oil.gd", "at": Vector3(-3.9, 0, 2.6)},
+	"loose_round": {"script": "res://mod/modes/russian_roulette/items/loose_round.gd", "at": Vector3(-1.3, 0, 2.6)},
+	"bad_penny": {"script": "res://mod/modes/russian_roulette/items/bad_penny.gd", "at": Vector3(1.3, 0, 2.6)},
+}
 
 ## The game renders at 960x540; the window scales that up without smoothing.
 const GAME_RES := Vector2i(960, 540)
@@ -75,15 +87,17 @@ func _build() -> void:
 	_table()
 	var mod_dir := ProjectSettings.globalize_path("res://mod")
 	keys = Items.ORDER.duplicate()
+	var specs := Items.specs(DrinkItem)
 	for i in keys.size():
-		var item := DrinkItem.new(keys[i], mod_dir, {}, func(_s): pass)
+		var item := DrinkItem.new(specs[i], mod_dir, {}, func(_s): pass)
 		if item.failed != "":
 			push_error("%s: %s" % [keys[i], item.failed])
 			continue
 		_place(item, (i - (keys.size() - 1) / 2.0) * SPACING)
 	has_game_sounds = _load_game()
 	for id in GUNS:
-		_place_gun(id, mod_dir)
+		if _only() in ["", id]:
+			_place_gun(id, mod_dir)
 	_ui()
 	_select(-1)
 	_cam_focus = focus
@@ -227,7 +241,20 @@ func _load_game() -> bool:
 
 
 func _place_gun(id: String, folder: String) -> void:
-	var g = GUNS[id].new()
+	var spec: Dictionary = GUNS[id]
+	var script = load(spec.script) if ResourceLoader.exists(spec.script) else null
+	if script == null or not script.can_instantiate():
+		push_error("%s is missing or doesn't compile" % spec.script)
+		return
+	var g = script.new()
+	if not g is Exhibit:
+		var act = g
+		g = Act.new()
+		g.act = act
+		g.at = spec.at
+		for item in RevolverItems.CATALOG.filter(func(i): return i.key == id):
+			g.label = item.name
+			g.about = item.description
 	g.name = id
 	world.add_child(g)
 	if not g.build(folder):
@@ -295,9 +322,9 @@ func _select(i: int) -> void:
 		focus = Vector3(0, 1.6, -0.8)
 		dist = 12.0
 		title.text = "BLACKOUT ROULETTE"
-		desc.text = "  ·  ".join(keys.map(func(k): return Items.name_of(k)) + guns.map(func(g): return g.title()))
+		desc.text = "  ·  ".join(keys.map(func(k): return Items.name_of(k))) + "\n" + "  ·  ".join(guns.map(func(g): return g.title()))
 	elif gun != null:
-		focus = gun.position
+		focus = gun.position + gun.middle()
 		dist = gun.distance()
 		title.text = gun.title()
 		_show_gun_status()
@@ -430,12 +457,16 @@ func save_still(name: String) -> void:
 	print("saved ", path)
 
 
-## Stills for a quick look without opening the window yourself.
-func _shots() -> void:
-	var only := ""
+static func _only() -> String:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("only="):
-			only = arg.trim_prefix("only=")
+			return arg.trim_prefix("only=")
+	return ""
+
+
+## Stills for a quick look without opening the window yourself.
+func _shots() -> void:
+	var only := _only()
 	await wait(1.0)
 	if only == "":
 		await _item_stills()

@@ -21,6 +21,7 @@ class FakeTable:
 	func props(_socket: int): return null
 	func packets(): return null
 	func all_props() -> Array: return []
+	func local_socket() -> int: return 0
 	func game_state(): return gs
 	func name_of(socket: int) -> String: return "P%d" % socket
 	func vars() -> Dictionary: return {"mp_debugging": false, "active_match_customization_dictionary": {}}
@@ -39,6 +40,13 @@ class FakeDev:
 	extends RefCounted
 	func touch() -> void: pass
 	func load_snapshots(_n: int) -> void: pass
+	func debug_snapshots(_name: String, _at: Array) -> void: pass
+
+
+class FakeMenu:
+	extends RefCounted
+	var open := false
+	func is_open() -> bool: return open
 
 
 class FakeSettings:
@@ -60,6 +68,7 @@ class FakeMod:
 	var settings = FakeSettings.new()
 	var hud := FakeScreen.new()
 	var dev := FakeDev.new()
+	var rules_menu := FakeMenu.new()
 	func log_line(_msg: String) -> void: pass
 
 
@@ -213,7 +222,7 @@ func test_clients_follow_the_host() -> void:
 ## The kit and the screens stay clear of what's built on them: no gamemode or mutation by name.
 func test_the_sdk_knows_nobody() -> void:
 	var names: Array = preload("res://mod/catalog.gd").MUTATIONS.keys()
-	for dir in ["res://mod/sdk", "res://mod/sdk/gun", "res://mod/sdk/hooks", "res://mod/sdk/fx", "res://mod/ui"]:
+	for dir in ["res://mod/sdk", "res://mod/sdk/gun", "res://mod/sdk/gun/items", "res://mod/sdk/gun/revolver", "res://mod/sdk/hooks", "res://mod/sdk/fx", "res://mod/ui"]:
 		for file in DirAccess.get_files_at(dir):
 			if not file.ends_with(".gd"):
 				continue

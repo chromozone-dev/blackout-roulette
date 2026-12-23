@@ -10,6 +10,11 @@ var session                 # sdk/session.gd
 var adapters: Array = []    # one per mutation that supports this mode, in play or not
 
 
+## The items it brings, if any: specs for sdk/gun/items/installer.gd.
+static func new_items() -> Array:
+	return []
+
+
 ## The adapters of the mutations in play: the only ones that hear anything.
 func playing() -> Array:
 	return adapters.filter(func(a): return a.mutation.on)
@@ -22,6 +27,21 @@ func enter() -> void:
 
 ## It isn't after all: put everything back. (Not called when the match ends: its scene goes anyway.)
 func leave() -> void:
+	pass
+
+
+## Right after enter(): get ready what takes time. Can await.
+func prepare() -> void:
+	pass
+
+
+## Client: what the host should know about this machine. Host: session.reports(session.GAMEMODE).
+func report() -> Dictionary:
+	return {}
+
+
+## Host: who's here, or what they reported, changed.
+func on_roster() -> void:
 	pass
 
 
@@ -39,6 +59,27 @@ func banner() -> Array:
 ## mutations need filled in. Returns a copy.
 func tune(customization: Dictionary, _recommended: bool) -> Dictionary:
 	return customization.duplicate(true)
+
+
+# --- Turns of its own, if it has any ----------------------------------------------------------------
+
+## Every machine: what the host said (session.tell()).
+func receive(_about: String, _payload: Dictionary) -> void:
+	pass
+
+
+## Host: what the player at `socket` wants (session.ask()). Anything can be in it: it comes from their machine.
+func asked(_socket: int, _about: String, _payload: Dictionary) -> void:
+	pass
+
+
+## Testing: whose turn it is, if that's not the game's own business (-1), and playing it for a bot.
+func bot_turn() -> int:
+	return -1
+
+
+func play_bot(_socket: int, _rng: RandomNumberGenerator) -> void:
+	pass
 
 
 func tick(delta: float) -> void:

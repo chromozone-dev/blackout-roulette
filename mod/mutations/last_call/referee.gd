@@ -15,6 +15,9 @@ var dials: Dictionary
 ## Every socket at the table, eliminated players included (they're still drinking).
 var players: Array[int] = []
 var final_round := false
+var round_index := -1
+var _blood_drawn := false # this round
+var _scratched := {}      # socket -> true: lost a charge this round, even if it healed since
 
 
 ## `rules` and `tuning` (dial values): left out, they're Standard's and the defaults.
@@ -80,3 +83,59 @@ func _call(id: String, subject: int, detail: String, sockets: Array) -> Dictiona
 		"drinks": drinks,
 		"handout": {},
 	}
+
+
+# --- Rounds and charges (rulebook.gd's COMMON) ---------------------------------------------------------
+
+## A load. Is it the first of a new round?
+func _on_round(e: Dictionary) -> Array[Dictionary]:
+	var idx := int(e.get("round_index", 0))
+	if idx == round_index:
+		return []
+	round_index = idx
+	final_round = bool(e.get("final_round", false))
+	_on_new_round()
+	if not final_round or not _on(Rulebook.MULTIPLIER):
+		return []
+	return [_call(Rulebook.MULTIPLIER, -1, "FINAL ROUND. EVERY SIP COUNTS x%d." % int(config[Rulebook.MULTIPLIER].count), [])]
+
+
+func _on_new_round() -> void:
+	_scratched = {}
+	_blood_drawn = false
+
+
+## They lost a charge. `named`: another call says so already.
+func _hurt(target: int, named := false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	_scratched[target] = true
+	if not _blood_drawn:
+		_blood_drawn = true
+		if _on("first_blood"):
+			out.append(_call("first_blood", target, "{subject} LOST THE FIRST CHARGE OF THE ROUND.", [target]))
+	if not named and _on("took_a_live"):
+		out.append(_call("took_a_live", target, "{subject} TOOK A LIVE ROUND.", [target]))
+	return out
+
+
+## They lost their last one.
+func _finished(target: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _on("flatline"):
+		out.append(_call("flatline", target, "{subject} IS OUT OF CHARGES.", [target]))
+	if _on("last_rites"):
+		out.append(_call("last_rites", target, "A TOAST TO {subject}.", _others(target)))
+	return out
+
+
+func _on_round_won(e: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var winner := int(e.winner)
+	if winner < 0:
+		return out
+	var health := int(e.health)
+	if health >= int(e.max_health) and not _scratched.has(winner) and _on("clean_sweep"):
+		out.append(_call("clean_sweep", winner, "{subject} WON THE ROUND WITHOUT A SCRATCH.", _others(winner)))
+	elif health == 1 and _on("by_a_thread"):
+		out.append(_handout("by_a_thread", winner, "{subject} WON ON THEIR LAST CHARGE AND HANDS OUT %s."))
+	return out

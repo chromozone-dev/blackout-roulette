@@ -1,5 +1,5 @@
-## Last Call's page in the F1 screen (ui/rules_menu.gd): the preset and dials, the new items, and what
-## every rule costs. The rules are the gamemode's (rulebook.gd).
+## Last Call's page in the F1 screen (ui/rules_menu.gd): the preset and dials, the new items if the
+## gamemode deals any, and what every rule costs. The rules are the gamemode's (rulebook.gd).
 extends RefCounted
 
 const Options = preload("options.gd")
@@ -12,7 +12,7 @@ const MAX_COUNT := 10
 const PAGE_ROWS := 14
 const WHO := {
 	"subject": "You drink", "others": "Everyone else drinks",
-	"handout": "You hand out", "pot": "Every click puts one in", "none": "",
+	"handout": "You hand out", "pot": "Every {each} puts one in", "none": "",
 }
 const ITEMS_TEXT := {
 	Roster.AUTO: "IF ALL HAVE THE MOD", Roster.ON: "ALWAYS", Roster.OFF: "NEVER",
@@ -40,13 +40,14 @@ func fill(menu) -> void:
 		_menu.left.add_child(_menu.pick_row("PRESET: " + _options.preset.to_upper() + tweaked, "<>", PRESET_HELP, _step_preset))
 	for d in _book.dials():
 		_menu.left.add_child(_menu.pick_row(d.title % roundi(float(_dials.get(d.id, d.default)) * 100), "-+", d.help, _step_dial.bind(d)))
-	_menu.left.add_child(_menu.gap())
-	_menu.left.add_child(_menu.section("NEW ITEMS"))
-	if _menu.editable:
-		var when: String = _menu.settings.items
-		_menu.left.add_child(_menu.pick_row("IN GAME: " + ITEMS_TEXT[when], "<>", ITEMS_HELP[when], _step_items))
-	for key in Items.ORDER:
-		_menu.left.add_child(_item_row(key))
+	if not _book.items().is_empty():
+		_menu.left.add_child(_menu.gap())
+		_menu.left.add_child(_menu.section("NEW ITEMS"))
+		if _menu.editable:
+			var when: String = _menu.settings.items
+			_menu.left.add_child(_menu.pick_row("IN GAME: " + ITEMS_TEXT[when], "<>", ITEMS_HELP[when], _step_items))
+		for key in _book.items():
+			_menu.left.add_child(_item_row(key))
 
 	var ids := _book.ids_with(_menu.mutations).filter(func(id): return _config.has(id))
 	_menu.right.add_child(_menu.pager("DRINK CALLS", ids.size(), PAGE_ROWS))
@@ -130,7 +131,7 @@ func _rule_row(id: String) -> Control:
 func _describe(id: String) -> String:
 	var c: Dictionary = _config[id]
 	var words := _book.describe(id, _menu.mutations)
-	var who := String(WHO.get(_book.info(id).who, ""))
+	var who := String(WHO.get(_book.info(id).who, "")).format(_book.info(id))
 	if who != "" and c.enabled:
 		words += " %s: %s." % [who, Drinks.label(c.kind, int(c.count))]
 	return words

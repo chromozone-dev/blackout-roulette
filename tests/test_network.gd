@@ -35,22 +35,29 @@ class Seat:
 	extends "res://mod/sdk/session.gd"
 	var other: Seat
 	var sent := []
+	var wire := [] # everything that got to the other one
+	var own := ["gun_oil", "loose_round", "bad_penny"] # the revolver's items this machine could install
 	func later(_seconds: float, what: Callable) -> void:
 		what.call()
 	func _warn_if_host_unmodded() -> void: # `later` is now, here
 		pass
 	func _get_ready() -> bool: # nothing to install into
 		mode.enter()
-		if mutation("last_call") != null:
+		if "_installed" in mode:
+			mode._installed = own.duplicate()
+		if mutation("last_call") != null and "installed" in mutation("last_call").adapter:
 			mutation("last_call").adapter.installed = ITEMS.duplicate()
 		prepared = true
 		return true
 	func _ack_until_heard() -> void:
 		_ack()
-	func _send(_to: int, alias: String, payload: Dictionary, _from: String) -> void:
+	func _send(to: int, alias: String, payload: Dictionary, _from: String) -> void:
 		var packet := {"packet alias": alias}
 		packet.merge(payload)
 		sent.append(alias)
+		if to != 0 and to != (CLIENT if is_host() else HOST): # someone else's
+			return
+		wire.append(packet)
 		other.receive(bytes_to_var(var_to_bytes(packet)), HOST if is_host() else CLIENT)
 
 
@@ -66,7 +73,8 @@ func seat(host: bool, mode := "buckshot") -> Seat:
 		mod.table.gs.MAIN_item_resource_array.append(item)
 	var s := Seat.new()
 	s.setup(mod, mode, Catalog.MODES, Catalog.MUTATIONS)
-	s.mutation("last_call").adapter.installed = ITEMS.duplicate()
+	if "installed" in s.mutation("last_call").adapter:
+		s.mutation("last_call").adapter.installed = ITEMS.duplicate()
 	s.prepared = true
 	return s
 
@@ -192,6 +200,28 @@ func test_the_client_changes_over_to_the_hosts_gamemode() -> void:
 	c.begin()
 	eq(c.hud.cards[-1].title, "RUSSIAN ROULETTE + LAST CALL", "announced")
 	eq(c.mutation("last_call").rules(), h.settings.options.last_call.rules("russian_roulette"), "by that game's rules")
+	done(seats)
+
+
+func test_the_revolvers_items_wait_for_everyone() -> void:
+	var seats := pair([], "russian_roulette")
+	var h: Seat = seats[0]
+	h.mode._installed = h.own.duplicate()
+	seats[1].own = ["gun_oil", "bad_penny"] # one failed there
+	var ours := []
+	for id in h.mode.own_items():
+		var item := Item.new()
+		item.id = id
+		h.table.gs.MAIN_item_resource_array.append(item)
+		ours.append(item)
+	var dealt := func() -> Array: return ours.filter(func(i): return i.distribution_enabled).map(func(i): return i.id)
+	h.mode.on_roster()
+	eq(dealt.call(), [13, 14, 15], "alone: whatever this machine has")
+	h.update()
+	eq(seats[1].mode.INFO.id, "russian_roulette")
+	eq(dealt.call(), [13, 15], "only what both have")
+	h.change_mode("buckshot")
+	eq(dealt.call(), [], "they go with the revolver")
 	done(seats)
 
 
