@@ -42,11 +42,16 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   empty one, so items and packets work unchanged. `mode.gd` changes the target (always yourself), whose turn is next and when to load.
   Its gun is `sdk/gun/revolver/`. Test: `-Flags "mode=russian_roulette,mutations=none"`; put `gun,` in front for pictures (a bare word after `mutations=` counts as one), but that deals
   only shotgun tools, so no items turn up.
-- **Its items** (`modes/russian_roulette/items/`, ids 13 to 15: Gun Oil, Loose Round, Bad Penny): each is an act (`sdk/fx/act.gd`: model, moves,
+- **Its items** (`modes/russian_roulette/items/`, ids 13 to 17: Gun Oil, Loose Round, Bad Penny, Dentist's Mirror, Toe Tag): each is an act (`sdk/fx/act.gd`: model, moves,
   sounds), played the same by the preview app and by `sdk/gun/items/stage.gd` in the game, which borrows the revolver (`looks.lend()`), brings its
   own light in first person (the game has none there: `OURS` is a render layer) and its own camera places. The host's flip for the penny travels
   as `PENNY_KEY` on "interact with item". `cylinder.gd` and `odds.gd` must agree on what an item does. In an act don't tween
   "transform" (4.1 gets the scale wrong), and `gun.turn` ends differently on every machine: never read what's on top from it.
+  The game's item packet has the chamber in it: `_stamp_item()` empties that (`HUSHED_KEY`), and only whoever holds the mirror is told.
+  **Never let another machine know what someone saw** (theirs shows dull glass).
+  The tag asks who it's for: `sdk/gun/items/picker.gd` borrows the game's own picking of a target, `pick_stage.gd` waits for the host's `tag`,
+  `mode.gd`'s `next_up()` has the answer. In an autoplay match your seat really clicks (`FAILED: clicking` in the log if it did nothing).
+  `grip()` in an act is fitted to one of the game's hand poses, like `LIES`: refit if the model changes. `-Flags shots=grab` for pictures.
 - **Liar's Dice** (`modes/liars_dice/`): to the game a hand is a load of one live. `mode.gd`'s `deal()` plays the hand instead of showing shells, then the host
   sends the game's own "pickup shotgun" and "shoot user" for the loser: charges, dying and winning stay the game's, and its next "load" is the next hand,
   or the next one to pay: a right Spot On makes everyone else lose (`_payer`, `_payers`, and `_unpaid` on every machine). The loser opens (`round.gd`).

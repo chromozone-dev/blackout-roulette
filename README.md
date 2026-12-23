@@ -52,7 +52,8 @@ More in [docs/mutations.md](docs/mutations.md).
 - **A click** passes it on. **A bang** costs a charge, and it's loaded and spun again.
 - **Last one alive** wins the round.
 - **Its own items:** Gun Oil (spins the cylinder again), Loose Round (another live goes in, but not
-  in your chamber) and Bad Penny (heads: the gun passes you by; tails: you pull twice).
+  in your chamber), Bad Penny (heads: the gun passes you by; tails: you pull twice), Dentist's Mirror
+  (a look into your chamber, for your eyes only) and Toe Tag (you pick who's next).
 - **With Last Call on,** every click puts a sip in the pot. The bang drinks it.
 
 More in [docs/gamemodes.md](docs/gamemodes.md).

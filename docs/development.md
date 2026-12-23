@@ -44,7 +44,9 @@
                                          # clicks=3: everyone's gun has clicked three times to begin with.
                                          # shots=says: what they say, in either of the two
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 1 -Flags "mode=russian_roulette,me-first=1,new-items=gun_oil"
-                                         # only that item in the briefcase, your seat first, pictures of its use
+                                         # only that item in the briefcase, your seat first, pictures of its use;
+                                         # with shots=grab: everyone's hands taking it out of the briefcase;
+                                         # live=1: five live rounds go in, for a look at one in the mirror
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags late-mode=russian_roulette
                                          # changing over to it once the match is up, as a client does
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags menu=20

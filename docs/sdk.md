@@ -101,10 +101,17 @@ can't be a gap in the ids: if one doesn't load, none go in. Who deals which is u
   across the table, or on the table for everyone. `./tools/showcase.ps1 -Only <key>` plays the same act without the game: add
   it to `GUNS` in `tools/item_showcase.gd`. The game's light is different, so check it there too.
 - **What it does** goes in the gamemode's `use_item()`, which runs on every machine. If chance has a say, the host rolls in
-  `stamp()` and puts it on the packet, as Bad Penny does.
+  `stamp()` and puts it on the packet, as Bad Penny does. If only one player may know, the host tells only them
+  (`session.tell()`), as with the Dentist's Mirror. The game's own item packet says what's in the chamber: take that off
+  (`_stamp_item()` in Russian Roulette).
+- **Someone to pick:** give the spec `picks`, the line you see while you choose. Then `sdk/gun/items/pick_stage.gd` plays it: you
+  choose with the game's own way of picking who to shoot (`picker.gd`), the host checks the answer in `pick()`, and only then does
+  the act go on, on every machine. Whose turn is next is `next_up()`; `turn_started()` says it has begun.
+- **In someone's hands** across the table the act runs too, with `theirs` true: from there it may need other places. In the hand from
+  the briefcase to the table, `held()` is the model, `grip()` where it sits in that hand and `pinched()` whether it's between two fingers.
 - Odds, autoplay (`dev/autoplay.gd`), `tools/balance/` and the docs want to know about it too.
 
-`modes/russian_roulette/items/` has three to copy from.
+`modes/russian_roulette/items/` has five to copy from.
 
 ## Adding a gamemode
 

@@ -36,6 +36,23 @@ A revolver with six chambers takes the shotgun's place.
   You can't use it when there's only one chamber left.
 - **Bad Penny:** you flip it on the table, for everyone to see. Heads: the gun passes you by. Tails: you pull twice (still your
   turn in between, so you can use items). On average it's a fair bet. If you know your chamber is live, it's a good one.
+- **Dentist's Mirror:** a look at the front of the cylinder: a bullet's nose in the chamber in line, or a black hole. The others
+  see you look, and only dull glass. It holds until the chamber changes: the inverter flips what you know, and Gun Oil
+  makes it worthless. A Loose Round doesn't touch it, since that never goes into your chamber.
+- **Toe Tag:** you pick who gets the gun after you, and the tag lies in front of them until they do.
+
+**The toe tag, exactly.** It works on the next time the gun leaves you, however that happens: a click, a bang, a Bad Penny that lands
+heads, or you leaving the match. From them it goes on around the table as usual.
+
+- It beats the remote, that one time. After it the gun goes the new way round.
+- Tails on a Bad Penny: you do both pulls first.
+- After a bang it's loaded and spun again, and the one you tagged starts.
+- They die or leave before it's their turn: the tag is gone, and it's whoever would have been next.
+- A second tag before the first is used up (from someone else's side, with adrenaline) takes its place.
+- You can't tag yourself or someone who's out of the round. With two players left there's nobody to pick, so you can't use it,
+  and the briefcase has no more of them.
+- Someone who has to skip a turn skips it, tagged or not. (Nothing in this gamemode does that to anyone.)
+- It never carries over into the next round.
 
 **From the game:** burner phone, inverter, adrenaline, remote, and one pack of cigarettes a round. The inverter works on the chamber
 in line, so on a hunch it's a bad idea: five times out of six it loads the gun for you. The handsaw, magnifying glass,

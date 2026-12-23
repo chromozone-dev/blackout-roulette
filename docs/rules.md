@@ -48,7 +48,7 @@ Nobody picks a target here, so the rules are about luck, nerve and what you knew
 | `brave_blank` | Brave Blank | Pull at **even odds or worse** (from `brave_blank_threshold`, 50%: the fifth chamber), without knowing what's coming, and hear a click | Others | 1 sip | 2 sips | 3 sips |
 | `short_straw` | Short Straw | Get the live on the very first pull of a load (unless you put it there with an inverter) | You hand out | off | 2 sips | 3 sips |
 | `untouchable` | Untouchable | Six clicks in a row, reloads included: a whole cylinder's worth | You hand out | 1 sip | 2 sips | 3 sips |
-| `silent_witness` | Silent Witness | You knew a chamber was live (from your burner phone), and someone else found out | You | 1 sip | 1 sip | 2 sips |
+| `silent_witness` | Silent Witness | You knew a chamber was live (from your burner phone, or the mirror), and someone else found out | You | 1 sip | 1 sip | 2 sips |
 | `self_own` | Self-Own | Invert a chamber, then get a live out of it | You | 2 sips | 4 sips | chug |
 | `reversal` | Reversal | Someone uses the remote, and the gun comes back to you | You | off | 1 sip | 2 sips |
 | `pickpocket` | Pickpocket | Get robbed with adrenaline | You | off | off | 2 sips |
@@ -127,8 +127,8 @@ the drink for dying:
 | 2 players, 3 charges | 5 | 8 | 24 |
 | 4 players, Double Barrel, 2 charges | 6 | 10 | 26 |
 | 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
-| 4 players, Russian Roulette, 2 charges | 10 | 16 | 35 |
-| 4 players, Russian Roulette, 3 charges | 14 | 20 | 45 |
+| 4 players, Russian Roulette, 2 charges | 11 | 16 | 35 |
+| 4 players, Russian Roulette, 3 charges | 14 | 21 | 46 |
 | 4 players, Liar's Dice, 2 charges | 11 | 13 | 26 |
 | 4 players, Liar's Dice, 3 charges | 16 | 20 | 38 |
 | 3 players, Liar's Dice, 3 charges | 11 | 14 | 27 |
@@ -172,6 +172,8 @@ The referee tracks what each player knows about the shell in the chamber:
 - **Russian Roulette**: there's one live, so hearing about any chamber tells you something about yours.
   Told the fourth is live, you know you're safe until then. Gun Oil makes everyone forget all of it. A Loose Round
   adds a live to the odds from the next chamber on, and an empty one you'd heard about may not be empty anymore.
+  The Dentist's Mirror is its magnifying glass: you know the chamber in line, so a click after it is no Brave Blank, and if you
+  get out of a live one you saw, you're a Silent Witness once it goes off.
 - **Counting**: when only one kind of shell is left, the odds are 0% or 100%. That's not
   "checking", but it also can't make a Brave Blank (a 100% live is never a blank).
 
