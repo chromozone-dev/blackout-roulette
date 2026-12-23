@@ -255,3 +255,35 @@ func test_an_animator_lets_go_of_an_animation_before_it_is_swapped() -> void:
 	undo[0].call()
 	eq(player.get_animation("kick"), first, "and put back")
 	player.free()
+
+
+## The game's own class names (v2.2.0.6), less the ones that start with MP_. In a type they win over a const of ours with
+## the same name, and the script won't load. Only in the game: nothing here knows them.
+const TAKEN := "Achievement AmountResource Amounts BlinkerBranch Blockout Board BpmLight BriefcaseMachine BurnerPhone " \
+	+ "ButtonClass ButtonClass_Main CRT CameraManager CameraShaker CameraSocket Checkmark Colorblind CompartmentManager " \
+	+ "ControllerManager CrtButton CrtIcon CursorManager DealerIntelligence DeathManager Debug DecisionTextManager " \
+	+ "DefibBlade DefibCutter DescriptionManager Dialogue DialogueEnding DotFix EndingManager Endless ExitManager " \
+	+ "FilterController GameOverManager GridIndicator HandManager HandcuffManager HealthCounter Heaven " \
+	+ "InteractionBranch InteractionManager IntroManager ItemInteraction ItemManager ItemProperties ItemResource " \
+	+ "LobbyController LobbyManager LocalizationManager Medicine MemberChecker MenuManager MouseRaycast MusicManager " \
+	+ "ObjectShaker OptionsManager PacketManager PartitionBranch PermissionManager PickupIndicator PipelineManager " \
+	+ "Player PlayerCameraTest PlayerData RebindBranch Rebinding ResetManager RoundBatch RoundClass RoundManager " \
+	+ "SaveFileManager SegmentManager ShellClass ShellDropManager ShellEjectManager ShellExamine ShellLoader " \
+	+ "ShellSpawner ShotgunShooting SignButton Signature SmokeController SpeakerController SpeakerController3D Statue " \
+	+ "TempDeathScreen TextFire TextInteraction TextShaker TimeScaleManager TrackInstance TypingManager Unlocker " \
+	+ "VisibilityPipe"
+
+
+func scripts(folder: String) -> Array:
+	var out := Array(DirAccess.get_files_at(folder)).filter(func(f): return f.ends_with(".gd")).map(func(f): return folder.path_join(f))
+	for sub in DirAccess.get_directories_at(folder):
+		out.append_array(scripts(folder.path_join(sub)))
+	return out
+
+
+func test_no_name_of_ours_is_the_games() -> void:
+	var taken := TAKEN.split(" ")
+	var ours := RegEx.create_from_string("(?m)^(?:const|enum|class) (\\w+)")
+	for path in scripts("res://mod"):
+		for m in ours.search_all(FileAccess.get_file_as_string(path)):
+			ok(not m.get_string(1) in taken and not m.get_string(1).begins_with("MP_"), "%s: %s is one of the game's" % [path, m.get_string(1)])

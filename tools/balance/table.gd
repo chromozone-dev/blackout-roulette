@@ -168,8 +168,8 @@ func _play_round(preset: String, players: int, with_charges: int, final: bool) -
 		loads += 1
 		turn = play_load(players, turn, final)
 		round_load += 1
-	var winner: int = alive()[0]
-	send({"type": "round_won", "winner": winner, "health": health[winner], "max_health": max_health})
+	var winner: int = alive()[0] if not alive().is_empty() else -1
+	send({"type": "round_won", "winner": winner, "health": health.get(winner, 0), "max_health": max_health})
 
 
 # --- Items ----------------------------------------------------------------------------------------------------

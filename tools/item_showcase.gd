@@ -1,8 +1,8 @@
-## Item showcase: our items, guns and dice in a window, outside the game, lit and graded like the
+## Item showcase: our items, guns, dice and cards in a window, outside the game, lit and graded like the
 ## game's camera (the same grading as tools/liquid_lab.gd), with the sloshing liquid live.
 ## Run with ./tools/showcase.ps1.
 ##
-##   Left/Right or 1-5   pick an item or a gun (the camera moves to it, it turns slowly)
+##   Left/Right or 1-5   pick an item or a gun (the camera moves to it, it turns slowly); 1-5 not from Liar's Deck
 ##   0 or Tab            all of them
 ##   Space               an item: drink it (open, lift, tip, drain, put back), with its sounds
 ##   S                   shake the table
@@ -32,6 +32,7 @@ const GUNS := {
 	"loose_round": {"script": "res://mod/modes/russian_roulette/items/loose_round.gd", "at": Vector3(-1.3, 0, 2.6)},
 	"bad_penny": {"script": "res://mod/modes/russian_roulette/items/bad_penny.gd", "at": Vector3(1.3, 0, 2.6)},
 	"liars_dice": {"script": "res://tools/showcase_dice.gd"},
+	"liars_deck": {"script": "res://tools/showcase_deck.gd"},
 }
 
 ## The game renders at 960x540; the window scales that up without smoothing.
@@ -351,7 +352,7 @@ func _process_frame(delta: float) -> void:
 	for i in stands.size():
 		if i == selected and not _busy:
 			stands[i].rotation.y += delta * 0.5
-	if gun != null and not gun.busy:
+	if gun != null and not gun.busy and gun.turns():
 		gun.rotation.y += delta * 0.4
 	var k := 1.0 - exp(-delta * 4.0)
 	_cam_focus = _cam_focus.lerp(focus, k)
@@ -381,6 +382,8 @@ func _input_event(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if gun != null and not gun.busy:
 			gun.press(event.keycode)
+		if gun != null and gun.takes(event.keycode):
+			return
 		match event.keycode:
 			KEY_SPACE:
 				if gun == null and selected >= 0 and not _busy:

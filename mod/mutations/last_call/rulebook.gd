@@ -51,7 +51,7 @@ func ids() -> Array:
 
 
 ## {title: shown in the callout, desc, who: subject = the player the rule is about, others = everyone
-## else at the table, handout = the subject hands the drinks out, pot = the subject drinks what everyone
+## else at the table, everyone = the subject too, handout = the subject hands the drinks out, pot = the subject drinks what everyone
 ## has put in, none = an announcement,
 ## each: (pot only) what puts one in,
 ## needs: (optional) a mutation it's about, with: (optional) {mutation: desc while that's on}}

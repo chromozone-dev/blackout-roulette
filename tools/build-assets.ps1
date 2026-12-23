@@ -9,8 +9,8 @@
 param([string[]]$Only = @(), [switch]$SoundsOnly)
 . "$PSScriptRoot/common.ps1"
 
-$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dice')
-$silent = @('revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dice') # their sounds are all the game's own
+$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dice', 'cards')
+$silent = @('revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dice', 'cards') # their sounds are all the game's own
 if ($Only.Count) { $models = $Only }
 
 $sounds = @(if ($Only.Count) { $Only } else { $models + 'beer' }) | Where-Object { $_ -notin $silent } # the beer only has a pour

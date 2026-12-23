@@ -4,18 +4,20 @@
 #   ./tools/balance.ps1 -Preset casual
 #   ./tools/balance.ps1 -Mode russian_roulette
 #   ./tools/balance.ps1 -Mode liars_dice
+#   ./tools/balance.ps1 -Mode liars_deck
 [CmdletBinding()]
 param(
     [ValidateSet('casual', 'standard', 'degenerate', 'sober')][string]$Preset = 'standard',
-    [ValidateSet('buckshot', 'russian_roulette', 'liars_dice')][string]$Mode = 'buckshot',
+    [ValidateSet('buckshot', 'russian_roulette', 'liars_dice', 'liars_deck')][string]$Mode = 'buckshot',
     [switch]$DoubleBarrel,           # Buckshot Roulette with that mutation on
     [int]$Charges = 0,               # 0: the usual ones
-    [int]$Rounds = 800,
+    [int]$Rounds = 0,                # 0: 800, or 300 of Liar's Deck, where a round is long
     [int]$Seed = 1
 )
 . "$PSScriptRoot/common.ps1"
 
 if (-not (Test-Path $GodotExe)) { & "$PSScriptRoot/get-godot.ps1" }
+if ($Rounds -le 0) { $Rounds = if ($Mode -eq 'liars_deck') { 300 } else { 800 } }
 $table = $Mode
 if ($DoubleBarrel) { $table += '+double_barrel' }
 $simArgs = @("--table=$table", "--preset=$Preset", "--rounds=$Rounds", "--seed=$Seed")

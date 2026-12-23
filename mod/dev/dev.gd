@@ -292,7 +292,11 @@ func click_all(controls: Array) -> void:
 
 ## With the mouse, like a player. `shot`: a screenshot while the pointer is on it.
 func _click(c: Control, shot := "") -> void:
-	var at: Vector2 = get_viewport().get_final_transform() * (c.get_global_transform_with_canvas() * (c.size / 2))
+	await click_at(c.get_global_transform_with_canvas() * (c.size / 2), shot)
+
+
+func click_at(point: Vector2, shot := "") -> void:
+	var at: Vector2 = get_viewport().get_final_transform() * point
 	for step in [null, true, false]:
 		var ev: InputEventMouse = InputEventMouseMotion.new() if step == null else InputEventMouseButton.new()
 		ev.position = at

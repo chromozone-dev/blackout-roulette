@@ -11,7 +11,7 @@ const Roster = preload("../../sdk/roster.gd")
 const MAX_COUNT := 10
 const PAGE_ROWS := 14
 const WHO := {
-	"subject": "You drink", "others": "Everyone else drinks",
+	"subject": "You drink", "others": "Everyone else drinks", "everyone": "Everyone drinks",
 	"handout": "You hand out", "pot": "Every {each} puts one in", "none": "",
 }
 const ITEMS_TEXT := {

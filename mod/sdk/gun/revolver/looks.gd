@@ -1,26 +1,34 @@
 ## Puts the revolver in the game's shotgun's place: one on the table (table_gun.gd) and one in every
 ## player's hands (held.gd). The shotgun's nodes stay and the game goes on hiding, showing and fading
 ## them; they just can't be seen or heard, and the revolver hangs from them.
+##
+## Or, with `each_their_own`, there's none in the middle: everyone's lies next to them (own.gd), and the gamemode says
+## what's done with it.
 extends Node
 
 const OwnLibrary = preload("../../fx/own_library.gd")
 const Held = preload("held.gd")
+const Own = preload("own.gd")
 const TableGun = preload("table_gun.gd")
 
 var session # sdk/session.gd
 var about := "PULL THE TRIGGER ON YOURSELF." # what it says when you point at it
+var each_their_own := false
 
 var _table: TableGun
 var _held := {}  # props instance id -> Held
 var _undo: Array = []
 var _lit := {}   # what we've hidden -> the layers it was on
 var _failed := false
+var _cleared := false
 
 
 func _process(_delta: float) -> void:
 	if _failed or not session.table.in_match():
 		return
-	if _table == null:
+	if each_their_own:
+		_clear_the_middle()
+	elif _table == null:
 		_table = TableGun.new()
 		if not _put(_table, session.table.intermediary().globalparent_shotgun_main) or not _table.settle(self):
 			_fail("the table's shotgun")
@@ -28,7 +36,7 @@ func _process(_delta: float) -> void:
 	for p in session.table.all_props():
 		if p == null or not p.is_node_ready() or _held.has(p.get_instance_id()):
 			continue
-		var h := Held.new()
+		var h: Held = Own.new() if each_their_own else Held.new()
 		_held[p.get_instance_id()] = h
 		if not _put(h, p.shotgun.localparent_shotgun) or not h.settle(self, p):
 			_fail("%s's shotgun" % p.user_name)
@@ -59,6 +67,17 @@ func _restore() -> void:
 		f.call()
 	_undo.clear()
 	_lit.clear()
+
+
+## No gun there, and nothing to point at.
+func _clear_the_middle() -> void:
+	if _cleared:
+		return
+	_cleared = true
+	var im = session.table.intermediary()
+	TableGun.hide_the_shotgun(self)
+	var collider: Node3D = im.intbranch_shotgun.get_parent()
+	change(collider, "position", collider.position + Vector3.DOWN * 50.0)
 
 
 # --- For the two of them ------------------------------------------------------------------------------------
@@ -111,6 +130,12 @@ func own_animation(player: AnimationPlayer, name: String, edit: Callable) -> boo
 func load_up(lives: int) -> void:
 	if not _failed and _table != null:
 		_table.load_up(lives)
+
+
+## This player's own (own.gd), or null: it's not each_their_own, or something's missing.
+func own(socket: int) -> Own:
+	var p = session.table.props(socket)
+	return _held.get(p.get_instance_id()) as Own if p != null and not _failed else null
 
 
 func move(props, what: String) -> void:

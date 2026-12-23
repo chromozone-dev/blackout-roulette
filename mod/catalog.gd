@@ -6,6 +6,7 @@ const MODES := {
 	"buckshot": preload("modes/buckshot/mode.gd"),
 	"russian_roulette": preload("modes/russian_roulette/mode.gd"),
 	"liars_dice": preload("modes/liars_dice/mode.gd"),
+	"liars_deck": preload("modes/liars_deck/mode.gd"),
 }
 const DEFAULT_MODE := "buckshot" # and what's played when not everyone has the mod
 

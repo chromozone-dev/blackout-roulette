@@ -16,6 +16,7 @@ const TEXT := Color(0.93, 0.90, 0.84)
 const DIM := Color(0.62, 0.60, 0.56)
 const YOU := Color(1.0, 0.72, 0.18)
 ## The game renders at 960x540 and scales up, so sizes are for 540p.
+const CARDS_FROM := 0.26 # of the way across, and as far from the right: what's always there keeps out of it
 const SIZE_TITLE := 30
 const SIZE_DETAIL := 14
 const SIZE_LINE := 17
@@ -39,7 +40,7 @@ func _ready() -> void:
 		_beep.stream = load(SOUND_PATH)
 	_beep.volume_db = -4.0
 	add_child(_beep)
-	_card = panel(0.26, 0.0, 12.0)
+	_card = panel(CARDS_FROM, 0.0, 12.0)
 	_card_box = _card.get_child(0)
 	add_child(_card)
 	_note = label("", SIZE_NOTE, DIM)

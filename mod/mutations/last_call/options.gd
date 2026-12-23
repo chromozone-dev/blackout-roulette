@@ -18,6 +18,7 @@ const BOOKS := {
 	"buckshot": preload("buckshot/rulebook.gd"),
 	"russian_roulette": preload("russian_roulette/rulebook.gd"),
 	"liars_dice": preload("liars_dice/rulebook.gd"),
+	"liars_deck": preload("liars_deck/rulebook.gd"),
 }
 
 var preset := "standard"

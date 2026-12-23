@@ -4,6 +4,7 @@ extends Node
 
 const NewItem = preload("new_item.gd")
 const Table = preload("../../table.gd")
+const CloseLight = preload("../../fx/close_light.gd")
 
 ## Seconds: the gun comes up (or everyone looks at the table) before the act, and goes back after it.
 const IN := 0.45
@@ -23,15 +24,6 @@ const HANDS_FOV := 48.0
 const TABLE_FOV := 42.0
 const TABLE_FROM := Vector3(9.8, 5.2, 0.0)
 const TABLE_TURN := Vector3(-36.0, 90.0, 0.0)
-
-## The game hardly lights what's right in front of you, so this brings its own: [place on the stage, colour, energy].
-## Only things on OURS get any of it.
-const OURS := 1 << 19
-const LIGHTS := [
-	[Vector3(0.6, 3.0, 2.0), Color(1.0, 0.86, 0.7), 1.0],
-	[Vector3(0.5, 1.2, 4.6), Color(1.0, 0.88, 0.8), 0.9], # from next to your eyes
-	[Vector3(-2.6, 1.2, -2.4), Color(0.8, 0.85, 1.0), 0.6],
-]
 
 var _interaction # the game's MP_ItemInteraction
 var _props       # MP_UserInstanceProperties
@@ -113,24 +105,16 @@ func _paint(layers: int) -> void:
 
 ## Our own lights, for the act and the gun with it. Returns the gun's meshes and their layers before.
 func _light(gun) -> Dictionary:
-	for l in LIGHTS:
-		var light := OmniLight3D.new()
-		light.position = l[0]
-		light.light_color = l[1]
-		light.light_energy = l[2]
-		light.omni_range = 12.0
-		light.omni_attenuation = 0.5
-		light.light_cull_mask = OURS
-		_act.add_child(light)
+	for light in CloseLight.shine_on(_act):
 		tree_exiting.connect(light.queue_free)
 	var was := {}
 	for m in gun.find_children("*", "VisualInstance3D", true, false) if gun != null else []:
 		if not m is Light3D:
 			was[m] = m.layers
-			m.layers |= OURS
+			m.layers |= CloseLight.OURS
 	for m in _act.find_children("*", "VisualInstance3D", true, false):
 		if not m is Light3D:
-			m.layers |= OURS
+			m.layers |= CloseLight.OURS
 	return was
 
 

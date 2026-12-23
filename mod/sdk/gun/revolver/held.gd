@@ -165,6 +165,10 @@ func lend(hold: Node3D) -> void:
 func _show_mine(mine: bool) -> void:
 	_props.shotgun.SetShotgunVisible_Global(not mine)
 	_props.shotgun.SetShotgunVisible_Local(mine)
+	_take_in_hand(mine)
+
+
+func _take_in_hand(mine: bool) -> void:
 	if not _props.is_active:
 		_props.hands.hand_parent_R.visible = not mine
 		_hand.visible = mine
@@ -187,8 +191,16 @@ func _process(delta: float) -> void:
 		_last = _hold.global_transform.orthonormalized() * Transform3D(ACT_TURN, Vector3.ZERO)
 	if _lent > 0.0:
 		global_transform = global_transform.interpolate_with(_last, smoothstep(0.0, 1.0, _lent))
+	_recoil(delta)
+	_carry_hand()
+
+
+func _recoil(delta: float) -> void:
 	if _kick > 0.0:
 		_kick = maxf(_kick - delta / 0.5, 0.0)
 		transform *= Transform3D(Basis(Vector3.RIGHT, 0.5 * _kick * _kick), Vector3(0, 0, 0.5 * _kick * _kick))
+
+
+func _carry_hand() -> void:
 	if _hand != null and _hand.is_visible_in_tree():
 		_hand.global_transform = global_transform * _grip

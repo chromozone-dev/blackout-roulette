@@ -64,6 +64,17 @@ func press(_key: Key) -> void:
 	pass
 
 
+## Whether a key the showcase has a use for itself (1 to 5: pick an item) is this one's while it's the one being
+## looked at, busy or not.
+func takes(_key: Key) -> bool:
+	return false
+
+
+## Whether it slowly turns to show itself while nothing happens.
+func turns() -> bool:
+	return true
+
+
 ## Stills: move it, then `await app.save_still(name)`.
 func stills(_app) -> void:
 	pass

@@ -10,6 +10,7 @@ const TABLES := {
 	"buckshot+double_barrel": preload("res://tools/balance/double_barrel.gd"),
 	"russian_roulette": preload("res://tools/balance/russian_roulette.gd"),
 	"liars_dice": preload("res://tools/balance/liars_dice.gd"),
+	"liars_deck": preload("res://tools/balance/liars_deck.gd"),
 }
 ## The usual table.
 const PLAYERS := 4

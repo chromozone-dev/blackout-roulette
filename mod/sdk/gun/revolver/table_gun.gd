@@ -52,19 +52,25 @@ func settle(looks) -> bool:
 	_space = _space.affine_inverse()
 	for m in find_children("*", "MeshInstance3D", true, false):
 		m.layers = layers
-	for m in [_main, im.globalparent_shotgun_forestock, im.globalparent_shotgun_window, im.globalparent_shotgun_cut_segment_mesh]:
-		looks.hide_mesh(m)
+	hide_the_shotgun(looks)
 	_relabel(im.intbranch_shotgun.get_parent(), looks)
-	for arm in im.roundManager.centerpiece.animators_arm: # the clamps only fit the shotgun
-		for path in _moved_by(arm):
-			for m in arm.get_node(arm.root_node).get_node(path).find_children("*", "MeshInstance3D", true, false):
-				looks.hide_mesh(m)
 	for holder in im.roundManager.shell_loader.shell_instance_array:
 		var shell: MeshInstance3D = holder.get_child(0).shell
 		looks.hide_mesh(shell)
 		_on_tray.append(_round_like(shell, looks, layers))
 	sounds.bus = looks.session.table.all_props()[0].shotgun.speaker_live.bus if not looks.session.table.all_props().is_empty() else &"Master"
 	return true
+
+
+## The one in the middle, with the clamps: they only fit that.
+static func hide_the_shotgun(looks) -> void:
+	var im = looks.session.table.intermediary()
+	for m in [im.globalparent_shotgun_main, im.globalparent_shotgun_forestock, im.globalparent_shotgun_window, im.globalparent_shotgun_cut_segment_mesh]:
+		looks.hide_mesh(m)
+	for arm in im.roundManager.centerpiece.animators_arm:
+		for path in _moved_by(arm):
+			for m in arm.get_node(arm.root_node).get_node(path).find_children("*", "MeshInstance3D", true, false):
+				looks.hide_mesh(m)
 
 
 ## One of our rounds lying where a shell does, brass at the same end.
