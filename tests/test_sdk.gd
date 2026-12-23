@@ -42,6 +42,7 @@ class FakeDev:
 	func touch() -> void: pass
 	func load_snapshots(_n: int) -> void: pass
 	func debug_snapshots(_name: String, _at: Array) -> void: pass
+	func gun_snapshots(_name: String, _at: Array) -> void: pass
 
 
 class FakeMenu:

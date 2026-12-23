@@ -16,12 +16,37 @@ class GameState:
 	var MAIN_sequence_visible_duration := 4.0
 
 
+class Player:
+	extends RefCounted
+	var socket_number := 0
+	var health_current := 2
+	var health_on_round_start := 2
+	var is_active := false
+
+
+class Table:
+	extends Sdk.FakeTable
+	var players := []
+	func all_props() -> Array: return players
+	func props(socket: int):
+		for p in players:
+			if p.socket_number == socket:
+				return p
+		return null
+
+
 class Session:
 	extends RefCounted
 	var args := {}
+	var mode
+	var told := []
+	func tell(about: String, payload: Dictionary, socket := -1) -> void:
+		told.append([about, payload, socket])
+		if socket < 0 or socket == table.local_socket():
+			mode.receive(about, payload)
 	var dev := Sdk.FakeDev.new()
 	func log_line(_msg: String) -> void: pass
-	var table := Sdk.FakeTable.new()
+	var table := Table.new()
 	var rng := RandomNumberGenerator.new()
 	func is_host() -> bool: return table.host
 
@@ -29,8 +54,25 @@ class Session:
 func mode() -> Mode:
 	var m := Mode.new()
 	m.session = Session.new()
+	m.session.mode = m
 	m.session.table.gs = GameState.new()
 	return m
+
+
+## With this many players, everybody alive.
+func table_of(players: int, chambers := ["blank", "blank", "blank", "live"]) -> Mode:
+	var m := with(chambers)
+	for s in players:
+		var p := Player.new()
+		p.socket_number = s
+		m.session.table.players.append(p)
+	return m
+
+
+## `user` puts a tag on `who`.
+func tag(m: Mode, user: int, who: int) -> void:
+	m._picking = user
+	m.pick(user, who)
 
 
 func with(chambers: Array) -> Mode:
@@ -239,11 +281,177 @@ func test_the_penny() -> void:
 
 func test_no_room_for_another_round() -> void:
 	var m := with(["blank"])
-	var can := range(16).map(func(_i): return false)
+	var can := range(18).map(func(_i): return false)
+	can[Items.TOE_TAG] = true
 	ok(not m.rule_out(0, can), "with chambers to come it can go in")
 	m._left = 1
 	ok(m.rule_out(0, can) and can[Items.LOOSE_ROUND], "the last one: nowhere to put it")
 	ok(not m.rule_out(0, range(11)), "a game without our items")
+
+
+# --- The Dentist's Mirror --------------------------------------------------------------------------------------
+
+func test_only_whoever_looks_hears_whats_in_the_mirror() -> void:
+	for t in [[["live", "blank"], true], [["blank", "live"], false]]:
+		var m := table_of(4, t[0])
+		var p := {"packet alias": "interact with item", "item_id": Items.DENTISTS_MIRROR, "socket_number": 2, "current_shell_in_chamber": t[0][0], "ending_turn_after_item_use": false}
+		m.stamp(p)
+		m.stamp(p) # it comes past twice
+		eq(m.session.told, [["mirror", {"live": t[1]}, 2]], "told once, and nobody else")
+		ok(not t[0][0] in str(p.values()), "nothing in what everyone gets: %s" % p)
+		eq(p.ending_turn_after_item_use, false, "it's still their turn")
+
+
+func test_no_item_says_whats_in_the_chamber() -> void:
+	var m := table_of(4, ["live", "blank"])
+	for id in [4, 6, 8, 9, 10] + Items.ids():
+		var p := {"packet alias": "interact with item", "item_id": id, "socket_number": 1, "current_shell_in_chamber": "live"}
+		m.stamp(p)
+		eq(p.current_shell_in_chamber, "", "item %d" % id)
+
+
+class Judge:
+	extends "res://mod/sdk/gun/gun_adapter.gd"
+	var heard := []
+	func on_item(e: Dictionary) -> void: heard.append(e.chamber)
+
+
+## The referee has to know, or it couldn't tell what whoever looked knows. It's only on the host.
+func test_the_host_still_hears_it() -> void:
+	for host in [true, false]:
+		var m := table_of(4, ["live", "blank"] if host else [])
+		m.session.table.host = host
+		var judge := Judge.new()
+		judge.mutation = {"on": true}
+		m.adapters = [judge]
+		var p := {"packet alias": "interact with item", "item_id": Items.DENTISTS_MIRROR, "socket_number": 1, "current_shell_in_chamber": "", Mode.HUSHED_KEY: true}
+		m.item_used(FakeProps.new(), p)
+		eq(judge.heard, ["live" if host else ""], "host %s" % host)
+		eq(p.current_shell_in_chamber, "", "and the packet still doesn't say")
+
+
+class FakeProps:
+	extends RefCounted
+	var health_current := 2
+	var health_on_round_start := 2
+
+
+func test_odds_after_looking_in_the_mirror() -> void:
+	var o := Odds.new()
+	o.load_shells(1, 5)
+	o.look_at({"type": "item", "item": Items.DENTISTS_MIRROR, "user": 1, "chamber": "live"})
+	eq([o.p_live(1), o.is_informed(1)], [1.0, true], "they've seen it")
+	near(o.p_live(0), 1.0 / 6.0, "nobody else has")
+	ok(not o.is_informed(0))
+	o.invert(2)
+	eq(o.p_live(1), 0.0, "they know what an inverter does to it")
+	o.look_at({"type": "item", "item": Items.GUN_OIL, "user": 1})
+	ok(not o.is_informed(1), "spun: that's gone")
+	o.load_shells(1, 5)
+	o.look_at({"type": "item", "item": Items.DENTISTS_MIRROR, "user": 1, "chamber": "blank"})
+	o.look_at({"type": "item", "item": Items.LOOSE_ROUND, "user": 1})
+	eq(o.p_live(1), 0.0, "a loose round doesn't go in this one")
+	o.advance("blank")
+	ok(not o.is_informed(1), "just the one chamber")
+	o.load_shells(1, 5)
+	o.look_at({"type": "item", "item": Items.DENTISTS_MIRROR, "user": 1, "chamber": ""})
+	near(o.p_live(1), 1.0 / 6.0, "a machine that isn't told doesn't guess")
+
+
+# --- The Toe Tag -----------------------------------------------------------------------------------------------
+
+func test_the_tagged_player_is_next() -> void:
+	var m := table_of(4)
+	tag(m, 1, 3)
+	eq([m.next_up(1, 2), m.next_up(1, 0)], [3, 3], "whichever way it goes round")
+	eq(m.next_up(2, 3), 3)
+	eq(m.next_up(2, 0), 0, "only after whoever placed it")
+	m.turn_started(1) # tails: the same player again
+	eq(m.next_up(1, 2), 3, "it waits until they're done")
+	m.turn_started(3)
+	eq([m.next_up(1, 2), m.next_up(3, 0)], [2, 0], "it's worn off, and the order goes on from there")
+
+
+func test_who_can_be_tagged() -> void:
+	var m := table_of(4)
+	m.session.table.players[2].health_current = 0
+	m.pick(1, 3)
+	eq(m.session.told, [], "nobody asked them")
+	m._picking = 1
+	for who in [1, 2, 4, -1]:
+		m.pick(1, who)
+		eq([m.session.told, m.picking()], [[], 1], "not %d: yourself, the dead and strangers are out, and it waits for a better answer" % who)
+	m.pick(0, 3)
+	eq(m.picking(), 1, "nor does somebody else decide")
+	m.asked(1, "pick", {"who": "3"})
+	m.asked(1, "pick", {})
+	eq(m.picking(), 1, "nonsense")
+	m.asked(1, "pick", {"who": 3})
+	eq([m.session.told, m.picking()], [[["tag", {"by": 1, "on": 3}, -1]], -1], "everybody hears who it is")
+	eq(m._tag_goes(1), 3)
+	m.pick(1, 0)
+	eq(m._tag_goes(1), 3, "once")
+	var client := table_of(4)
+	client.session.table.host = false
+	tag(client, 1, 3)
+	eq(client.session.told, [], "only the host says so")
+
+
+func test_the_tagged_player_is_gone() -> void:
+	var m := table_of(4)
+	tag(m, 1, 3)
+	m.session.table.players[3].health_current = 0
+	eq(m.next_up(1, 2), 2, "dead: the usual one")
+	m.tick(0.1)
+	eq(m._tag, {}, "and it's taken away")
+	m = table_of(4)
+	tag(m, 1, 3)
+	m.session.table.players.pop_back()
+	eq(m.next_up(1, 2), 2, "left: the same")
+	m = table_of(4)
+	tag(m, 1, 3)
+	m.session.table.players.remove_at(1)
+	eq(m.next_up(1, 2), 3, "whoever placed it left: it still counts")
+
+
+func test_a_second_tag_takes_the_place_of_the_first() -> void:
+	var m := table_of(4)
+	tag(m, 1, 3)
+	m._picking = 1
+	eq(m._tag_goes(1), -1, "not the old one while they pick again")
+	m.pick(1, 0)
+	eq([m._tag_goes(1), m.next_up(1, 2)], [0, 0])
+
+
+func test_the_tag_and_the_penny() -> void:
+	var m := table_of(4)
+	tag(m, 1, 3)
+	penny(m, true)
+	ok(m.turn_over(1, false, false).passing)
+	eq(m.next_up(1, 2), 3, "heads: passed by, and on to the one with the tag")
+	penny(m, false)
+	eq(pull(m, "blank").passing, false)
+	m.turn_started(1)
+	eq(pull(m, "blank").passing, true)
+	eq(m.next_up(1, 2), 3, "tails: after the second pull")
+
+
+func test_a_tag_outlasts_the_load_but_not_the_round() -> void:
+	var m := table_of(4, ["live", "blank"])
+	tag(m, 1, 3)
+	eq(pull(m, "live"), {"passing": true, "empty": true})
+	eq(m.next_up(1, 2), 3, "they start the new load")
+	m.round_won(0)
+	eq(m.next_up(1, 2), 2, "a new round starts clean")
+
+
+func test_no_tag_with_nobody_to_pick_from() -> void:
+	var m := table_of(3)
+	var can := range(18).map(func(_i): return false)
+	ok(not m.rule_out(0, can) and not m.is_out_of(Items.TOE_TAG), "three: a choice")
+	m.session.table.players[2].health_current = 0
+	ok(m.rule_out(0, can) and can[Items.TOE_TAG], "two: it'd go to the same one anyway")
+	ok(m.is_out_of(Items.TOE_TAG) and not m.is_out_of(Items.DENTISTS_MIRROR), "and there are no more in the briefcase")
 
 
 func test_poses() -> void:

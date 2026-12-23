@@ -31,6 +31,8 @@ const GUNS := {
 	"gun_oil": {"script": "res://mod/modes/russian_roulette/items/gun_oil.gd", "at": Vector3(-3.9, 0, 2.6)},
 	"loose_round": {"script": "res://mod/modes/russian_roulette/items/loose_round.gd", "at": Vector3(-1.3, 0, 2.6)},
 	"bad_penny": {"script": "res://mod/modes/russian_roulette/items/bad_penny.gd", "at": Vector3(1.3, 0, 2.6)},
+	"dentists_mirror": {"script": "res://mod/modes/russian_roulette/items/dentists_mirror.gd", "at": Vector3(3.9, 0, 2.6)},
+	"toe_tag": {"script": "res://mod/modes/russian_roulette/items/toe_tag.gd", "at": Vector3(6.5, 0, 2.6)},
 	"liars_dice": {"script": "res://tools/showcase_dice.gd"},
 	"liars_deck": {"script": "res://tools/showcase_deck.gd"},
 }

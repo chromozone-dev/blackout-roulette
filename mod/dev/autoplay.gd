@@ -5,9 +5,10 @@
 extends Node
 
 const STALL_SECONDS := 90.0
-## Items the bots use. Stolen items are limited to ones with no follow-up choice.
-const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]
+## Items the bots use. Stolen items are limited to ones with no follow-up choice of the game's own.
+const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+const TOE_TAG := 17
 const Items = preload("../mutations/last_call/bar/items.gd")
 const Barrels = preload("../mutations/double_barrel/buckshot/barrels.gd")
 const Heads = preload("../sdk/heads.gd")
@@ -106,6 +107,8 @@ func _grab_step(p) -> void:
 	var s := int(p.socket_number)
 	_grabbing[s] = true
 	if p.is_holding_item_to_place:
+		if mod.args.get("shots", "") == "grab" and not p.is_active: # their hands, on the way from the briefcase to the table
+			mod.dev.debug_snapshots("grab_%s" % p.user_name, [0.0, 0.2, 0.4])
 		var idx := _free_slot(s)
 		if idx >= 0:
 			p.item_manager.PlaceItemRequest(idx)
@@ -126,7 +129,10 @@ func _take_turn(p) -> void:
 		await _show_the_gun(p)
 		_acting = false
 		return
-	if rng.randf() < (0.8 if mod.args.has("pour") or mod.args.has("gun") else 0.5) and await _use_item(p):
+	var keen := 0.8 if mod.args.has("pour") or mod.args.has("gun") else 0.5
+	if mod.args.has("me-first") and p.is_active: # for a look at what they have
+		keen = 1.0
+	if rng.randf() < keen and await _use_item(p):
 		await _settle(p, 7.0)
 	else:
 		await _shoot(p)
@@ -169,6 +175,7 @@ func _use_item(p) -> bool:
 	_pick_barrel(s, false)
 	mod.log_line("autoplay: %s uses item %d" % [table.name_of(s), id])
 	p.item_interaction.InteractWithItemRequest(node)
+	var used := id
 	if id == 3:
 		await get_tree().create_timer(2.5).timeout
 		var target := _random_other(s)
@@ -179,7 +186,35 @@ func _use_item(p) -> bool:
 		if loot != null:
 			mod.log_line("autoplay: %s steals item %d" % [table.name_of(s), int(loot.get_child(1).item_id)])
 			p.item_interaction.InteractWithItemRequest(loot, true)
+			used = int(loot.get_child(1).item_id)
+	if used == TOE_TAG:
+		await _pick(p)
 	return true
+
+
+## It asks who it's for. Bots tell the host; your seat clicks on one of the others, like a player.
+func _pick(p) -> void:
+	var s := int(p.socket_number)
+	var waited := 0.0
+	while mod.session.mode.picking() != s and waited < 4.0:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	if mod.session.mode.picking() != s:
+		return
+	await get_tree().create_timer(rng.randf_range(2.2, 3.6)).timeout
+	var target := _random_other(s)
+	if p.is_active:
+		while mod.session.mode.picker == null and mod.session.mode.picking() == s:
+			await get_tree().create_timer(0.2).timeout
+		await get_tree().create_timer(1.0).timeout # the camera's there
+		var q = table.props(target)
+		mod.log_line("autoplay: %s clicks on %s" % [p.user_name, q.user_name])
+		mod.dev.debug_snapshots("pick", [0.4])
+		await mod.dev.click_at(p.cam.cam.unproject_position(q.hover_pan.mesh_instance.global_position))
+		if mod.session.mode.picking() != s:
+			return
+		mod.log_line("FAILED: clicking on %s did nothing" % q.user_name)
+	mod.session.mode.pick(s, target)
 
 
 ## Testing (--blackout-gun): only your seat plays, working through GUN_STEPS so the screenshots show
@@ -250,6 +285,7 @@ func _item_makes_sense(s: int, id: int) -> bool:
 		10: return table.sockets().size() > 2
 		11: return not _brave(s)
 		14: return mod.session.mode.shell_queue().size() > 1
+		TOE_TAG: return table.all_props().filter(func(q): return int(q.health_current) > 0).size() > 2
 	return true
 
 

@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## Last Call in Russian Roulette.
 
 const GameItems = preload("res://mod/sdk/gun/game_items.gd")
+const Own = preload("res://mod/modes/russian_roulette/items/catalog.gd")
 const Odds = preload("res://mod/modes/russian_roulette/odds.gd")
 const Pot = preload("res://mod/mutations/last_call/russian_roulette/pot.gd")
 const Referee = preload("res://mod/mutations/last_call/russian_roulette/referee.gd")
@@ -160,6 +161,17 @@ func test_whoever_knew_drinks_too() -> void:
 	item(r, 2, GameItems.PHONE, {"phone_index": 3, "phone_shell": "live"})
 	clicks(r, [0, 1])
 	eq(find(pull(r, 2, "live"), "silent_witness"), {}, "not if it's you: you've had enough")
+
+
+func test_the_mirror_is_knowing() -> void:
+	var r := ref()
+	clicks(r, [0, 1, 2, 3])
+	item(r, 1, Own.DENTISTS_MIRROR, {"chamber": "blank"})
+	eq(rules_of(pull(r, 1, "blank")), [], "1 in 2, but they'd looked: not brave")
+	r = ref()
+	eq(rules_of(item(r, 0, Own.DENTISTS_MIRROR, {"chamber": "live"})), [], "looking costs nothing")
+	item(r, 0, Own.BAD_PENNY) # heads: it passes them by
+	eq(drinks_of(find(pull(r, 1, "live"), "silent_witness")), {0: "sip:1"}, "they saw it coming, and said nothing")
 
 
 func test_the_remote_sends_it_back() -> void:

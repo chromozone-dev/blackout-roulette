@@ -12,12 +12,16 @@ const Odds = preload("odds.gd")
 const Items = preload("items/catalog.gd")
 const ActItem = preload("../../sdk/gun/items/act_item.gd")
 const Stage = preload("../../sdk/gun/items/stage.gd")
+const PickStage = preload("../../sdk/gun/items/pick_stage.gd")
 const Roster = preload("../../sdk/roster.gd")
 const ACTS := {
 	"gun_oil": preload("items/gun_oil.gd"),
 	"loose_round": preload("items/loose_round.gd"),
 	"bad_penny": preload("items/bad_penny.gd"),
+	"dentists_mirror": preload("items/dentists_mirror.gd"),
+	"toe_tag": preload("items/toe_tag.gd"),
 }
+const TagOnTable = preload("items/tag_on_table.gd")
 
 const INFO := {
 	"id": "russian_roulette", "title": "RUSSIAN ROULETTE", "everyone": true,
@@ -34,6 +38,9 @@ const NEEDS := {
 const SHELL_SHOW := 3.2
 ## The host's flip, on the game's own item packet, so every player sees the same one.
 const PENNY_KEY := "blackout_penny"
+## On an item packet that says nothing any more about what's in the chamber.
+const HUSHED_KEY := "blackout_hushed"
+const NOBODY := -1
 
 var _looks: Looks
 var _shell_show := -1.0   # the game's own
@@ -44,6 +51,10 @@ var _owed := 0            # pulls they still have to do after the next one: tail
 var _again := false       # they've just done one of those
 var _left := Cylinder.CHAMBERS # chambers to come, as everyone can count
 var _installed: Array = []     # keys of the new items this machine can show
+var _seen := false             # what the mirror shows, if it's this machine's player who looks
+var _picking := NOBODY         # who's holding a toe tag and has to say who it's for
+var _tag := {}                 # the one that's out: {by, on}. `on` gets the gun when `by` is done with it.
+var _tag_there: TagOnTable     # and how it lies there
 
 
 static func new_items() -> Array:
@@ -77,6 +88,7 @@ func leave() -> void:
 	if is_instance_valid(_looks):
 		_looks.remove()
 	_looks = null
+	_untag()
 
 
 # --- Its own items ------------------------------------------------------------------------------------------
@@ -118,17 +130,42 @@ func own_items() -> Array:
 	return Items.ids()
 
 
-## With one chamber left there's nowhere to put it.
-func rule_out(_socket: int, invalid: Array) -> bool:
-	if _left > 1 or invalid.size() <= Items.LOOSE_ROUND:
-		return false
-	invalid[Items.LOOSE_ROUND] = true
-	return true
+## With one chamber left there's nowhere to put another round, and with one other player there's nobody to pick.
+func rule_out(socket: int, invalid: Array) -> bool:
+	var out := []
+	if _left <= 1:
+		out.append(Items.LOOSE_ROUND)
+	if _others(socket).size() < 2:
+		out.append(Items.TOE_TAG)
+	out = out.filter(func(id): return id < invalid.size() and not invalid[id])
+	for id in out:
+		invalid[id] = true
+	return not out.is_empty()
+
+
+## Host: no more toe tags once there's nobody to pick from.
+func is_out_of(id: int) -> bool:
+	return super(id) or (id == Items.TOE_TAG and not session.args.has("new-items") and _others(NOBODY).size() < 3)
+
+
+## Everyone still in it but this one.
+func _others(socket: int) -> Array:
+	return session.table.all_props().filter(func(p): return int(p.health_current) > 0 and int(p.socket_number) != socket).map(
+		func(p): return int(p.socket_number))
+
+
+## The host's own packet says nothing about the chamber either: fill it in for whoever judges it there.
+func item_used(props, packet: Dictionary) -> void:
+	if session.is_host() and packet.get(HUSHED_KEY, false) and not shell_queue().is_empty():
+		packet = packet.duplicate()
+		packet.current_shell_in_chamber = shell_queue()[0]
+	super(props, packet)
 
 
 ## Right away, not when the act shows it: the host has to know before the next pull.
 func use_item(interaction: Node, id: int, packet: Dictionary) -> void:
-	var flip: Dictionary = packet.get(PENNY_KEY, {}) if packet.get(PENNY_KEY, {}) is Dictionary else {}
+	var user := int(packet.socket_number)
+	var result: Dictionary = packet.get(PENNY_KEY, {}) if packet.get(PENNY_KEY, {}) is Dictionary else {}
 	var chambers := shell_queue()
 	match id:
 		Items.GUN_OIL:
@@ -139,11 +176,81 @@ func use_item(interaction: Node, id: int, packet: Dictionary) -> void:
 			if session.is_host() and not Cylinder.slip_in(chambers, session.rng):
 				session.log_line("no empty chamber to slip a round into")
 		Items.BAD_PENNY:
-			_let_off = bool(flip.get("heads", false))
+			_let_off = bool(result.get("heads", false))
 			_owed = 0 if _let_off else _owed + 1
+		Items.DENTISTS_MIRROR:
+			if user == session.table.local_socket(): # nobody else's machine knows
+				result = {"live": _seen}
+		Items.TOE_TAG:
+			_picking = user
 	for item in ItemInstaller.of(session).items:
-		if item.id == id:
-			Stage.play(session, interaction, item, flip, _looks.lend)
+		if item.id == id and id == Items.TOE_TAG:
+			PickStage.play_for(session, interaction, item, packet, _tag_goes.bind(user), _tag_place, _tag_lands)
+		elif item.id == id:
+			Stage.play(session, interaction, item, result, _looks.lend)
+
+
+# --- Who gets the gun next ----------------------------------------------------------------------------------
+
+func picking() -> int:
+	return _picking
+
+
+## Who the tag they're holding is for. Anyone still in it but themselves; anything else, and the host waits for
+## a better answer.
+func pick(socket: int, who: int) -> void:
+	if session.is_host() and socket == _picking and who in _others(socket):
+		session.log_line("%s tags %s" % [session.table.name_of(socket), session.table.name_of(who)])
+		session.tell("tag", {"by": socket, "on": who})
+
+
+func receive(about: String, payload: Dictionary) -> void:
+	match about:
+		"mirror":
+			_seen = bool(payload.get("live", false))
+		"tag": # it takes the place of one that was out already
+			_untag()
+			_tag = {"by": int(payload.by), "on": int(payload.on)}
+			_picking = NOBODY
+
+
+## For the act: who `user` picked, once that's known. NOBODY: not yet.
+func _tag_goes(user: int) -> int:
+	return int(_tag.on) if int(_tag.get("by", NOBODY)) == user and _picking == NOBODY else NOBODY
+
+
+func _tag_place(on: int) -> Transform3D:
+	return TagOnTable.place(session.table.props(on))
+
+
+func _tag_lands(on: int) -> void:
+	if int(_tag.get("on", NOBODY)) == on and not is_instance_valid(_tag_there):
+		_tag_there = TagOnTable.leave(session, ItemInstaller.of(session).items.filter(func(i): return i.id == Items.TOE_TAG)[0], session.table.props(on))
+
+
+## Whoever's tagged, for that one turn, whichever way it goes round. If they're out of it by then: the usual one.
+func next_up(from: int, usual: int) -> int:
+	return int(_tag.on) if int(_tag.get("by", NOBODY)) == from and int(_tag.on) in _others(from) else usual
+
+
+## Somebody else has the gun now, tagged or not: the tag has done its work.
+func turn_started(socket: int) -> void:
+	_picking = NOBODY
+	if not _tag.is_empty() and socket != int(_tag.by):
+		_untag()
+
+
+func _untag() -> void:
+	_tag = {}
+	if is_instance_valid(_tag_there):
+		_tag_there.go()
+	_tag_there = null
+
+
+func tick(delta: float) -> void:
+	if not _tag.is_empty() and not int(_tag.on) in _others(NOBODY): # they left
+		_untag()
+	super(delta)
 
 
 # --- Rules ------------------------------------------------------------------------------------------------
@@ -152,6 +259,8 @@ func shape_load(game_state) -> void:
 	if session.is_host():
 		var lives := Cylinder.lives_for(session.table.vars().active_match_customization_dictionary,
 			session.table.round_index(), int(game_state.MAIN_active_sequence_index_to_pull))
+		if session.args.has("live"): # testing: a live's nearly always next
+			lives = Cylinder.CHAMBERS - 1
 		for d in [game_state.MAIN_active_sequence_dict, game_state.MAIN_active_sequence_dict_send]:
 			d.sequence = Cylinder.shown(lives)
 			d.sequence_visible = Cylinder.shown(lives)
@@ -174,11 +283,23 @@ func stamp(packet: Dictionary) -> void:
 	if session.is_host():
 		if packet.get("packet alias", "") == "shoot user" and Cylinder.over_after_next(shell_queue()):
 			packet.shooter_sequence_length_after_eject = 0 # the game revives faster before a load
-		elif packet.get("packet alias", "") == "interact with item" and int(packet.item_id) == Items.BAD_PENNY and not packet.has(PENNY_KEY):
+		elif packet.get("packet alias", "") == "interact with item" and not packet.has(HUSHED_KEY): # it comes past more than once
+			_stamp_item(packet)
+	super(packet)
+
+
+## The game tells every machine what's in the chamber with each item, whoever it's for. Here that's the one thing
+## nobody may know: only whoever looks in the mirror hears it, just before they use it.
+func _stamp_item(packet: Dictionary) -> void:
+	packet[HUSHED_KEY] = true
+	packet.current_shell_in_chamber = ""
+	match int(packet.item_id):
+		Items.BAD_PENNY:
 			packet[PENNY_KEY] = {"heads": session.rng.randf() < 0.5}
 			if packet[PENNY_KEY].heads:
 				packet.ending_turn_after_item_use = true
-	super(packet)
+		Items.DENTISTS_MIRROR:
+			session.tell("mirror", {"live": not shell_queue().is_empty() and shell_queue()[0] == Cylinder.LIVE}, int(packet.socket_number))
 
 
 ## The next player is up once you've pulled the trigger as often as you have to, and not before.
@@ -219,6 +340,11 @@ func shot_fired(shooter: int, target: int, shell: String, damage: int, packet: D
 	if shell == Cylinder.LIVE and p != null:
 		session.dev.gun_snapshots("live_%s" % ("fp" if p.is_active else "tp"), [0.0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.5, 0.9, 1.4])
 	return super(shooter, target, shell, damage, packet)
+
+
+func round_won(winner: int) -> void:
+	_untag()
+	super(winner)
 
 
 func gun_moved(props, what: String) -> void:

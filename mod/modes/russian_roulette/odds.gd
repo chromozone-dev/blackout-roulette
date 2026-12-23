@@ -14,7 +14,8 @@ func load_shells(live_count: int, blank_count: int) -> void:
 	slipped = 0
 
 
-## The revolver's own items change what's in it, and everyone sees them used.
+## The revolver's own items change what's in it, and everyone sees them used. What the mirror shows is only
+## for whoever looks in it: the same as checking it with the magnifying glass.
 func look_at(event: Dictionary) -> void:
 	if event.get("type", "") == "item":
 		match int(event.item):
@@ -22,6 +23,9 @@ func look_at(event: Dictionary) -> void:
 				_spin_again()
 			Items.LOOSE_ROUND:
 				_slip_in()
+			Items.DENTISTS_MIRROR:
+				if event.get("chamber", "") in [LIVE, BLANK]:
+					magnify(int(event.user), event.chamber)
 
 
 func p_live(socket: int) -> float:

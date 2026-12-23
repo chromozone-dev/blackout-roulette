@@ -29,7 +29,7 @@ func build(folder: String) -> bool:
 	_light.light_color = Color(1.0, 0.9, 0.8)
 	_light.hide()
 	act.add_child(_light)
-	if act.stage() == act.HANDS:
+	if act.with_gun():
 		_gun = Revolver.new()
 		act.hold.add_child(_gun)
 		_gun.rotation.y = PI / 2

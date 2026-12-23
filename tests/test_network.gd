@@ -25,8 +25,23 @@ class GameState:
 	var MAIN_active_sequence_dict := {}
 
 
+class Player:
+	extends RefCounted
+	var socket_number := 0
+	var user_id := 0
+	var user_name := ""
+	var health_current := 2
+
+
 class Table:
 	extends Sdk.FakeTable
+	var seated := []
+	func all_props() -> Array: return seated
+	func props(socket: int):
+		for p in all_props():
+			if p.socket_number == socket:
+				return p
+		return null
 	func sockets() -> Array: return [0, 1]
 	func local_socket() -> int: return 0 if host else 1
 
@@ -36,7 +51,7 @@ class Seat:
 	var other: Seat
 	var sent := []
 	var wire := [] # everything that got to the other one
-	var own := ["gun_oil", "loose_round", "bad_penny"] # the revolver's items this machine could install
+	var own := ["gun_oil", "loose_round", "bad_penny", "dentists_mirror", "toe_tag"] # the revolver's items this machine could install
 	func later(_seconds: float, what: Callable) -> void:
 		what.call()
 	func _warn_if_host_unmodded() -> void: # `later` is now, here
@@ -207,7 +222,7 @@ func test_the_revolvers_items_wait_for_everyone() -> void:
 	var seats := pair([], "russian_roulette")
 	var h: Seat = seats[0]
 	h.mode._installed = h.own.duplicate()
-	seats[1].own = ["gun_oil", "bad_penny"] # one failed there
+	seats[1].own = ["gun_oil", "bad_penny", "toe_tag"] # two failed there
 	var ours := []
 	for id in h.mode.own_items():
 		var item := Item.new()
@@ -216,12 +231,64 @@ func test_the_revolvers_items_wait_for_everyone() -> void:
 		ours.append(item)
 	var dealt := func() -> Array: return ours.filter(func(i): return i.distribution_enabled).map(func(i): return i.id)
 	h.mode.on_roster()
-	eq(dealt.call(), [13, 14, 15], "alone: whatever this machine has")
+	eq(dealt.call(), [13, 14, 15, 16, 17], "alone: whatever this machine has")
 	h.update()
 	eq(seats[1].mode.INFO.id, "russian_roulette")
-	eq(dealt.call(), [13, 15], "only what both have")
+	eq(dealt.call(), [13, 15, 17], "only what both have")
 	h.change_mode("buckshot")
 	eq(dealt.call(), [], "they go with the revolver")
+	done(seats)
+
+
+## A host, a client and one more player, in Russian Roulette.
+func roulette() -> Array:
+	var seats := pair([], "russian_roulette")
+	for s in seats:
+		for i in 3:
+			var p := Player.new()
+			p.socket_number = i
+			p.user_id = i + 1
+			s.table.seated.append(p)
+	seats[0].update()
+	seats[0].table.gs.MAIN_active_sequence_dict = {"sequence_in_shotgun": ["live", "blank"]}
+	for s in seats:
+		s.wire.clear()
+	return seats
+
+
+func test_the_mirror_over_the_wire() -> void:
+	var seats := roulette()
+	var h: Seat = seats[0]
+	var c: Seat = seats[1]
+	var packet := {"packet alias": "interact with item", "item_id": 16, "socket_number": 1, "current_shell_in_chamber": "live"}
+	h.mode.stamp(packet)
+	eq([h.mode._seen, c.mode._seen], [false, true], "the client looks: their machine knows, and only theirs")
+	eq(packet.current_shell_in_chamber, "", "the game's own packet goes to everybody, so it doesn't say")
+	h.wire.clear()
+	c.mode._seen = false
+	for who in [0, 2]:
+		h.mode.stamp({"packet alias": "interact with item", "item_id": 16, "socket_number": who, "current_shell_in_chamber": "live"})
+	eq([h.wire, c.mode._seen], [[], false], "nobody else's look gets to them")
+	ok(h.mode._seen, "the host's own does")
+	done(seats)
+
+
+func test_the_toe_tag_over_the_wire() -> void:
+	var seats := roulette()
+	var h: Seat = seats[0]
+	var c: Seat = seats[1]
+	c.ask("pick", {"who": 2})
+	eq(h.mode._tag, {}, "it isn't theirs to pick")
+	for s in seats:
+		s.mode._picking = 1 # the client used one
+	c.ask("pick", {"who": 1})
+	eq([h.mode.picking(), c.mode.picking()], [1, 1], "not themselves")
+	c.ask("pick", {"who": 2})
+	for s in seats:
+		eq([s.mode._tag, s.mode.picking(), s.mode._tag_goes(1), s.mode.next_up(1, 0)], [{"by": 1, "on": 2}, -1, 2, 2], "the same on both")
+	c.mode._picking = 1 # it has to come from the host
+	c.mode.pick(1, 0)
+	eq(c.mode._tag.on, 2)
 	done(seats)
 
 

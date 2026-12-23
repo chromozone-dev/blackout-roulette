@@ -11,6 +11,8 @@ const Referee = preload("res://mod/mutations/last_call/russian_roulette/referee.
 const Rules = preload("res://mod/mutations/last_call/russian_roulette/rulebook.gd")
 
 var _pulls := 1 # how many whoever's turn it is still has to do
+var _turn := 0
+var _tag := {}  # {by, on}: who gets the gun after whom
 
 
 func title() -> String:
@@ -30,7 +32,11 @@ func make_referee(preset: String):
 
 
 func left_out(players: int) -> Array:
-	return Mode.NEEDS.without + Adapter.NEEDS.without + ([REMOTE] if players == 2 else [])
+	return Mode.NEEDS.without + Adapter.NEEDS.without + ([REMOTE] if players == 2 else []) + ([Own.TOE_TAG] if alive().size() < 3 else [])
+
+
+func begin_round() -> void:
+	_tag = {}
 
 
 func limits() -> Dictionary:
@@ -51,12 +57,14 @@ func play_load(players: int, turn: int, final: bool) -> int:
 	send({"type": "load", "lives": Cylinder.LIVES, "blanks": Cylinder.CHAMBERS - Cylinder.LIVES, "round_index": 0, "final_round": final})
 	while alive().size() > 1:
 		_pulls = 1
+		_turn = turn
 		use_items(turn)
 		var bang := false
 		while _pulls > 0 and not bang and not Cylinder.is_spent(shells):
 			_pulls -= 1
 			bang = _pull(turn)
 		turn = next(turn)
+		_tag = {}
 		if bang or Cylinder.is_spent(shells):
 			break
 	return turn
@@ -64,6 +72,11 @@ func play_load(players: int, turn: int, final: bool) -> int:
 
 func is_empty() -> bool:
 	return false # an item can't end a load here: you still have to pull
+
+
+## Whoever's tagged, whichever way it goes round.
+func next(s: int, turned := false) -> int:
+	return _tag.on if _tag.get("by", -1) == s and health[_tag.on] > 0 else super(s, turned)
 
 
 func wants(s: int, bag: Array) -> int:
@@ -75,6 +88,10 @@ func wants(s: int, bag: Array) -> int:
 		return Items.ROUND_ON_THE_HOUSE
 	if hurt and bag.has(Items.MOONSHINE) and itch():
 		return Items.MOONSHINE
+	if bag.has(Own.DENTISTS_MIRROR) and p > 0.0 and p < 1.0 and (p >= 0.3 or itch(0.5)):
+		return Own.DENTISTS_MIRROR
+	if bag.has(Own.TOE_TAG) and _tag.is_empty() and alive().size() > 2 and itch(0.6):
+		return Own.TOE_TAG
 	if bag.has(Own.GUN_OIL) and (p >= 0.5 or (p >= 0.33 and itch())):
 		return Own.GUN_OIL
 	if bag.has(INVERTER) and (p > 0.5 or (p > 0.0 and itch(0.05))):
@@ -102,7 +119,8 @@ func wants(s: int, bag: Array) -> int:
 
 
 func loot(s: int) -> Array:
-	return ([INVERTER] if referee.shells.p_live(s) > 0.5 else []) + [Items.ROUND_ON_THE_HOUSE, PHONE]
+	var p: float = referee.shells.p_live(s)
+	return ([INVERTER] if p > 0.5 else []) + ([Own.DENTISTS_MIRROR] if p >= 0.3 and p < 1.0 else []) + [Items.ROUND_ON_THE_HOUSE, PHONE]
 
 
 func used(id: int) -> void:
@@ -111,6 +129,9 @@ func used(id: int) -> void:
 		Own.GUN_OIL: shells.assign(Cylinder.spun_again(shells, rng))
 		Own.LOOSE_ROUND: Cylinder.slip_in(shells, rng)
 		Own.BAD_PENNY: _pulls = 0 if rng.randf() < 0.5 else _pulls + 1
+		Own.TOE_TAG:
+			var others := alive().filter(func(o): return o != _turn)
+			_tag = {"by": _turn, "on": others[rng.randi_range(0, others.size() - 1)]}
 
 
 ## True if it went off.
