@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* bids and calls are said out loud, in the dealer's box ([0d408ea](https://github.com/chromozone-dev/blackout-roulette/commit/0d408eadd78d405e059ef8e9e0822a42d19e34cb))
+* everyone's head turns with their camera ([239ac07](https://github.com/chromozone-dev/blackout-roulette/commit/239ac074031b983a545fdfa1ae09bc072f1f055a))
+* Last Call in Russian Roulette ([6b37a51](https://github.com/chromozone-dev/blackout-roulette/commit/6b37a513e7c6d36d0959983d066a32b2c06062fb))
+* Liar's Deck, a gamemode with five cards and a revolver each ([182a2ca](https://github.com/chromozone-dev/blackout-roulette/commit/182a2ca99ac90c6a931c1ca7d1bf3bd952dc594b))
+* Liar's Dice, a gamemode with five dice each under a cup ([b8ebf53](https://github.com/chromozone-dev/blackout-roulette/commit/b8ebf53a86072d17dba044ebd58ab55610c96036))
+* Russian Roulette has items of its own ([7056c70](https://github.com/chromozone-dev/blackout-roulette/commit/7056c7086bc57fb91f2268977bef9c41b8b98eb1))
+* Russian Roulette, a gamemode with a revolver ([23fe2b3](https://github.com/chromozone-dev/blackout-roulette/commit/23fe2b338841c9abc4b6674ede15ee2f32e0c4d1))
+* the double barrel reloads in view, and both barrels kick harder ([783ee2a](https://github.com/chromozone-dev/blackout-roulette/commit/783ee2ab3d1866a3929a80ed4bf083ee17761307))
+
+
+### Bug Fixes
+
+* Russian Roulette rounds come to an end ([798a144](https://github.com/chromozone-dev/blackout-roulette/commit/798a1447f0c59287bec1fc358d5cfa83d7b483af))
+* the game no longer crashes after someone fires both barrels ([2c7fc75](https://github.com/chromozone-dev/blackout-roulette/commit/2c7fc75964002bf08b84f49647dd2b4a224c5e23))
+* the mod's screens no longer cover the game's Esc menu ([b250298](https://github.com/chromozone-dev/blackout-roulette/commit/b250298c641fca644052265e2a2c51bc3de96ffd))
+
 ## [0.5.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 

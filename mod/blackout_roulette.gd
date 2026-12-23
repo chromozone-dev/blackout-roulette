@@ -8,7 +8,7 @@
 ## This file only starts things and ends them: what a gamemode or a mutation does is in its folder.
 extends Node
 
-const VERSION := "0.5.0" # x-release-please-version
+const VERSION := "0.6.0" # x-release-please-version
 const GAME_VERSION := "v2.2.0.6"
 
 const Catalog = preload("catalog.gd")
