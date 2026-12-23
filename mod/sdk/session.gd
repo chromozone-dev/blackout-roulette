@@ -16,6 +16,7 @@ extends Node
 
 const Roster = preload("roster.gd")
 const Heads = preload("heads.gd")
+const Hud = preload("hud.gd")
 const PACKET_CATEGORY := "BlackoutRoulette"
 
 ## How long the host holds the first round for players who haven't said they have the mod.
@@ -130,6 +131,8 @@ func change_mode(id: String) -> bool:
 func _exit_tree() -> void:
 	if not _own_customization.is_empty():
 		table.vars().active_match_customization_dictionary = _own_customization
+	if is_inside_tree():
+		_show_screens(true)
 	_let_go()
 
 
@@ -143,7 +146,14 @@ func _let_go() -> void:
 
 
 func _process(delta: float) -> void:
+	_show_screens(not table.menu_open())
 	mode.tick(delta)
+
+
+## The game's own menu (Esc) is drawn under everything of ours, so while it's open there's nothing of ours.
+func _show_screens(on: bool) -> void:
+	for screen in get_tree().get_nodes_in_group(Hud.SCREENS):
+		screen.visible = on
 
 
 func _input(event: InputEvent) -> void:

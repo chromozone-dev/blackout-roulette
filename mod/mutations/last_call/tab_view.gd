@@ -11,6 +11,7 @@ var _pinned_until := 0.0
 
 func _ready() -> void:
 	layer = Hud.LAYER
+	add_to_group(Hud.SCREENS)
 	_panel = Hud.panel(0.28, 0.24)
 	_box = _panel.get_child(0)
 	add_child(_panel)

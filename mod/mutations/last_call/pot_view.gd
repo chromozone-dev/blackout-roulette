@@ -19,6 +19,7 @@ var _color := Hud.DIM
 func _init(pot: Pot) -> void:
 	_pot = pot
 	layer = 89
+	add_to_group(Hud.SCREENS)
 	_box = Hud.panel(0.0, 1.0)
 	_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN

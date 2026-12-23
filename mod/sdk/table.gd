@@ -100,6 +100,12 @@ static func look(p, place: String, pos: Vector3, rot: Vector3, fov: float) -> vo
 	p.cam.BeginLerp(place, true)
 
 
+## Is the game's own menu up (Esc)?
+func menu_open() -> bool:
+	var i = intermediary()
+	return i != null and i.ingame_lobby_ui != null and i.ingame_lobby_ui.viewing_ui
+
+
 func round_index() -> int:
 	var gs = game_state()
 	return int(gs.MAIN_active_round_index) if gs != null else 0

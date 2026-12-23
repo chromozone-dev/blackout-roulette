@@ -8,6 +8,7 @@ signal card_shown(id: String)
 const FONT_PATH := "res://fonts/fake receipt.otf"
 const SOUND_PATH := "res://multiplayer/audio/misc audio/mp_info change beep.ogg"
 const LAYER := 90
+const SCREENS := "blackout screens" # the group of everything we draw over a match: session.gd hides it under the game's menu
 const BG := Color(0.03, 0.03, 0.03, 0.88)
 const EDGE := Color(0.55, 0.06, 0.04)
 const TITLE := Color(0.7075, 0.389, 0.376) # the edge's, lighter
@@ -32,6 +33,7 @@ var _beep: AudioStreamPlayer
 
 func _ready() -> void:
 	layer = LAYER
+	add_to_group(SCREENS)
 	_beep = AudioStreamPlayer.new()
 	if ResourceLoader.exists(SOUND_PATH):
 		_beep.stream = load(SOUND_PATH)

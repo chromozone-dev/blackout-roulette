@@ -70,10 +70,24 @@ func on_match(scene: Node) -> void:
 	clock = 0.0
 	if args.has("late-mode"): # =russian_roulette: change over once the match is up, as a client does when the host says so
 		get_tree().create_timer(0.5, true, false, true).timeout.connect(func(): mod.session.change_mode(str(args["late-mode"])))
+	if args.has("menu"): # =20: opens the game's menu (Esc) after so many seconds, and closes it again
+		_open_menu(maxf(1.0, float(args.menu)))
 	if args.has("autoplay"):
 		_add(Autoplay.new(), scene)
 	if args.has("dump"):
 		_add(Devtools.new(), scene)
+
+
+## A picture before, under and after it.
+func _open_menu(after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	await screenshot("menu_before")
+	mod.table.intermediary().ingame_lobby_ui.ToggleUI()
+	await get_tree().create_timer(2.0).timeout
+	await screenshot("menu_open")
+	mod.table.intermediary().ingame_lobby_ui.ToggleUI()
+	await get_tree().create_timer(0.5).timeout
+	await screenshot("menu_after")
 
 
 func _add(tool: Node, scene: Node) -> void:

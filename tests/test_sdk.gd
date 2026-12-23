@@ -15,6 +15,7 @@ class FakeTable:
 	var gs = null
 	func is_host() -> bool: return host
 	func in_match() -> bool: return true
+	func menu_open() -> bool: return false
 	func round_index() -> int: return round_no
 	func is_final_round() -> bool: return false
 	func visible_counts() -> Array[int]: return [1, 2]

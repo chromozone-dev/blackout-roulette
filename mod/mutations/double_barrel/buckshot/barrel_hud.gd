@@ -23,6 +23,7 @@ var _click := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	layer = 89
+	add_to_group(Hud.SCREENS)
 	_font = Hud.font()
 	_click.stream = Wav.load_file(session.path("assets/shotgun_pick.wav"))
 	_click.volume_db = -8.0
