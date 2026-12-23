@@ -1,4 +1,4 @@
-## Item showcase: our items and guns in a window, outside the game, lit and graded like the
+## Item showcase: our items, guns and dice in a window, outside the game, lit and graded like the
 ## game's camera (the same grading as tools/liquid_lab.gd), with the sloshing liquid live.
 ## Run with ./tools/showcase.ps1.
 ##
@@ -31,6 +31,7 @@ const GUNS := {
 	"gun_oil": {"script": "res://mod/modes/russian_roulette/items/gun_oil.gd", "at": Vector3(-3.9, 0, 2.6)},
 	"loose_round": {"script": "res://mod/modes/russian_roulette/items/loose_round.gd", "at": Vector3(-1.3, 0, 2.6)},
 	"bad_penny": {"script": "res://mod/modes/russian_roulette/items/bad_penny.gd", "at": Vector3(1.3, 0, 2.6)},
+	"liars_dice": {"script": "res://tools/showcase_dice.gd"},
 }
 
 ## The game renders at 960x540; the window scales that up without smoothing.

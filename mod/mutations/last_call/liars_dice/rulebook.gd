@@ -1,0 +1,95 @@
+## Last Call in Liar's Dice: the drink rules (rulebook.gd), with the numbers behind each preset.
+extends "../rulebook.gd"
+
+const Pot = preload("pot.gd")
+
+## The bluffing ones, in the order the referee tries them: one a hand.
+const ORDER := [
+	Pot.RULE, "bullseye", "bald_faced_lie", "lie_detector", "long_shot", "dead_on", "poker_face",
+	"flatline", "last_rites", "first_blood", "clean_sweep", "by_a_thread", "closing_time",
+]
+
+const INFO := {
+	Pot.RULE: {
+		"title": "THE POT", "who": "pot", "each": "raise",
+		"desc": "Whoever loses the hand drinks the pot. Opening is free.",
+	},
+	"bullseye": {
+		"title": "BULLSEYE", "who": "handout",
+		"desc": "Call Spot On, and it is: hand out drinks.",
+	},
+	"bald_faced_lie": {
+		"title": "BALD-FACED LIE", "who": "subject",
+		"desc": "Get caught bidding a number you have none of (ones count).",
+	},
+	"lie_detector": {
+		"title": "LIE DETECTOR", "who": "handout",
+		"desc": "Catch your second liar in a round: hand out drinks.",
+	},
+	"long_shot": {
+		"title": "LONG SHOT", "who": "others",
+		"desc": "Get called on a very unlikely bid, and it's true.",
+	},
+	"dead_on": {
+		"title": "DEAD ON", "who": "handout",
+		"desc": "Get called on a bid that's exactly right, not one die more: hand out drinks.",
+	},
+	"poker_face": {
+		"title": "POKER FACE", "who": "handout",
+		"desc": "Bid a number you have none of (ones count), get raised instead of called, and don't lose the hand: hand out drinks.",
+	},
+}
+
+const DIALS := [{
+	"id": "long_shot_threshold", "title": "LONG SHOT UNDER: %d%%", "default": 0.25,
+	"steps": [0.1, 0.15, 0.2, 0.25, 0.3, 0.35],
+	"help": "Long Shot needs the odds of the bid to be below this, for someone who hasn't seen any dice.",
+}]
+
+
+func ids() -> Array:
+	return ORDER
+
+
+func info(id: String) -> Dictionary:
+	return INFO[id] if INFO.has(id) else super(id)
+
+
+func dials() -> Array:
+	return DIALS
+
+
+## The default, balanced like the other gamemodes': one to one and a half drinks (12 sips each) per player
+## per round, plus a shot for dying, at four players and two charges. After changing a number here, check the
+## average with tools/balance.ps1 -Mode liars_dice.
+func standard() -> Dictionary:
+	var r := common()
+	r.erase("took_a_live") # every hand ends with one: that's what the pot is for
+	r.last_rites.enabled = true # whoever's out has minutes to sit through: they get to toast the rest
+	r.merge({
+		Pot.RULE: rule(true, Drinks.SIP, 1),
+		"bullseye": rule(true, Drinks.SIP, 4),
+		"bald_faced_lie": rule(true, Drinks.SIP, 4),
+		"lie_detector": rule(true, Drinks.SIP, 3),
+		"long_shot": rule(true, Drinks.SIP, 3),
+		"dead_on": rule(true, Drinks.SIP, 3),
+		"poker_face": rule(true, Drinks.SIP, 3),
+	})
+	return r
+
+
+func casual() -> Dictionary:
+	var r := eased(standard())
+	r.bald_faced_lie.count = 2
+	r.bullseye.count = 2
+	r.long_shot.count = 2
+	for id in ["lie_detector", "dead_on", "poker_face"]:
+		r[id].count = 1
+	return r
+
+
+func degenerate() -> Dictionary:
+	var r := pushed(standard())
+	r.bald_faced_lie = rule(true, Drinks.CHUG)
+	r.lie_detector = rule(true, Drinks.SHOT, 1)
+	return r

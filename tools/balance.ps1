@@ -3,10 +3,11 @@
 #
 #   ./tools/balance.ps1 -Preset casual
 #   ./tools/balance.ps1 -Mode russian_roulette
+#   ./tools/balance.ps1 -Mode liars_dice
 [CmdletBinding()]
 param(
     [ValidateSet('casual', 'standard', 'degenerate', 'sober')][string]$Preset = 'standard',
-    [ValidateSet('buckshot', 'russian_roulette')][string]$Mode = 'buckshot',
+    [ValidateSet('buckshot', 'russian_roulette', 'liars_dice')][string]$Mode = 'buckshot',
     [switch]$DoubleBarrel,           # Buckshot Roulette with that mutation on
     [int]$Charges = 0,               # 0: the usual ones
     [int]$Rounds = 800,

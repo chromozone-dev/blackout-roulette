@@ -11,6 +11,7 @@ const INFO := {
 const ADAPTERS := {
 	"buckshot": preload("buckshot/adapter.gd"),
 	"russian_roulette": preload("russian_roulette/adapter.gd"),
+	"liars_dice": preload("liars_dice/adapter.gd"),
 }
 const OPTIONS := preload("options.gd")
 
