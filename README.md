@@ -8,6 +8,11 @@
   Fast rounds. Works with or without the drinking. Every player needs the mod.
 - **Russian Roulette** (a gamemode of its own): a revolver, one round, six chambers. You can only
   shoot yourself. Works with or without the drinking. Every player needs the mod.
+- **Liar's Dice** (a gamemode too): five dice each under a cup. Bid, bluff, call the liar, or call it spot on.
+  Works with or without the drinking. Every player needs the mod.
+
+Whatever you play, everyone's head turns with their camera, so you can see who's looking at you (between
+players with the same zip).
 
 ## Last Call
 
@@ -44,9 +49,23 @@ More in [docs/mutations.md](docs/mutations.md).
   and pull.
 - **A click** passes it on. **A bang** costs a charge, and it's loaded and spun again.
 - **Last one alive** wins the round.
+- **Its own items:** Gun Oil (spins the cylinder again), Loose Round (another live goes in, but not
+  in your chamber) and Bad Penny (heads: the gun passes you by; tails: you pull twice).
 - **With Last Call on,** every click puts a sip in the pot. The bang drinks it.
 
 More in [docs/gamemodes.md](docs/gamemodes.md).
+
+## Liar's Dice
+
+- **You only see your own dice.** Bid on what's under all the cups together: "four fives". Ones are wild.
+- **Forgot them?** Hold **E** to peek under your cup. The others see you do it, but not your dice.
+- **Go higher, or call the liar.** Then every cup comes up, and whoever was wrong puts the revolver to their own head.
+- **Or call it spot on:** exactly that many. If you're right, everyone else has to. If not, you do.
+- **Whoever lost opens the next hand.**
+- **Five new dice each** for the next hand. Last one alive wins the round. No items.
+- **With Last Call on,** every raise puts a sip in the pot. Whoever loses the hand drinks it.
+
+All the rules: [docs/liars-dice.md](docs/liars-dice.md).
 
 ## Install (every player)
 
@@ -55,7 +74,7 @@ close the game, extract the zip (right-click, Extract All) and double-click **In
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
 Then launch the game from Steam as usual. A card names the mutations and the host's rules when a
-match starts. Everyone needs the same zip for Russian Roulette, Double Barrel and the new items; press **F1** in
+match starts. Everyone needs the same zip for Russian Roulette, Liar's Dice, Double Barrel and the new items; press **F1** in
 the lobby to see your version.
 
 ## More

@@ -11,6 +11,7 @@
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
 ./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
                                          # -Preset casual, -Charges 5, -DoubleBarrel, -Mode russian_roulette
+                                         # or liars_dice
 ./tools/pace.ps1                         # a whole bot match with each mix of mutations, side by side:
                                          # script errors, and how long the round took
 ./tools/gun-shots.ps1                    # screenshots of the double barrel in use, in .tools/gun-shots
@@ -32,8 +33,16 @@
                                          # a chosen mix of mutations
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mode=russian_roulette,mutations=none"
                                          # another gamemode
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags "mode=liars_dice,shots=dice_turn"
+                                         # Liar's Dice, with the pictures whose names start like that;
+                                         # me-liar=1: your seat calls every bid (its bot hardly ever does);
+                                         # spot-on=1: the first bid is spot on, and called
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 1 -Flags "mode=russian_roulette,me-first=1,new-items=gun_oil"
+                                         # only that item in the briefcase, your seat first, pictures of its use
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags late-mode=russian_roulette
                                          # changing over to it once the match is up, as a client does
+./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags menu=20
+                                         # opens the game's menu (Esc) after 20 seconds: pictures before, under and after it
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mutations=double_barrel,both=1"
                                          # bots fire both barrels whenever they can
 ./tools/launch.ps1 -Sandbox a -Play -Flags intro
@@ -42,7 +51,7 @@
                                          # -SoundsOnly rebuilds just the .wav files
 ./tools/liquid-lab.ps1                   # render the sloshing liquid outside the game: GIFs in
                                          # .tools/liquid_lab (shake, tip, drink, swatch)
-./tools/showcase.ps1                     # the items and the guns in a window, graded like the game;
+./tools/showcase.ps1                     # the items, guns and dice in a window, graded like the game;
                                          # -Shots saves stills to .tools/showcase and quits.
                                          # The guns use the installed game's own sounds,
                                          # read while it runs and never copied

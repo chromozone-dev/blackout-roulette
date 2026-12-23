@@ -2,7 +2,8 @@
 
 How the mod is put together, and how to add to it.
 
-- A **gamemode** is the game being played at the table. One per match. Today: Buckshot Roulette, Russian Roulette.
+- A **gamemode** is the game being played at the table. One per match. Today: Buckshot Roulette, Russian Roulette,
+  Liar's Dice.
 - A **mutation** is something the host switches on top of it. Any mix. Today: Last Call, Double Barrel.
 - An **adapter** is what one mutation does in one gamemode. A mutation has one for each gamemode it
   supports, in its own folder. Where there's no adapter, the mutation isn't offered.
@@ -17,14 +18,19 @@ mod/
     gamemode.gd  mutation.gd  adapter.gd     what you extend
     roster.gd  build.gd     who has the same build
     table.gd                the game's node layout, and the only file that knows it
+    heads.gd                everyone's head turns with their camera
     hud.gd                  cards, notes, the hint
     gun/                    for games played with the gun: gun_mode.gd (events), gun_adapter.gd,
                             shell_tracker.gd (the odds), discard.gd (getting rid of an item)
+      items/                putting new items into the game: installer.gd, new_item.gd (a model where the
+                            game has its own), act_item.gd and stage.gd (one that's used with its act)
+      revolver/             the revolver in the shotgun's place, for any gamemode: looks.gd is all you talk to
     hooks/                  the game scripts we stand in for: they report and obey, nothing more
     fx/                     sloshing liquid, loading models and .wav files, layered sounds, poses,
-                            animations of a player's own
+                            animations of a player's own, act.gd (an item's model, moves and sounds)
   modes/<gamemode>/mode.gd  its rules, with its helpers next to it
-    gun/                    how its gun looks and sounds (Russian Roulette)
+    items/                  its own items: catalog.gd, and an act for each
+    rules/ table/ ui/       Liar's Dice: the rules and odds, the cups and dice, your dice and buttons
   mutations/<mutation>/
     <mutation>.gd           what's the same in every gamemode
     <gamemode>/adapter.gd   what it does in that one, with its helpers next to it
@@ -55,10 +61,14 @@ hears the result.
 - **No `if mode == ...` or `if mutation == ...`.** What differs per gamemode goes in an adapter. A
   mutation that needs to know about another reads what it added to the event (Last Call's Both
   Barrels rule reads `event.both`), and works when it isn't there.
+- **What's secret stays with the host.** Anything sent to everyone can be read by everyone. Send a player only what they may
+  know (`session.tell(about, payload, socket)`), and check whatever they send back.
 - **The host decides, everyone applies.** Anything random or hidden: roll it on the host in
   `stamp()`, onto the packet the game is sending anyway, and act on it in `annotate()` or
   `play_item()` on every machine. For anything else use `session.send()` and the mutation's
   `receive()`.
+- **Nothing of ours over the game's menu (Esc).** Whatever draws over a match joins the group `Hud.SCREENS`, on its CanvasLayer:
+  the session hides them all while `table.menu_open()`. So don't use the layer's own `visible` for anything else.
 - **Mix in any order.** Multiply damage or set it to 0; don't assume you're first.
 - Keep rules and odds in files without game nodes, so they can be tested (`tests/`).
 
@@ -71,6 +81,24 @@ hears the result.
 4. If it has something to set: an `OPTIONS` script (`read(data)`, `write()`), and a page for F1
    (`menu_page()`, see `ui/rules_menu.gd`). Last Call has both.
 
+## Adding an item
+
+A gamemode or a mutation returns its items from `static func new_items()`: a list of specs, each with an `id`, `key`,
+`name`, `description`, limits, and the `maker` that builds it. The installer (`sdk/gun/items/installer.gd`) puts all of
+them into the game once per match, whatever is in play, on every machine. The game looks items up by their id, so there
+can't be a gap in the ids: if one doesn't load, none go in. Who deals which is up to `on_roster()`.
+
+- **A drink** is made by Last Call's `drink_item.gd`, which borrows the beer's animations: a line in `SPECS` and a model.
+- **Anything else** gets an **act**: a script that extends `sdk/fx/act.gd`, with the model, the moves (`use(result)`) and the
+  sounds. `act_item.gd` makes an item of it, and `stage.gd` plays it: in front of you with the gun, in someone's hands
+  across the table, or on the table for everyone. `./tools/showcase.ps1 -Only <key>` plays the same act without the game: add
+  it to `GUNS` in `tools/item_showcase.gd`. The game's light is different, so check it there too.
+- **What it does** goes in the gamemode's `use_item()`, which runs on every machine. If chance has a say, the host rolls in
+  `stamp()` and puts it on the packet, as Bad Penny does.
+- Odds, autoplay (`dev/autoplay.gd`), `tools/balance/` and the docs want to know about it too.
+
+`modes/russian_roulette/items/` has three to copy from.
+
 ## Adding a gamemode
 
 1. `modes/<id>/mode.gd` extends `sdk/gun/gun_mode.gd` (or `sdk/gamemode.gd`), with `INFO`. It can
@@ -78,8 +106,9 @@ hears the result.
 2. A line in `catalog.gd`: the F1 screen offers it, and the host's choice reaches everyone.
 3. An adapter in each mutation that should work with it, and an entry in its `ADAPTERS`. For Last
    Call also a referee and a rulebook, listed in `BOOKS` in `options.gd`; the tab, cards, presets and menu
-   page are shared already. If there's a gun, extend the ones in `bar/`: the drinks come along, and so do
-   the rules that are the same whatever gun it is. A file in `tools/balance/` tells you how much people drink.
+   page are shared already. If items are dealt, extend the ones in `bar/`: the drinks come along, and so do
+   the rules that are the same whatever gun it is. If not, extend Last Call's own, which have the rules about charges
+   and rounds (Liar's Dice does). A file in `tools/balance/` tells you how much people drink.
 
 Check that a round ends. `supply` in `needs()` limits how many of an item the briefcase holds each round:
 Russian Roulette needs it for everything that gives a charge back.
@@ -87,3 +116,19 @@ Russian Roulette needs it for everything that gives a charge back.
 `modes/russian_roulette/` is the example of one that changes the game: `shape_load()` decides what's
 loaded, `targets()` who may be shot, `turn_over()` whose turn is next and when to load, `enter()` and
 `leave()` put its gun in and take it out. `INFO.everyone` keeps it off unless all players have the mod.
+
+`modes/liars_dice/` is the example of one with **turns of its own**, where the gun is only what losing costs:
+
+- `deal()` returns true: the game asked for a load, and this gamemode does something else with it. The game waits until a
+  shot is fired, then asks for the next one.
+- `aims()` returns false: nobody picks a target. The host fires for the loser with the game's own packets, so the charge, the
+  death and the winner are the game's business. If several have to pay, each load the game asks for is the next one's.
+- `session.ask()` takes a move to the host, which gets it in `asked()`. `session.tell()` takes what came of it to everyone or to one
+  player, in `receive()`.
+- Its events (`on_hand()`, `on_bid()`, `on_call()`, `on_left()`) are in its own `adapter.gd`, which extends `gun_adapter.gd`.
+- `bot_turn()` and `play_bot()` let bots play it. In a test match your own seat's bot clicks the real buttons.
+- `Table.look()` moves a player's camera, `Table.seat_of()` is the space they sit in.
+- `session.heads` turns heads with cameras by itself, in every gamemode. `heads.nod` bends yours on top of that (over a cup, say), and
+  `heads.put()` turns a bot's. It doesn't use `session.send()`: the game reads one packet per frame from its own channel, so this has
+  one to itself (Steam P2P channel 7, unreliable), and only between players with the same build (`session.same_mod()`). Everyone tells the host,
+  who tells everyone. For show only: packets get lost, so never let a rule depend on it.

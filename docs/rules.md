@@ -1,7 +1,7 @@
 # Rules
 
 What [Last Call](mutations.md) calls. Each [gamemode](gamemodes.md) has its own rules:
-[Buckshot Roulette](#buckshot-roulette), [Russian Roulette](#russian-roulette). Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
+[Buckshot Roulette](#buckshot-roulette), [Russian Roulette](#russian-roulette), [Liar's Dice](#liars-dice). Who drinks is fixed per rule. Presets change whether a rule is on and how hard it hits.
 "Others" means everyone else at the table, including players who are already out.
 
 ## Buckshot Roulette
@@ -60,6 +60,31 @@ Courage saves you from still empties the pot.
 The briefcase holds one Moonshine, one Liquid Courage and one Round on the House **per round**, and no
 cigarettes. A load only ever costs one charge, so with more ways to get one back a round wouldn't end.
 
+## Liar's Dice
+
+About bluffing, believing it and being right. A call only comes once all the dice are on the table, so it never gives anything away.
+
+| Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
+|---|---|---|---|---|---|---|
+| `the_pot` | The Pot | Every raise puts a sip in the pot (opening is free), and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it each. If a hand is called off, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a raise | 1 sip a raise | 2 sips a raise |
+| `bald_faced_lie` | Bald-Faced Lie | Get caught bidding a number you have **none** of. A one under your cup counts as having some | You | 2 sips | 4 sips | chug |
+| `lie_detector` | Lie Detector | Catch your second liar in a round (then count again) | You hand out | 1 sip | 3 sips | shot |
+| `long_shot` | Long Shot | Get called on a bid that was **unlikely** (below `long_shot_threshold`, 25%, for someone who hasn't seen any dice), and it's true | Others | 2 sips | 3 sips | 4 sips |
+| `dead_on` | Dead On | Get called on a bid that's exactly right, not one die more | You hand out | 1 sip | 3 sips | 4 sips |
+| `bullseye` | Bullseye | Call it spot on, and it is | You hand out | 2 sips | 4 sips | 5 sips |
+| `poker_face` | Poker Face | Bid a number you have none of, get raised instead of called, and don't lose the hand. If several did, the last one | You hand out | 1 sip | 3 sips | 4 sips |
+| `last_rites` | Last Rites | Someone loses their last charge. On here: whoever's out has a while to watch, and gets to toast the rest | Others | 1 sip | 1 sip | 2 sips |
+
+`flatline`, `first_blood`, `clean_sweep`, `by_a_thread` and `closing_time` are the same as in Buckshot Roulette.
+
+After The Pot there's at most one call about the bluffing in a hand (after "spot on" only Bullseye or Poker Face can be it): the first that fits, in the order above. A second liar who
+turns out to be a Bald-Faced Lie isn't lost to Lie Detector: it comes with the next one you catch.
+
+**How unlikely is it?** With 20 dice on the table, nine of a number is a 19% bid and eight is 34%. With 15 dice, seven is 20%; with
+10, five is 21%. For ones it's five of 20 (23%), four of 15 (23%) and three of 10 (22%).
+
+There are no items at this table, so no new drinks either.
+
 ## How much is that?
 
 A drink is 12 sips. With four players, 3 charges each and the new items on, **Casual** averages a
@@ -75,15 +100,19 @@ the drink for dying:
 | 2 players, 3 charges | 5 | 8 | 24 |
 | 4 players, Double Barrel, 2 charges | 6 | 10 | 26 |
 | 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
-| 4 players, Russian Roulette, 2 charges | 12 | 17 | 40 |
-| 4 players, Russian Roulette, 3 charges | 16 | 23 | 53 |
+| 4 players, Russian Roulette, 2 charges | 10 | 16 | 35 |
+| 4 players, Russian Roulette, 3 charges | 14 | 20 | 45 |
+| 4 players, Liar's Dice, 2 charges | 11 | 13 | 26 |
+| 4 players, Liar's Dice, 3 charges | 16 | 20 | 38 |
+| 3 players, Liar's Dice, 3 charges | 11 | 14 | 27 |
+| 2 players, Liar's Dice, 4 charges | 8 | 11 | 21 |
 
 These are averages from simulated rounds (`tools/balance.ps1`), counting a shot or a chug as 12
 sips. A single round can easily be half or double that.
 
 ## New items
 
-Only when every player has the same mod version (see [settings.md](settings.md)).
+Only when every player has the same mod version (see [settings.md](settings.md)), and not in Liar's Dice.
 
 - **Moonshine**: 50% to regain 2 charges, otherwise lose 1. It can't take your last charge.
 - **Liquid Courage**: the next live round you fire at yourself this round costs no charge (you
@@ -110,7 +139,8 @@ The referee tracks what each player knows about the shell in the chamber:
   Inverting alone tells you nothing.
 - **Double Barrel**: the odds are per barrel. Checking one tells you both.
 - **Russian Roulette**: there's one live, so hearing about any chamber tells you something about yours.
-  Told the fourth is live, you know you're safe until then.
+  Told the fourth is live, you know you're safe until then. Gun Oil makes everyone forget all of it. A Loose Round
+  adds a live to the odds from the next chamber on, and an empty one you'd heard about may not be empty anymore.
 - **Counting**: when only one kind of shell is left, the odds are 0% or 100%. That's not
   "checking", but it also can't make a Brave Blank (a 100% live is never a blank).
 
@@ -119,6 +149,6 @@ every shell that has come out (shot or ejected by beer).
 
 ## Not tracked by the mod
 
-- Handouts (Untouchable, Kill Shot, By a Thread, Short Straw): the player names who drinks out loud. They
+- Handouts (Untouchable, Kill Shot, By a Thread, Short Straw, Lie Detector, Dead On, Bullseye, Poker Face): the player names who drinks out loud. They
   aren't on the tab.
 - Anything said on voice. Bring your own house rules on top.

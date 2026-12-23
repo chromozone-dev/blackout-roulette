@@ -1,7 +1,7 @@
 # Blackout Roulette: notes for agents
 
-Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette) and "mutations" switched on
-on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
+Buckshot Roulette multiplayer mod: gamemodes the host picks (Buckshot, Russian Roulette, Liar's Dice) and "mutations" switched on
+on top: Last Call (the drinking game, in all of them) and Double Barrel (Buckshot only). Read README.md, docs/development.md and docs/sdk.md (the architecture) first.
 
 - **Target:** game v2.2.0.6 (`GlobalVariables.currentVersion_nr` + hotfix), Godot **4.1.1**.
   Scripts must parse on 4.1.1: no `type_string`, no 4.2+ APIs. `tools/test.ps1` runs on 4.1.1.
@@ -18,9 +18,14 @@ on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only)
   adapter, and mutations learn about each other only through what `annotate()` adds to events. `sdk/` and `ui/` name no mode or
   mutation (`tests/test_sdk.gd` checks). Hooks stay a few lines: report to the gamemode, apply its answer.
 - **Authority:** only the host decides (`session.is_host()`); clients show what it sends (packet category `BlackoutRoulette`:
-  `ack` client to host; `state` and `mutation` host to all; `sdk/session.gd`). A build is the version plus a hash of the mod's
-  files (`sdk/build.gd`), so any two different builds keep off what everyone needs, even with the same VERSION. Bot mode is
+  `ack` client to host; `state` and `mutation` host to all; `gamemode` host to all or one, `ask` player to host; `sdk/session.gd`). A build is the version plus a hash of the mod's
+  files (`sdk/build.gd`), so any two different builds keep off what everyone needs, even with the same VERSION. `state` carries the host's build. Bot mode is
   host + no network, so packets are covered only by `tests/test_network.gd`: extend it when they change.
+- **Heads** (`sdk/heads.gd`): everyone's mask turns with their camera, in every gamemode. Not through the packets above: the game reads
+  one a frame from channel 0, so looks have Steam channel 7 (unreliable, host relays, same build only: `session.same_mod()`). Bots:
+  `autoplay.gd` calls `heads.put()`. Tests give it a `wire` of their own (`tests/test_heads.gd`); real Steam only in an online match.
+- **Screens over a match** (CanvasLayers) join the group `Hud.SCREENS`: `session.gd` sets their `visible` every frame, off under the game's
+  Esc menu, so use a node inside for your own hiding. `-Flags menu=20` takes pictures of it.
 - **Mutations:** ask `session.has(id)`; each must work without the others: Last Call off means no referee, tab or new items.
   Settled in `session.before_round()`, before the game rolls the first round's charges; never read `settings.mutations` in a
   match (someone may lack the mod). New one: docs/sdk.md, docs/mutations.md.
@@ -33,29 +38,47 @@ on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only)
   from a method track. `-Flags record` writes `record.wav` (lags the log by seconds). First person saws off a separate prop (`FP_FALLEN_TIPS`).
 - **Russian Roulette** (`modes/russian_roulette/`): `cylinder.gd` (rules, pure) is the game's own shell list: six chambers, "blank" is an
   empty one, so items and packets work unchanged. `mode.gd` changes the target (always yourself), whose turn is next and when to load.
-  `gun/looks.gd` takes the shotgun off every render layer (the game still shows and hides it) and hangs revolvers from it: `held.gd` per
-  player, `table_gun.gd` for the load. Test: `-Flags "mode=russian_roulette,mutations=none"`; add `gun` for pictures, but that deals
-  only shotgun tools, so no items turn up. While lying there the shotgun's own space has -X up, and it turns to face each player.
+  Its gun is `sdk/gun/revolver/`. Test: `-Flags "mode=russian_roulette,mutations=none"`; put `gun,` in front for pictures (a bare word after `mutations=` counts as one), but that deals
+  only shotgun tools, so no items turn up.
+- **Its items** (`modes/russian_roulette/items/`, ids 13 to 15: Gun Oil, Loose Round, Bad Penny): each is an act (`sdk/fx/act.gd`: model, moves,
+  sounds), played the same by the preview app and by `sdk/gun/items/stage.gd` in the game, which borrows the revolver (`looks.lend()`), brings its
+  own light in first person (the game has none there: `OURS` is a render layer) and its own camera places. The host's flip for the penny travels
+  as `PENNY_KEY` on "interact with item". `cylinder.gd` and `odds.gd` must agree on what an item does. In an act don't tween
+  "transform" (4.1 gets the scale wrong), and `gun.turn` ends differently on every machine: never read what's on top from it.
+- **Liar's Dice** (`modes/liars_dice/`): to the game a hand is a load of one live. `mode.gd`'s `deal()` plays the hand instead of showing shells, then the host
+  sends the game's own "pickup shotgun" and "shoot user" for the loser: charges, dying and winning stay the game's, and its next "load" is the next hand,
+  or the next one to pay: a right Spot On makes everyone else lose (`_payer`, `_payers`, and `_unpaid` on every machine). The loser opens (`round.gd`).
+  The gun is the revolver: the shotgun sweeps 7 units around the middle, sawed off too, and the cups start at 3.3 (unit-tested, like `PEEK_ANGLE`: every die shows).
+  `rules/` is pure: `round.gd` is the host's and has all the dice, `seen.gd` is what one player knows. **Never send anyone else's dice before the call.**
+  `table/cups.gd` (cups, cameras, a queue of moves; seat space, player at +X, ring at 0.49), `hands.gd` (the others' hands on their cups: the
+  game has a hand per pose, side by side; `LIES` is fitted to the pose and the cup, so refit if either changes), `cup.gd`, `die.gd`;
+  `ui/screen.gd` (your dice, dark unless you hold E to peek; the bid, the buttons). `MAIN_shotgun_loading_in_progress` stays true during a hand, or the game passes the gun on when someone
+  leaves. No items. `docs/liars-dice.md` has the rules and what's undecided; `tools/liars_dice_sim.gd` its numbers; `tests/test_dice_match.gd` plays it
+  on two machines. Pictures: `-Flags "mode=liars_dice,shots=dice_"` with `-Screenshots 3`; your seat's bot clicks the real buttons and logs `FAILED: clicking` if that did nothing. `me-liar=1`: your seat calls every bid.
+  `spot-on=1`: every hand is a right Spot On.
+  A host's own move goes through in the same frame, a client's doesn't: Godot 4.1 loses a box's size if it's hidden together with something in it (`screen.gd`'s `_fit()`).
+- **Revolver** (`sdk/gun/revolver/`, for Russian Roulette and Liar's Dice): `looks.gd` takes the shotgun off every render layer (the game still shows and
+  hides it; `layers_of()` has the ones it had) and hangs revolvers from it: `held.gd` per player, `table_gun.gd` for the one on the table and its load.
+  While lying there the shotgun's own space has -X up, and it turns to face each player.
   Plate top is world Y 0.49: for the load the gun is held `NEARER` the camera and smaller, which looks the same but clears the table and
   the tray's box. The clamps are hidden, the pointer's collider is resized (`table_gun.gd`). The game's hand is shaped for the thin fore-end, so other players'
-  guns get a `slimmed` grip and their index finger is moved `on_trigger` (`held.gd`).
-- **Revolver** (`modes/russian_roulette/gun/`): `revolver.gd` (parts, moves), `revolver_sounds.gd`. Muzzle -Z, up +Y; each part's origin is its pivot. Its texture is
+  guns get a `slimmed` grip and their index finger is moved `on_trigger` (`held.gd`). `revolver.gd` (parts, moves), `revolver_sounds.gd`. Muzzle -Z, up +Y; each part's origin is its pivot. Its texture is
   baked in Blender (`assets/src/revolver_model.py`). Both guns share `sdk/fx/model.gd` and `sdk/fx/sound_layers.gd`, which layers the
   game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
   Guns in the showcase extend `tools/showcase_exhibit.gd`.
 - **Last Call in a gamemode:** `<mode>/{adapter,referee,rulebook}.gd` extend the ones in `bar/` (what's the same at any gun table: our
-  drinks, item rules, last charges, winning a round), which extend Last Call's own. Presets are built from `common()`, `eased()` and
-  `pushed()` in `bar_rulebook.gd`. In Russian Roulette a load costs one charge, so anything that gives one back must be rare or a
+  drinks, item rules), which extend Last Call's own (last charges, winning a round); without items extend those directly, as Liar's Dice does.
+  Presets are built from `common()`, `eased()` and `pushed()` in `rulebook.gd` and `bar_rulebook.gd`. In Russian Roulette a load costs one charge, so anything that gives one back must be rare or a
   round never ends: `supply` in `needs()` is how many of an item the briefcase holds per round (host: `gun_mode.is_out_of()`).
-  `modes/russian_roulette/odds.gd` is its tracker. Every screen works out the pot itself (`pot.gd`), from the same events as the referee.
+  `modes/russian_roulette/odds.gd` is its tracker. Every screen works out the pot itself (`last_call/pot.gd`, shared, and one per mode), from the same events as the referee.
   A client starts in the first gamemode and changes over when the host says so (`-Flags late-mode=russian_roulette` does that in a
   bot match), so what a mutation puts into the game must go in once per match (`ItemInstaller.of(session)`).
 - **The game's turn clock never runs** (`GlobalVariables.timeouts_enabled` is false and nothing sets it): no rules about running out of time.
 - **Items** (`mutations/last_call/bar/`): catalog in `items.gd` (ids: Moonshine 7, reusing the unused medicine slot;
   Liquid Courage 11; Round on the House 12). `drink_item.gd` builds any drinkable item
-  from the beer (`SPECS`: model, liquid colours); new ids need `Items.SLOTS` raised, which the
-  game-state hook uses to widen `global_item_count_on_table_by_id` (the game's only fixed
-  11-entry per-id array); the installer appends the item resource and resizes the player arrays.
+  from the beer (`SPECS`: model, liquid colours). Putting items into the game is shared (`sdk/gun/items/`): `new_items()` of every
+  gamemode and mutation, one installer. The game-state hook widens `global_item_count_on_table_by_id` (the game's only fixed
+  11-entry per-id array) by `item_slots()`; the installer appends the item resources and resizes the player arrays. No gaps in the ids.
   Use animations are runtime copies of the beer's ("use item id N first/third person");
   first-person props are lit only by `light_mask backlight_beer`, so keep it on while visible.
   The host stamps hidden outcomes on the game's own packets in the packet-manager hook
@@ -81,7 +104,7 @@ on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only)
   and presses X).
 - **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
   averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1 (Russian Roulette: at its 2 charges). After changing what a rule costs
-  or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`) and update the table in docs/rules.md. A new gamemode needs a
+  or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`, `-Mode liars_dice`) and update the table in docs/rules.md. A new gamemode needs a
   table in `tools/balance/`: it also shows how long a round is with players who use items well, which bots don't.
 - **Rules menu (F1):** `ui/rules_menu.gd` on `ui/terminal.gd` (the look), with Last Call's page in
   `last_call/rules_page.gd`. In the lobby it edits `settings` (saved as
@@ -112,7 +135,8 @@ on top: Last Call (the drinking game, in both) and Double Barrel (Buckshot only)
   `./tools/launch.ps1 -Sandbox test -Bots -Autoplay -Rounds 1 -Speed 4 -Quit -Wait` (whole match, ~2 min,
   prints the mod log and any script errors). Add `-Screenshots 8` to see the HUD
   (`.tools/sandbox/test/appdata/Godot/app_userdata/Buckshot Roulette/screenshots`). The game renders at 960x540.
-  `-NewItems` fills the briefcase with our items only and screenshots each drink (and table loads).
+  `-NewItems` fills the briefcase with our items only and screenshots each use (and table loads). `-Flags "me-first=1,new-items=bad_penny"`: only
+  that one, and your seat starts. `-Speed` over 1 throws the pictures' timing off.
   Bot timing isn't deterministic even with `-Seed`.
 - Rules, odds and protocol (referee, rulebook, trackers, barrels, courage, moonshine, discard, roster) stay free of game nodes so
   they remain unit-testable.
