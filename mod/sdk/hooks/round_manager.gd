@@ -30,6 +30,20 @@ func UserEndTurn_Packet(from_socket : int = 0, passing_next_turn : bool = false,
 	super(from_socket, passing_next_turn, shotgun_empty, user_has_won_game_at_socket)
 
 
+## Who has the gun next, wherever the game wonders.
+func GetNextTurn_Socket(current_turn_socket : int, direction_string : String = "CW"):
+	var usual = super(current_turn_socket, direction_string)
+	var gun = Bridge.gun(self)
+	return gun.next_up(current_turn_socket, usual) if gun != null else usual
+
+
+func PassTurn(to_socket : int):
+	var gun = Bridge.gun(self)
+	if gun != null:
+		gun.turn_started(to_socket)
+	await super(to_socket)
+
+
 func LoadShotgun():
 	var gun = Bridge.gun(self)
 	if gun != null:

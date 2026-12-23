@@ -46,6 +46,15 @@ func DropShotgun():
 	await super()
 
 
+## A click on another player. If you're picking one for an item, that's all it is.
+func Shoot(hoverpan_intbranch : MP_InteractionBranch, overriding_intbranch_with_socket : int = 5):
+	var gun = Bridge.gun(self)
+	if gun != null and is_instance_valid(gun.picker) and gun.picker.props == properties:
+		gun.picker.choose(int(hoverpan_intbranch.properties.socket_number) if hoverpan_intbranch != null else overriding_intbranch_with_socket)
+		return
+	super(hoverpan_intbranch, overriding_intbranch_with_socket)
+
+
 ## Every player instance gets every "shoot user" packet; remember what the host put on it.
 func ReceivePacket_Shoot(packet_dictionary : Dictionary = {}):
 	_shot_packet = packet_dictionary

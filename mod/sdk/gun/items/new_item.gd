@@ -11,6 +11,8 @@ extends RefCounted
 const Wav = preload("../../fx/wav.gd")
 
 const BEER := 5
+const CIGARETTES := 4                                 # what's held in the hands for smaller things
+const PINCH := "hand parent_R_grabbing generic_pinch" # the game's, for a single cigarette
 const FP_ANIM := "use item id %d first person"
 const TP_ANIM := "use item id %d third person"
 
@@ -58,6 +60,16 @@ func _dress(_body: MeshInstance3D, _root: Node3D) -> void:
 ## The entry's sounds. They're the beer's until this changes them. `others`: the game's item list.
 func _set_sounds(_entry, _others: Array) -> void:
 	pass
+
+
+## The hand others take it with, "L" or "R".
+func _side() -> String:
+	return "L"
+
+
+## Does it have to know more before it's done? Then the game leaves it at that, and it calls EndItemInteraction itself.
+func _asks() -> bool:
+	return false
 
 
 ## Props and animations on one player instance. `fp_player`/`tp_player` are its item animators.
@@ -126,8 +138,8 @@ func _table_scene(beer_scene: PackedScene) -> PackedScene:
 	var branch = root.get_child(1)
 	branch.item_id = id
 	branch.itemName = key
-	branch.which_hand_to_grab_with = "L"
-	branch.has_secondary_interaction = false
+	branch.which_hand_to_grab_with = _side()
+	branch.has_secondary_interaction = _asks()
 	_dress(root.get_child(3), root)
 	var packed := PackedScene.new()
 	var err := packed.pack(root)
@@ -160,6 +172,23 @@ func _put_in_hands(p, mesh: Mesh) -> Dictionary:
 		prop.visibility_changed.connect(_hide_beer.bind(prop, meshes[BEER]))
 		out[side] = prop
 	return out
+
+
+## The same, in the hands for smaller things, at `places` ({side: Transform3D, in the hand's own space}). `pinched`: between
+## finger and thumb, in the right hand.
+func _put_between_fingers(p, mesh: Mesh, places: Dictionary, pinched: bool) -> void:
+	for side in places:
+		var hands: Array = p.get("user_item_array_hand_" + side)
+		var meshes: Array = p.get("user_item_array_mesh_" + side)
+		var hand: Node3D = hands[CIGARETTES]
+		var pinch: Node3D = hand.get_parent().get_node_or_null(PINCH) if pinched and side == "R" else null
+		var prop := _clone(meshes[CIGARETTES], "mesh_" + key, mesh)
+		if pinch != null and prop.get_parent() != pinch:
+			prop.get_parent().remove_child(prop)
+			pinch.add_child(prop)
+		prop.transform = places[side]
+		hands[id] = pinch if pinch != null else hand
+		meshes[id] = prop
 
 
 static func _hide_beer(prop: Node3D, beer: Node3D) -> void:

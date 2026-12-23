@@ -34,6 +34,7 @@ var _hand: Node3D
 var _hand_home := Transform3D.IDENTITY
 var _to_hand := Transform3D.IDENTITY
 var _grip := 0.0 # how much the hand follows it
+var _carried := true # false: it's let go
 
 
 static func length_of(act) -> float:
@@ -44,13 +45,7 @@ static func length_of(act) -> float:
 ## null; or null if there's none to lend.
 static func play(session, interaction: Node, item, result: Dictionary, lend: Callable) -> void:
 	var s := new()
-	s.name = "stage"
-	s._interaction = interaction
-	s._props = interaction.properties
-	s._item = item
-	s._act = item.act
-	s._act.bus = interaction.properties.shotgun.speaker_live.bus
-	session.add_child(s)
+	s._set_up(session, interaction, item)
 	await s._until_playing()
 	session.dev.act_snapshots(item.act, s._props)
 	if s._act.stage() == s._act.TABLE:
@@ -60,11 +55,22 @@ static func play(session, interaction: Node, item, result: Dictionary, lend: Cal
 	s.queue_free()
 
 
+func _set_up(session, interaction: Node, item) -> void:
+	name = "stage"
+	_interaction = interaction
+	_props = interaction.properties
+	_item = item
+	_act = item.act
+	_act.bus = _props.shotgun.speaker_live.bus
+	session.add_child(self)
+
+
 # --- In somebody's hands ---------------------------------------------------------------------------------------
 
 func _in_hands(result: Dictionary, lend: Callable) -> void:
 	var mine: bool = _props.is_active
 	var before: String = _props.cam.activeSocket
+	_act.theirs = not mine
 	if mine:
 		var away := HEIGHT / 2.0 / tan(deg_to_rad(HANDS_FOV) / 2.0)
 		_act.global_transform = _props.cam.cam.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, 0, -away))
@@ -104,8 +110,8 @@ func _paint(layers: int) -> void:
 
 
 ## Our own lights, for the act and the gun with it. Returns the gun's meshes and their layers before.
-func _light(gun) -> Dictionary:
-	for light in CloseLight.shine_on(_act):
+func _light(gun, energy := 1.0) -> Dictionary:
+	for light in CloseLight.shine_on(_act, energy):
 		tree_exiting.connect(light.queue_free)
 	var was := {}
 	for m in gun.find_children("*", "VisualInstance3D", true, false) if gun != null else []:
@@ -119,8 +125,9 @@ func _light(gun) -> Dictionary:
 
 
 func _take_hand() -> void:
-	_held = _props.user_item_array_mesh_L[_item.id]
-	_hand = _props.hands.hand_parent_L
+	var right: bool = _act.pinched()
+	_held = _props.user_item_array_mesh_R[_item.id] if right else _props.user_item_array_mesh_L[_item.id]
+	_hand = _props.hands.hand_parent_R if right else _props.hands.hand_parent_L
 	_hand_home = _hand.transform
 	_to_hand = (_hand.global_transform.affine_inverse() * _held.global_transform).affine_inverse()
 
@@ -128,15 +135,16 @@ func _take_hand() -> void:
 func _give_hand_back() -> void:
 	_hand.transform = _hand_home
 	_props.hands.ResetItemHands()
+	_props.user_item_array_hand_R[_item.id].hide() # the game forgets this one
 
 
 ## The hand carries what the act moves, for as long as there's something to see.
 func _process(delta: float) -> void:
-	if _held == null:
+	if not is_instance_valid(_held): # nor if they've left the match
 		return
-	var there: bool = _act.prop.visible
+	var there: bool = _act.prop.visible and _carried
 	_grip = move_toward(_grip, 1.0 if there else 0.0, delta / 0.2)
-	if there:
+	if _act.prop.visible:
 		_held.hide() # the act shows its own
 	var home: Transform3D = _hand.get_parent().global_transform * _hand_home
 	var at: Transform3D = _act.prop.global_transform * _to_hand

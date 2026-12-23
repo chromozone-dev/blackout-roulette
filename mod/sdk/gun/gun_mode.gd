@@ -13,6 +13,7 @@ var discard := Discard.new() # host: the one being answered
 var loads := 0
 ## Game seconds, loads, shots and items since the round began (for the log).
 var pace := {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
+var picker = null # sdk/gun/items/picker.gd, while you're the one picking
 var _round := -1
 var _handed := {} # host: item id -> how many players took from the briefcase this round
 
@@ -75,6 +76,34 @@ func targets(_shooter: int, alive: Array) -> Array:
 ## `empty`: time for a new load. Returns both as they should be.
 func turn_over(_from: int, passing: bool, empty: bool) -> Dictionary:
 	return {"passing": passing, "empty": empty}
+
+
+## Who has the gun after `from`; `usual`: who the game says.
+func next_up(_from: int, usual: int) -> int:
+	return usual
+
+
+## The gun goes to `socket` now. The same player again, sometimes.
+func turn_started(_socket: int) -> void:
+	pass
+
+
+## Some items ask who they're for (`picks` in sdk/gun/items/act_item.gd). Who has to answer now, or -1.
+func picking() -> int:
+	return -1
+
+
+## Host: their answer.
+func pick(_socket: int, _who: int) -> void:
+	pass
+
+
+## Theirs comes from sdk/gun/items/picker.gd. Extend it if you ask the host for more.
+func asked(socket: int, about: String, payload: Dictionary) -> void:
+	if about == "pick" and payload.get("who") is int:
+		pick(socket, payload.who)
+	else:
+		super(socket, about, payload)
 
 
 ## The odds, as players can work them out, for a mutation that needs them.

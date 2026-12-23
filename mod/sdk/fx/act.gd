@@ -20,6 +20,7 @@ const TABLE := "table"
 var gun                    # the gun on this stage, or null. It follows `hold`: never move it yourself.
 var hold := Node3D.new()   # where the gun is held; it starts at the origin, not turned: muzzle to -X
 var prop := Node3D.new()   # what's being used, around its own middle. Hidden while nothing happens.
+var theirs := false        # HANDS: somebody else is using it and you're watching. Everyone should see what it is, from all sides.
 var parts := {}            # object name in the model -> [mesh, where it stands in it]
 var bus := &"Master"
 var volume_db := 0.0
@@ -61,6 +62,32 @@ func standing() -> Node3D:
 	for name in parts:
 		add(root, name)
 	return root
+
+
+## What others see in your hand on the way to being used, around the same middle as `prop`. Null: the whole of
+## standing(), in the hand that holds a can. Else it's the hand for smaller things, and grip() says where in it.
+func held() -> Node3D:
+	return null
+
+
+## Where `prop` is in that hand, "L" or "R", in the hand's own space (new_item.gd): -X is where the fingers point, +Y up.
+func grip(_side: String) -> Transform3D:
+	return Transform3D.IDENTITY
+
+
+## Held between finger and thumb. Only the right hand can; the left one, which may take it out of the briefcase, can't.
+func pinched() -> bool:
+	return false
+
+
+## How high the hand that takes it is over the floor: the plate's at 0.49, and a can's held at this.
+func reach() -> float:
+	return 1.503
+
+
+## Is the gun on the stage with it?
+func with_gun() -> bool:
+	return stage() == HANDS
 
 
 ## Plays it. `result` is what the host decided, for the items that can go more than one way.
