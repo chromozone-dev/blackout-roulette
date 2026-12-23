@@ -15,6 +15,7 @@
 extends Node
 
 const Roster = preload("roster.gd")
+const Heads = preload("heads.gd")
 const PACKET_CATEGORY := "BlackoutRoulette"
 
 ## How long the host holds the first round for players who haven't said they have the mod.
@@ -30,6 +31,7 @@ var rng: RandomNumberGenerator
 var args: Dictionary
 var base_dir := ""
 
+var heads := Heads.new() # where everyone's looking
 var mode             # sdk/gamemode.gd
 var mutations: Array = [] # sdk/mutation.gd: every one that supports the mode, in catalog order
 
@@ -46,6 +48,7 @@ var _missing: Array = [] # host: steam ids without the same mod
 var _acks := {}       # host: steam id -> {build, reports: {mutation id: report()}}
 var _acked := false   # client: the host has our ack
 var _heard := false   # client: the host runs the mod
+var _host_build := "" # client: which one
 var _own_customization := {} # host: the match customization before tune()
 
 
@@ -62,6 +65,8 @@ func setup(the_mod, mode_id: String, modes: Dictionary, mutation_scripts: Dictio
 	base_dir = mod.base_dir
 	_modes = modes
 	_mutation_scripts = mutation_scripts
+	heads.session = self
+	add_child(heads)
 	_make(mode_id)
 
 
@@ -203,6 +208,13 @@ func decide(roster_mode: String) -> Dictionary:
 	for id in _acks:
 		builds[id] = _acks[id].build
 	return Roster.decide(roster_mode, mod.build, int(table.steam().HOST_ID), members, builds, bool(table.vars().mp_debugging))
+
+
+## The other players with exactly this mod, by Steam id. All a client knows about is the host.
+func same_mod() -> Array:
+	if is_host():
+		return _acks.keys().filter(func(id): return _acks[id].build == mod.build)
+	return [int(table.steam().HOST_ID)] if _host_build == mod.build else []
 
 
 ## Which seat that's from, or -1.
@@ -386,6 +398,7 @@ func _on_ack(dict: Dictionary, sender: int) -> void:
 
 func _on_state(dict: Dictionary) -> void:
 	_heard = true
+	_host_build = str(dict.get("build", ""))
 	var acked: Array = dict.get("acked", []) if dict.get("acked", []) is Array else []
 	_acked = int(table.steam().STEAM_ID) in acked.map(func(i): return int(i))
 	var ids: Array = dict.get("mutations", []) if dict.get("mutations", []) is Array else []
@@ -409,7 +422,7 @@ func _send_state() -> void:
 	for m in playing():
 		shared[m.id] = m.share()
 	_broadcast("state", {
-		"version": mod.VERSION, "mode": mode.INFO.id, "acked": _acks.keys().filter(func(id): return _acks[id].mode == mode.INFO.id), "mutations": playing_ids(), "shared": shared, "open": open,
+		"version": mod.VERSION, "build": mod.build, "mode": mode.INFO.id, "acked": _acks.keys().filter(func(id): return _acks[id].mode == mode.INFO.id), "mutations": playing_ids(), "shared": shared, "open": open,
 	})
 
 

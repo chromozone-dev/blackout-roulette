@@ -10,6 +10,7 @@ const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]
 const Items = preload("../mutations/last_call/bar/items.gd")
 const Barrels = preload("../mutations/double_barrel/buckshot/barrels.gd")
+const Heads = preload("../sdk/heads.gd")
 
 var mod # blackout_roulette.gd
 var table # table.gd
@@ -17,6 +18,7 @@ var rng := RandomNumberGenerator.new()
 
 var _grabbing := {}
 var _acting := false
+var _next_look := {} # seat -> when (msec)
 
 
 func _ready() -> void:
@@ -43,6 +45,7 @@ func _record() -> void:
 func _process(_delta: float) -> void:
 	if not table.in_match():
 		return
+	_look_around()
 	if (mod.args.has("pour") or mod.args.has("gun") or mod.args.has("me-first")) and mod.session.mode.loads == 0 and table.game_state() != null:
 		table.game_state().MAIN_active_first_socket_to_die = table.local_socket() # testing: you go first
 	if not mod.args.has("play") and Time.get_ticks_msec() - mod.dev.last_activity_msec > STALL_SECONDS * 1000.0:
@@ -66,6 +69,23 @@ func _process(_delta: float) -> void:
 	var tp = table.props(table.current_turn_socket())
 	if tp != null and not _yours(tp) and tp.has_turn and not tp.is_grabbing_items and not tp.is_interacting_with_item:
 		_take_turn(tp)
+
+
+## Like people do: at whoever's turn it is, at each other, at the table.
+func _look_around() -> void:
+	var now := Time.get_ticks_msec()
+	var turn: int = mod.session.mode.bot_turn()
+	if turn < 0:
+		turn = table.current_turn_socket()
+	var everyone: Array = table.all_props()
+	for p in everyone:
+		var s := int(p.socket_number)
+		if p.is_active or now < _next_look.get(s, 0) or (s == turn and _acting):
+			continue
+		_next_look[s] = now + randi_range(900, 3200)
+		var at = table.props(turn) if randf() < 0.55 else everyone.pick_random()
+		var there := Vector3(randf_range(2.0, 7.0), Heads.TABLE_TOP, randf_range(-3.0, 3.0)) if at == null or at == p else Heads.head_of(at, p)
+		mod.session.heads.put(s, Heads.direction(there))
 
 
 ## Last Call's drinks and Double Barrel's choice, to play them like a player would.
