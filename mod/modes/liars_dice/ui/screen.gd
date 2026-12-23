@@ -3,11 +3,8 @@
 ## the host.
 ##
 ## With the mouse, the keys (arrows or WASD, Enter to bid, L for liar, O for spot on) or a controller (its pad, A, Y, RB).
-extends CanvasLayer
+extends "../../../sdk/gun/hand_screen.gd"
 
-signal chosen(move: Dictionary) # for round.gd's play()
-
-const Hud = preload("../../../sdk/hud.gd")
 const Seen = preload("../rules/seen.gd")
 const Hand = preload("../rules/hand.gd")
 const Bids = preload("../rules/bids.gd")
@@ -16,16 +13,11 @@ const DieFace = preload("die_face.gd")
 const KEYS := "ONES WILD · ARROWS: PICK · ENTER: BID · L: LIAR · O: SPOT ON · E: PEEK"
 const WAITING := "HOLD E: PEEK"
 const SIZE_BID := 34
-const MARGIN := 10.0
-const RED := Color(0.86, 0.12, 0.08)
 const GOLD := Color(0.95, 0.66, 0.14)
-
-var name_of := func(socket: int) -> String: return "SEAT %d" % socket
 
 var _seen := Seen.new()
 var _count := 1
 var _face := 2
-var _asking := false # it's your turn, and you haven't picked yet
 var _peeking := false
 
 var _top: PanelContainer
@@ -40,7 +32,6 @@ var _verdict: Label
 var _claim: Label
 var _claim_of: DieFace
 var _found: Label
-var _shout: Label
 var _move: VBoxContainer
 var _number: Label
 var _faces := {}  # face -> DieFace
@@ -53,8 +44,7 @@ var _hint: Label
 
 
 func _init() -> void:
-	layer = 88
-	add_to_group(Hud.SCREENS)
+	super()
 	_top = Hud.panel(0.36, 0.0, MARGIN)
 	var box: VBoxContainer = _top.get_child(0)
 	box.add_theme_constant_override("separation", 0)
@@ -97,15 +87,6 @@ func _init() -> void:
 	box.add_child(_verdict)
 	add_child(_result)
 
-	_shout = Hud.label("", 84, RED)
-	_shout.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_shout.offset_bottom = -76
-	_shout.add_theme_constant_override("outline_size", 14)
-	_shout.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02))
-	_shout.hide()
-	add_child(_shout)
-
 
 func _build_move() -> void:
 	var row := _row(_move, 6)
@@ -127,7 +108,7 @@ func _build_move() -> void:
 	_bid = _button("BID", 74, _choose_bid)
 	row.add_child(_bid)
 	_liar = _button("LIAR!", 88, _choose_liar)
-	_liar.add_theme_color_override("font_color", Color(1.0, 0.45, 0.38))
+	_liar.add_theme_color_override("font_color", LIAR)
 	row.add_child(_liar)
 	_spot_on = _button("SPOT ON", 100, _choose_spot_on)
 	_spot_on.add_theme_color_override("font_color", GOLD)
@@ -137,8 +118,8 @@ func _build_move() -> void:
 # --- What it shows ---------------------------------------------------------------------------------------------
 
 func hide_all() -> void:
-	_asking = false
-	for c in [_top, _bottom, _result, _shout]:
+	super()
+	for c in [_top, _bottom, _result]:
 		c.hide()
 
 
@@ -158,6 +139,10 @@ func shaking(seen: Seen) -> void:
 func peek(on: bool) -> void:
 	_peeking = on
 	_show_mine()
+
+
+func _name(socket: int) -> String:
+	return _name_unless_you(socket, _seen.me)
 
 
 ## The bid that stands, and whose turn it is.
@@ -186,21 +171,12 @@ func show_call(call: Dictionary) -> void:
 	_top.hide()
 	_bottom.hide()
 	var liar: bool = call.call == Hand.LIAR
-	_shout.text = "LIAR!" if liar else "SPOT ON!"
-	_shout.add_theme_color_override("font_color", RED if liar else GOLD)
 	_verdict.text = "%s %s %s." % [_name(call.caller), "CALL" if call.caller == _seen.me else "CALLS", "%s A LIAR" % _name(call.bidder) if liar else "IT SPOT ON"]
 	_claim.text = "%d ×" % call.count
 	_claim_of.value = call.face
 	show_count(0)
-	_shout.show()
-	_shout.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(0.9)
-	tw.tween_property(_shout, "modulate:a", 0.0, 0.25)
-	tw.tween_callback(_shout.hide)
-	tw.tween_callback(func():
-		_result.show()
-		_fit(_result))
+	_result.show()
+	_fit(_result)
 
 
 ## The cups come up: so many of the bid so far.
@@ -234,19 +210,6 @@ func refuse(why: String) -> void:
 		_hint.text = why.to_upper()
 
 
-func _name(socket: int) -> String:
-	return "YOU" if socket == _seen.me and socket >= 0 else String(name_of.call(socket)).to_upper()
-
-
-## Once what's in a box has changed: shows it again, which is when it's really measured. Or Godot 4.1 can leave it too
-## small, with everything sticking out. A box that's hidden in the same frame as something in it (the host calls
-## someone a liar) still remembers its old size as the last one, and takes going back to that for no change at all.
-func _fit(box: PanelContainer) -> void:
-	if box.visible:
-		box.hide()
-		box.show()
-
-
 ## With the ones that count for the bid lit up.
 func _show_mine() -> void:
 	var face: int = _seen.standing().get("face", 0)
@@ -257,10 +220,6 @@ func _show_mine() -> void:
 
 
 # --- Your move ----------------------------------------------------------------------------------------------------
-
-func asking() -> bool:
-	return _asking
-
 
 func _ask() -> void:
 	_asking = _seen.my_turn()
@@ -330,6 +289,8 @@ func _choose(move: Dictionary) -> void:
 		return
 	_asking = false
 	_move.hide()
+	_hint.text = WAITING
+	_fit(_bottom)
 	chosen.emit(move)
 
 
@@ -366,48 +327,3 @@ func input(event: InputEvent) -> bool:
 	else:
 		return false
 	return true
-
-
-# --- The pieces ------------------------------------------------------------------------------------------------------
-
-func _row(parent: Node, apart: int) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", apart)
-	parent.add_child(row)
-	return row
-
-
-static func _gap(wide: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size.x = wide
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return c
-
-
-static func _plain(text: String, size: int, color: Color) -> Label:
-	var l := Hud.label(text, size, color)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	return l
-
-
-static func _button(text: String, wide: float, what: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(wide, 36)
-	b.focus_mode = Control.FOCUS_NONE # Enter and the arrows are ours
-	b.add_theme_font_override("font", Hud.font())
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_color_override("font_color", Hud.TEXT)
-	b.add_theme_color_override("font_hover_color", Hud.YOU)
-	b.add_theme_color_override("font_disabled_color", Color(Hud.DIM, 0.35))
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var look := StyleBoxFlat.new()
-		look.bg_color = {"normal": Color(0.13, 0.05, 0.04), "hover": Color(0.24, 0.07, 0.05), "pressed": Color(0.34, 0.1, 0.06), "disabled": Color(0.07, 0.05, 0.05)}[state]
-		look.border_color = Hud.EDGE if state != "disabled" else Color(Hud.EDGE, 0.3)
-		look.set_border_width_all(1)
-		look.set_content_margin_all(4)
-		b.add_theme_stylebox_override(state, look)
-	b.pressed.connect(what)
-	return b

@@ -1,71 +1,11 @@
-extends "res://tests/test_case.gd"
-## Liar's Dice between machines: a host at seat 0, a client at 1, and at 2 someone whose moves only reach the host.
-## The wire is test_network.gd's.
+extends "res://tests/hand_match.gd"
+## Liar's Dice between machines.
 
-const Network = preload("res://tests/test_network.gd")
 const Mode = preload("res://mod/modes/liars_dice/mode.gd")
 const Cups = preload("res://mod/modes/liars_dice/table/cups.gd")
 const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Screen = preload("res://mod/modes/liars_dice/ui/screen.gd")
 const Seen = preload("res://mod/modes/liars_dice/rules/seen.gd")
-
-const THIRD := 3 # their steam id
-
-
-class Cursor:
-	extends RefCounted
-	var on := false
-	func SetCursor(visible: bool, _sound: bool) -> void: on = visible
-
-
-class Player:
-	extends RefCounted
-	var socket_number := 0
-	var user_id := 0
-	var user_name := "SOMEONE"
-	var health_current := 2
-	var health_on_round_start := 2
-	var cursor := Cursor.new()
-
-
-class State:
-	extends "res://tests/test_network.gd".GameState
-	var MAIN_running_win_routine := false
-	var MAIN_shotgun_loading_in_progress := false
-	var MAIN_active_first_turn_socket := 0
-	var MAIN_active_current_turn_socket := -1
-	func FreeLookCameraForAllUsers_Enable() -> void: pass
-
-
-class Centerpiece:
-	extends RefCounted
-	var faces := -1
-	var docked := 0
-	func MoveToSocket(socket: int) -> void: faces = socket
-	func MoveToLoadingDock() -> void:
-		faces = -1
-		docked += 1
-
-
-## The game: what the host tells it to do.
-class Game:
-	extends RefCounted
-	var centerpiece := Centerpiece.new()
-	var said := []
-	func send_p2p_packet(_to: int, _packet: Dictionary) -> void: pass
-	func PipeData(packet: Dictionary) -> void: said.append(packet)
-
-
-class Table:
-	extends "res://tests/test_network.gd".Table
-	var players := {}
-	var game := Game.new()
-	func sockets() -> Array: return players.keys()
-	func props(socket: int): return players.get(socket)
-	func all_props() -> Array: return players.values()
-	func intermediary(): return game
-	func packets(): return game
-
 
 ## Everything's shown at once.
 class QuickCups:
@@ -85,49 +25,14 @@ class QuickScreen:
 
 
 func match_of(charges := 2) -> Array:
-	var net := Network.new()
-	var seats: Array = net.pair([], "liars_dice")
+	var seats := seats_in("liars_dice", charges)
 	for s in seats:
-		var old = s.table
-		s.table = Table.new()
-		s.table.host = old.host
-		s.table.gs = State.new()
-		for i in 3:
-			var p := Player.new()
-			p.socket_number = i
-			p.user_id = [Network.HOST, Network.CLIENT, THIRD][i]
-			p.health_current = charges
-			p.health_on_round_start = charges
-			s.table.players[i] = p
-	seats[1].change_mode("liars_dice")
-	seats[0].mode.enter()
-	for s in seats:
-		s.mode._cups.free()
-		s.mode._cups = QuickCups.new()
-		s.add_child(s.mode._cups)
-		s.mode._screen.free()
-		s.mode._screen = QuickScreen.new()
-		s.add_child(s.mode._screen)
+		swap(s, "_cups", QuickCups.new())
+		swap(s, "_screen", QuickScreen.new())
 		s.mode._screen.chosen.connect(s.mode._choose)
 		s.mode.seen.me = s.table.local_socket()
 		s.wire.clear()
 	return seats
-
-
-func done(seats: Array) -> void:
-	for s in seats:
-		s._exit_tree()
-		s.free()
-
-
-## Whoever's turn it is does this, from their own machine.
-func play(seats: Array, move: Dictionary) -> void:
-	var host = seats[0].mode
-	var who: int = host._dealer.turn
-	if who == 2:
-		host.asked(2, "move", {"number": host._dealer.number, "move": move})
-	else:
-		seats[who].ask("move", {"number": seats[who].mode.seen.number, "move": move})
 
 
 func bid(count: int, face: int) -> Dictionary:
@@ -273,12 +178,7 @@ func test_picking_a_bid() -> void:
 	screen.chosen.connect(func(move): picked.append(move))
 	ok(screen.asking())
 	eq([screen._count, screen._face], [5, 5], "one more of the same to begin with")
-	var press := func(key: Key) -> bool:
-		var e := InputEventKey.new()
-		e.physical_keycode = key
-		e.keycode = key
-		e.pressed = true
-		return screen.input(e)
+	var press := func(key: Key) -> bool: return screen.input(key_press(key))
 	press.call(KEY_A)
 	eq([screen._count, screen._face], [5, 4], "another number takes one more")
 	press.call(KEY_D)
@@ -304,11 +204,7 @@ func test_calling_with_the_keys() -> void:
 	for t in [[KEY_L, "liar"], [KEY_O, "spot_on"]]:
 		var seats := match_of()
 		seats[0].mode._go_on()
-		var press := func(i: int) -> bool:
-			var e := InputEventKey.new()
-			e.physical_keycode = t[0]
-			e.pressed = true
-			return seats[i].mode._screen.input(e)
+		var press := func(i: int) -> bool: return seats[i].mode._screen.input(key_press(t[0]))
 		press.call(0)
 		eq(seats[0].mode.seen.bids, [], "nothing to call yet")
 		ok(seats[0].mode._screen._spot_on.disabled and seats[0].mode._screen._liar.disabled)
@@ -330,12 +226,12 @@ func test_what_the_screen_says_about_a_call() -> void:
 		screen.show_call(c)
 		var before: String = screen._verdict.text
 		screen.show_verdict(c)
-		return [screen._shout.text, before, screen._verdict.text]
-	eq(said.call({}), ["SPOT ON!", "BOB CALLS IT SPOT ON.", "SPOT ON. EVERYONE BUT BOB PAYS."])
-	eq(said.call({"caller": 0, "bidder": 2, "losers": [1, 2]}), ["SPOT ON!", "YOU CALL IT SPOT ON.", "SPOT ON. EVERYONE BUT YOU PAYS."])
-	eq(said.call({"losers": [0]}), ["SPOT ON!", "BOB CALLS IT SPOT ON.", "SPOT ON. YOU PAY."], "two players")
-	eq(said.call({"found": 5, "right": false, "losers": [1]})[2], "NOT SPOT ON. BOB PAYS.")
-	eq(said.call({"call": "liar", "found": 2, "losers": [0]}), ["LIAR!", "BOB CALLS YOU A LIAR.", "IT WAS A LIE. YOU PAY."])
+		return [before, screen._verdict.text]
+	eq(said.call({}), ["BOB CALLS IT SPOT ON.", "SPOT ON. EVERYONE BUT BOB PAYS."])
+	eq(said.call({"caller": 0, "bidder": 2, "losers": [1, 2]}), ["YOU CALL IT SPOT ON.", "SPOT ON. EVERYONE BUT YOU PAYS."])
+	eq(said.call({"losers": [0]}), ["BOB CALLS IT SPOT ON.", "SPOT ON. YOU PAY."], "two players")
+	eq(said.call({"found": 5, "right": false, "losers": [1]})[1], "NOT SPOT ON. BOB PAYS.")
+	eq(said.call({"call": "liar", "found": 2, "losers": [0]}), ["BOB CALLS YOU A LIAR.", "IT WAS A LIE. YOU PAY."])
 	screen.free()
 
 

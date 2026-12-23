@@ -1,11 +1,10 @@
 ## Everyone's cup on the table, and what your camera does while they're shaken, looked under and lifted. It shows
 ## round.gd's events (../rules/round.gd) one after the other, each when the one before is done.
-extends Node3D
+extends "../../../sdk/gun/tabletop.gd"
 
 signal counted(found: int) # one more die that counts for the bid
 signal shown               # they're all up, and everyone's had a look
 
-const Table = preload("../../../sdk/table.gd")
 const Bids = preload("../rules/bids.gd")
 const Cup = preload("cup.gd")
 const Hands = preload("hands.gd")
@@ -22,26 +21,22 @@ const CAMERA_ALL := ["blackout all dice", Vector3(7.95, 13.5, 0.0), Vector3(-60.
 ## Seconds.
 const SHAKE := 1.4
 const LOOK := 2.6     # under your own cup
+const CALLED := 1.1   # to hear them say it
 const OVER := 0.8     # to get above the table
 const LIFT := 0.62    # until you see what's under one
 const COUNT := 0.2    # a die that counts
 const NEXT := 0.45
 const VERDICT := 2.0
 
-var session # sdk/session.gd
-var looks # the revolver's (sdk/gun/revolver/looks.gd)
 var _cups := {}  # socket -> Cup
 var _hands := {} # socket -> Hands, for everyone but you
 var _peeking := {} # who's looking under theirs
-var _watched := -1 # whose turn your camera is on
-var _queue: Array[Callable] = []
-var _busy := false
 
 
 ## How long everyone looks at the dice after this call, until the last one's been counted and it has sunk in. The
 ## host waits this long before the loser pays.
 static func seconds_of(call: Dictionary) -> float:
-	return OVER + call.cups.size() * (LIFT + NEXT) + int(call.found) * COUNT + VERDICT
+	return CALLED + OVER + call.cups.size() * (LIFT + NEXT) + int(call.found) * COUNT + VERDICT
 
 
 ## Around the table from whoever called, and the bidder last.
@@ -58,25 +53,11 @@ static func order(call: Dictionary) -> Array:
 
 ## Everyone shakes, and you look at yours. `lies`: how the dice lie, the same everywhere (cup.gd's put()).
 func hand(event: Dictionary, mine: Array, lies: int) -> void:
-	_do(_hand.bind(event, mine, lies))
+	then(_hand.bind(event, mine, lies))
 
 
 func call_out(event: Dictionary) -> void:
-	_do(_call_out.bind(event))
-
-
-## Whose turn it is: look at them.
-func turn_to(socket: int) -> void:
-	_do(_look_at.bind(socket))
-
-
-## Something else to do, when it's come to that.
-func then(what: Callable) -> void:
-	_do(what)
-
-
-func busy() -> bool:
-	return _busy
+	then(_call_out.bind(event))
 
 
 ## They've left.
@@ -109,16 +90,6 @@ func peek(socket: int, on: bool) -> void:
 
 func is_peeking(socket: int) -> bool:
 	return _peeking.get(socket, false)
-
-
-func _do(what: Callable) -> void:
-	_queue.append(what)
-	if _busy:
-		return
-	_busy = true
-	while not _queue.is_empty():
-		await _queue.pop_front().call()
-	_busy = false
 
 
 func _hand(event: Dictionary, mine: Array, lies: int) -> void:
@@ -207,10 +178,6 @@ static func _unknown(count: int) -> Array:
 	return out
 
 
-func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
-
-
 # --- Where things are ------------------------------------------------------------------------------------------
 
 func _cup(socket: int) -> Cup:
@@ -225,7 +192,7 @@ func _cup(socket: int) -> Cup:
 		session.log_line("the dice cup's model couldn't be loaded")
 	cup.sounds.bus = p.shotgun.speaker_live.bus
 	cup.global_transform = Table.seat_of(p) * Transform3D(OWNER.scaled(Vector3.ONE * SIZE), PLACE)
-	_paint(cup)
+	cup.layers = _table_light()
 	_cups[socket] = cup
 	if not p.is_active:
 		var hands := Hands.new()
@@ -235,21 +202,8 @@ func _cup(socket: int) -> Cup:
 	return cup
 
 
-## Lit like the gun on the table.
-func _paint(cup: Cup) -> void:
-	cup.layers = looks.layers_of(session.table.intermediary().globalparent_shotgun_main)
-
-
-func _camera(place: Array) -> void:
-	var p = session.table.props(session.table.local_socket())
-	if p != null:
-		Table.look(p, place[0], place[1], place[2], place[3])
-
-
+## If you're looking under your own, that's where you are until you let go.
 func _look_at(socket: int) -> void:
 	_watched = socket
-	var p = session.table.props(session.table.local_socket())
-	if p == null or is_peeking(int(p.socket_number)): # that's where you are until you let go
-		return
-	var towards: String = session.table.intermediary().roundManager.GetDirection(int(p.socket_number), socket)
-	p.cam.BeginLerp("home" if towards in ["self", ""] else "opponent " + towards, true)
+	if not is_peeking(session.table.local_socket()):
+		super(socket)

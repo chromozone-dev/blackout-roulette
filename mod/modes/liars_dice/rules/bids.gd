@@ -17,6 +17,8 @@ const SIDES := 6
 ## The faces, lowest first. Ones beat as many sixes, so they come last.
 const FACES := [2, 3, 4, 5, 6, ONES]
 
+const NUMBERS := ["NO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE",
+	"THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN", "TWENTY"]
 const NAMES := {ONES: "ONE", 2: "TWO", 3: "THREE", 4: "FOUR", 5: "FIVE", 6: "SIX"}
 
 const NOT_A_BID := "That isn't a bid."
@@ -46,6 +48,11 @@ static func refusal(count, face, standing: Dictionary, on_table: int) -> String:
 ## "4 FIVES"
 static func words(count: int, face: int) -> String:
 	return "%d %s%s" % [count, NAMES[face], "" if count == 1 else "ES" if face == 6 else "S"]
+
+
+## The same out loud: "FOUR FIVES."
+static func spoken(count: int, face: int) -> String:
+	return "%s%s." % [NUMBERS[count] if count < NUMBERS.size() else str(count), words(count, face).trim_prefix(str(count))]
 
 
 ## Where a bid comes in the row. The higher one beats the lower one.
