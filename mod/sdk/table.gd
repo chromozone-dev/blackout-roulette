@@ -94,12 +94,19 @@ func current_turn_socket() -> int:
 	return int(gs.MAIN_active_current_turn_socket) if gs != null else -1
 
 
-## Who the turn would pass to next from `socket`, using the current turn order.
-func next_turn_socket(socket: int) -> int:
+## Who the turn would pass to next from `socket`, using the current turn order, or (`turned`) the
+## other way round, as it'll be once the remote has been used.
+func next_turn_socket(socket: int, turned := false) -> int:
 	var i = intermediary()
 	if i == null or i.roundManager == null:
 		return -1
-	return int(i.roundManager.GetNextTurn_Socket(socket))
+	var gs = game_state()
+	var order: String = gs.MAIN_active_turn_order
+	if turned:
+		gs.MAIN_active_turn_order = "CCW" if order == "CW" else "CW"
+	var next := int(i.roundManager.GetNextTurn_Socket(socket))
+	gs.MAIN_active_turn_order = order
+	return next
 
 
 ## The announced (public) shells of the current load: [lives, blanks].

@@ -8,15 +8,18 @@ extends "../../sdk/gun/gun_mode.gd"
 
 const Cylinder = preload("cylinder.gd")
 const Looks = preload("gun/looks.gd")
+const Odds = preload("odds.gd")
 
 const INFO := {
 	"id": "russian_roulette", "title": "RUSSIAN ROULETTE", "everyone": true,
 	"about": "A revolver, six chambers, one live round. Pull the trigger on yourself, then pass it on. Everyone needs the mod.",
 }
 ## The handsaw, magnifying glass and beer work a shotgun, and skipping someone's turn would be a favour.
+## A load only ever costs one charge, so with a steady supply of ways to get one back a round wouldn't end.
 const NEEDS := {
 	"charges": 2, "items": [2, 1, 1, 1], "text": "2 charges and few items",
 	"without": [GameItems.HANDSAW, GameItems.MAGNIFIER, GameItems.JAMMER, GameItems.BEER],
+	"supply": {GameItems.CIGARETTES: 1},
 }
 ## Seconds the round to load stays up: the revolver is loaded and spun meanwhile.
 const SHELL_SHOW := 3.2
@@ -25,7 +28,6 @@ var _looks: Looks
 var _shell_show := -1.0   # the game's own
 var _pulled := false      # host: whoever's turn it is has pulled the trigger
 var _went_off := false    # host: and it went off
-var _out_of_time := -1    # who last let the clock run out
 
 
 func needs() -> Dictionary:
@@ -81,25 +83,9 @@ func begin_request(packet: Dictionary) -> bool:
 
 func stamp(packet: Dictionary) -> void:
 	if session.is_host():
-		match packet.get("packet alias", ""):
-			"shoot user":
-				if Cylinder.over_after_next(shell_queue()): # the game revives faster before a load
-					packet.shooter_sequence_length_after_eject = 0
-			"timeout exceeded":
-				_on_timeout(packet)
+		if packet.get("packet alias", "") == "shoot user" and Cylinder.over_after_next(shell_queue()):
+			packet.shooter_sequence_length_after_eject = 0 # the game revives faster before a load
 	super(packet)
-
-
-## Letting the clock run out must not get you out of it: the turn comes straight back, once. Twice
-## running, they've left the table.
-func _on_timeout(packet: Dictionary) -> void:
-	if not packet.timeout_type in ["turn", "shotgun target selection"] or packet.has("blackout_again"):
-		return
-	var again: bool = _out_of_time != int(packet.socket_number)
-	_out_of_time = int(packet.socket_number) if again else -1
-	packet["blackout_again"] = again
-	if again:
-		packet.next_turn_socket = packet.socket_number
 
 
 ## The next player is up once you've pulled the trigger, and not before (an item can end a turn that's
@@ -109,6 +95,10 @@ func turn_over(_from: int, _passing: bool, _empty: bool) -> Dictionary:
 	_pulled = false
 	_went_off = false
 	return out
+
+
+func make_tracker():
+	return Odds.new()
 
 
 # --- On every machine ---------------------------------------------------------------------------------------
@@ -122,7 +112,6 @@ func load_started() -> void:
 func shot_fired(shooter: int, target: int, shell: String, damage: int, packet: Dictionary) -> Dictionary:
 	_pulled = true
 	_went_off = shell == Cylinder.LIVE
-	_out_of_time = -1
 	_looks.pull(shooter, shell == Cylinder.LIVE)
 	if shell == Cylinder.LIVE:
 		var p = session.table.props(shooter)

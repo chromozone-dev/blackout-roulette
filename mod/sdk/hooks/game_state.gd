@@ -1,4 +1,5 @@
-## Hook: makes room for item ids past the game's 10, and lets mutations rule items out for a player.
+## Hook: makes room for item ids past the game's 10, and lets the gamemode and mutations rule items out,
+## for a player or because the briefcase has run out of them.
 extends "res://multiplayer/scripts/global scripts/MP_GameStateManager.gd"
 
 const Bridge = preload("bridge.gd")
@@ -10,6 +11,22 @@ func SetupEmptyGlobalItemCount():
 	var gun = Bridge.gun(self)
 	while gun != null and global_item_count_on_table_by_id.size() < gun.item_slots():
 		global_item_count_on_table_by_id.append(0)
+
+
+## What a player gets from the briefcase, or null. `incrementing_inventory`: they're taking it now.
+func GetItemToGrab(for_user : MP_UserInstanceProperties, incrementing_inventory : bool = false):
+	var gun = Bridge.gun(self)
+	if gun == null:
+		return super(for_user, incrementing_inventory)
+	var gone := MAIN_item_resource_array.filter(func(res): return res.distribution_enabled and gun.is_out_of(res.id))
+	for res in gone:
+		res.distribution_enabled = false
+	var id = super(for_user, incrementing_inventory)
+	for res in gone:
+		res.distribution_enabled = true
+	if incrementing_inventory and id != null:
+		gun.handed_out(id)
+	return id
 
 
 ## One entry per item id: true = can't use it now (also decides what adrenaline can steal).

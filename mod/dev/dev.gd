@@ -68,6 +68,8 @@ func touch() -> void:
 func on_match(scene: Node) -> void:
 	touch()
 	clock = 0.0
+	if args.has("late-mode"): # =russian_roulette: change over once the match is up, as a client does when the host says so
+		get_tree().create_timer(0.5, true, false, true).timeout.connect(func(): mod.session.change_mode(str(args["late-mode"])))
 	if args.has("autoplay"):
 		_add(Autoplay.new(), scene)
 	if args.has("dump"):

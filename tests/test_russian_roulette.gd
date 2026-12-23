@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 
 const Cylinder = preload("res://mod/modes/russian_roulette/cylinder.gd")
 const Mode = preload("res://mod/modes/russian_roulette/mode.gd")
+const Odds = preload("res://mod/modes/russian_roulette/odds.gd")
 const Poses = preload("res://mod/sdk/fx/poses.gd")
 const Sdk = preload("res://tests/test_sdk.gd")
 
@@ -16,6 +17,9 @@ class GameState:
 
 class Session:
 	extends RefCounted
+	var args := {}
+	var dev := Sdk.FakeDev.new()
+	func log_line(_msg: String) -> void: pass
 	var table := Sdk.FakeTable.new()
 	var rng := RandomNumberGenerator.new()
 	func is_host() -> bool: return table.host
@@ -94,14 +98,45 @@ func test_a_bang_ends_the_load() -> void:
 		eq(shot.shooter_sequence_length_after_eject, t[1], str(t[0]))
 
 
-func test_running_out_the_clock_is_no_way_out() -> void:
-	var m := with(["live"])
-	var next := func() -> int:
-		var p := {"packet alias": "timeout exceeded", "timeout_type": "turn", "socket_number": 1, "next_turn_socket": 2}
-		m.stamp(p)
-		m.stamp(p)
-		return p.next_turn_socket
-	eq([next.call(), next.call(), next.call()], [1, 2, 1], "back to them once, then on: they've left the table")
+class Bar:
+	extends "res://mod/sdk/gun/gun_adapter.gd"
+	func needs() -> Dictionary: return {"supply": {7: 2}}
+
+
+func test_the_briefcase_runs_out() -> void:
+	var m := mode()
+	var bar := Bar.new()
+	bar.mutation = {"on": true}
+	m.adapters = [bar]
+	m.handed_out(4)
+	m.handed_out(7)
+	m.handed_out(9)
+	eq([4, 7, 9].map(m.is_out_of), [true, false, false], "one pack of cigarettes, two of the bar's, any number of inverters")
+	m.handed_out(7)
+	ok(m.is_out_of(7), "that was the last one")
+	bar.mutation.on = false
+	ok(not m.is_out_of(7), "not in play, no say")
+	m.round_won(0)
+	ok(not m.is_out_of(4), "stocked again for the next round")
+
+
+func test_what_the_phone_gives_away() -> void:
+	var o := Odds.new()
+	o.load_shells(1, 5)
+	o.phone_call(1, 4, "live")
+	eq([o.p_live(1), o.is_informed(1)], [0.0, true], "told where it is: safe until then")
+	near(o.p_live(0), 1.0 / 6.0, "news to the others")
+	ok(not o.is_informed(0))
+	for i in 3:
+		o.advance("blank")
+	eq([o.p_live(1), o.is_informed(1)], [1.0, true], "here it is")
+	near(o.p_live(0), 1.0 / 3.0)
+	o.load_shells(1, 5)
+	o.phone_call(1, 4, "blank")
+	near(o.p_live(1), 1.0 / 5.0, "one fewer to worry about")
+	ok(not o.is_informed(1), "but they don't know")
+	o.invert(0)
+	near(o.p_live(1), 4.0 / 5.0, "inverted")
 
 
 func test_poses() -> void:

@@ -4,7 +4,8 @@
 ## Events are Dictionaries with a "type", the same on every machine:
 ##   load       {lives, blanks, round_index, final_round}
 ##   shot       {shooter, target, shell, sawed, damage, target_health_after (on_shot only)}
-##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell, next_socket (host)}
+##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell,
+##              next_socket (the remote, host only: who was up next), next_after (who is now)}
 ##   discard    {user, item}: got rid of an item without using it (discard.gd)
 ##   jam        {user, target}
 ##   round_won  {winner, health, max_health}
@@ -15,8 +16,9 @@ extends "../adapter.gd"
 # --- What it changes ---------------------------------------------------------------------------------
 
 ## Match settings that suit it: {charges, items: [per load, for the game's four repeating loads],
-## text: what the menu says it fills in, without: [item ids that make no sense with it]}. The first two
-## only fill in what the host left on random.
+## text: what the menu says it fills in, without: [item ids that make no sense with it], supply:
+## {item id: how many of it the briefcase holds each round}}. The first two only fill in what the host
+## left on random.
 func needs() -> Dictionary:
 	return {}
 

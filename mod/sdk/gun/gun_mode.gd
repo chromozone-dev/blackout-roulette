@@ -13,6 +13,7 @@ var loads := 0
 ## Game seconds, loads, shots and items since the round began (for the log).
 var pace := {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
 var _round := -1
+var _handed := {} # host: item id -> how many players took from the briefcase this round
 
 
 # --- Setting up ----------------------------------------------------------------------------------------
@@ -120,6 +121,18 @@ func stamp(packet: Dictionary) -> void:
 
 # --- Items -------------------------------------------------------------------------------------------------
 
+## Host: has the briefcase run out of this one, for this round? See `supply` in gun_adapter.gd's needs().
+func is_out_of(id: int) -> bool:
+	if session.args.has("new-items"): # testing: lots of them
+		return false
+	return ([needs()] + playing().map(func(a): return a.needs())).any(
+		func(n): return int(_handed.get(id, 0)) >= int(n.get("supply", {}).get(id, 1 << 30)))
+
+
+func handed_out(id: int) -> void:
+	_handed[id] = int(_handed.get(id, 0)) + 1
+
+
 func discardable() -> Array:
 	return playing().reduce(func(ids, a): return ids + a.discardable(), [])
 
@@ -208,6 +221,7 @@ func item_used(props, packet: Dictionary) -> void:
 			a.on_discard({"type": "discard", "user": user, "item": item})
 		return
 	pace.items += 1
+	var turning: bool = item == GameItems.REMOTE and session.is_host()
 	var event := {
 		"type": "item", "user": user, "item": item,
 		"stolen_from": int(packet.item_socket_number) if packet.get("stealing_item", false) else -1,
@@ -215,7 +229,8 @@ func item_used(props, packet: Dictionary) -> void:
 		"health": int(props.health_current), "max_health": int(props.health_on_round_start),
 		"phone_index": _to_int(packet.get("phone_verbal_index", -1)),
 		"phone_shell": String(packet.get("phone_verbal_shell", "")),
-		"next_socket": session.table.next_turn_socket(user) if item == GameItems.REMOTE and session.is_host() else -1,
+		"next_socket": session.table.next_turn_socket(user) if turning else -1,
+		"next_after": session.table.next_turn_socket(user, true) if turning else -1,
 	}
 	for a in playing():
 		a.annotate(event, packet)
@@ -236,6 +251,7 @@ func shell_out(socket: int, cause: Dictionary) -> void:
 
 func round_won(winner: int) -> void:
 	session.dev.touch()
+	_handed = {} # the next round's items are dealt before its first load
 	session.log_line("pace: the round took %d s, %d loads, %d shots, %d items" % [pace.seconds, pace.loads, pace.shots, pace.items])
 	var p = session.table.props(winner)
 	var event := {
