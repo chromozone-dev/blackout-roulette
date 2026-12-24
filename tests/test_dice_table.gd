@@ -8,6 +8,7 @@ const Model = preload("res://mod/sdk/fx/model.gd")
 const Poses = preload("res://mod/sdk/fx/poses.gd")
 const Looks = preload("res://mod/sdk/gun/revolver/looks.gd")
 const TableGun = preload("res://mod/sdk/gun/revolver/table_gun.gd")
+const Held = preload("res://mod/sdk/gun/revolver/held.gd")
 
 const SEEDS := 400
 
@@ -69,17 +70,23 @@ func test_you_see_all_your_dice_when_you_peek() -> void:
 	cup.free()
 
 
+## Every corner of the revolver, in its own space.
+func _corners_of_the_gun() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for part in Model.load_parts(ProjectSettings.globalize_path("res://mod").path_join(TableGun.MODEL)).values():
+		for i in part[0].get_surface_count():
+			for point in part[0].surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				out.append(part[1] + point)
+	return out
+
+
 ## The gun turns to whoever pays with everyone's cup and dice around it.
 func test_the_gun_turns_clear_of_the_cups() -> void:
 	var laid := Poses.of([0.0] + TableGun.LAID)
 	var reach := 0.0
-	var parts := Model.load_parts(ProjectSettings.globalize_path("res://mod").path_join(TableGun.MODEL))
-	for part in parts.values():
-		var mesh: Mesh = part[0]
-		for i in mesh.get_surface_count():
-			for point in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-				var at: Vector3 = laid * (part[1] + point)
-				reach = maxf(reach, Vector2(at.y, at.z).length())
+	for point in _corners_of_the_gun():
+		var at: Vector3 = laid * point
+		reach = maxf(reach, Vector2(at.y, at.z).length())
 	var cup := Cup.new()
 	cup.build(ProjectSettings.globalize_path("res://mod"))
 	var place := Transform3D(Cups.OWNER.scaled(Vector3.ONE * Cups.SIZE), Cups.PLACE)
@@ -92,6 +99,27 @@ func test_the_gun_turns_clear_of_the_cups() -> void:
 	for pose in nearest:
 		ok(reach > 2.0 and nearest[pose] > reach + 0.3, "it reaches %.2f, and there's a cup at %.2f" % [reach, nearest[pose]])
 	cup.free()
+
+
+## Whoever pays takes it from between them, and puts it back: over the cup next to their own dice, and anybody else's.
+func test_the_gun_goes_over_the_cups() -> void:
+	var cup := Cup.new()
+	var cups := []
+	for seat in 4:
+		cups.append((Transform3D(Basis(Vector3.UP, TAU / 4 * seat)) * Transform3D(Cups.OWNER.scaled(Vector3.ONE * Cups.SIZE), Cups.PLACE) * cup._lying(0.0)).affine_inverse())
+	cup.free()
+	var corners := _corners_of_the_gun()
+	for first_person in [true, false]:
+		for what in ["pick up", "drop", "shoot"]:
+			var keys := Held.way(what, first_person)
+			var nearest := INF
+			for i in 40:
+				var gun := Poses.at(keys, lerpf(keys[-2][0], keys[-1][0], i / 39.0))
+				for k in range(0, corners.size(), 5): # there are thousands
+					for c in cups:
+						var at: Vector3 = c * (gun * corners[k])
+						nearest = minf(nearest, maxf(Vector2(at.x, at.z).length() - Cup.RIM, absf(at.y) - Cup.HEIGHT / 2) * Cups.SIZE)
+			ok(nearest > 0.5, "%s in %s person: %.2f from a cup, and there's a hand around it" % [what, "first" if first_person else "third", nearest])
 
 
 ## The revolver hides the shotgun by taking it off every layer. The cups are lit like it, so they want the ones it had.

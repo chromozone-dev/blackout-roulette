@@ -14,6 +14,8 @@ const TP_PICK_UP := "pick up shotgun thirdperson"
 
 ## Where table_gun.gd leaves it on your turn: on its side, muzzle away from you.
 const LAID := [Vector3(-0.094, 0.87, -0.164), Vector3(-1, 0.03, -0.035), Vector3(-0.035, 0, 1)]
+## Up from there before it comes to you, and the same way back: there may be things around it on the table.
+const OVER := [Vector3(0.8, 7.0, 0.0)]
 
 ## First person. The camera's at (14.19, 8.56, 0).
 const FP_HOLD := [Vector3(11.0, 6.7, -1.5), Vector3(-0.9, 0.35, 0.25), Vector3(0.35, 1, 0)]
@@ -117,20 +119,25 @@ static func _reshaped(mesh: Mesh, move: Callable) -> ArrayMesh:
 	return out
 
 
+## Where it goes, for _keys.
+static func way(what: String, first_person: bool) -> Array:
+	var hold := FP_HOLD if first_person else TP_HOLD
+	var aim := FP_AIM if first_person else TP_AIM
+	match what:
+		"pick up": return [[0.4] + LAID, [1.15] + hold + OVER]
+		"drop": return [[0.0] + hold, [0.35] + LAID + OVER]
+	return [[0.0] + hold, [0.8] + aim, [BACK_AT] + aim, [BACK_AT + 0.6] + hold, [3.0] + hold, [3.55] + LAID + OVER]
+
+
 func move(what: String) -> void:
-	var fp: bool = _props.is_active
-	var hold := FP_HOLD if fp else TP_HOLD
-	var aim := FP_AIM if fp else TP_AIM
 	_t = 0.0
+	_keys = way(what, _props.is_active)
 	match what:
 		"pick up":
-			_keys = [[0.4] + LAID, [1.15] + hold]
 			_after(0.4, sounds.play.bind(self, "pick"))
 		"drop":
-			_keys = [[0.0] + hold, [0.35] + LAID]
 			_after(0.25, sounds.play.bind(self, "pick", -4.0, 0.85))
 		"shoot":
-			_keys = [[0.0] + hold, [0.8] + aim, [BACK_AT] + aim, [BACK_AT + 0.6] + hold, [3.0] + hold, [3.55] + LAID]
 			_after(COCK_AT, cock)
 			_after(3.4, sounds.play.bind(self, "pick", -4.0, 0.85))
 
