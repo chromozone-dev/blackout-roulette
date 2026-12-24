@@ -36,7 +36,8 @@
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags "mode=liars_dice,shots=dice_turn"
                                          # Liar's Dice, with the pictures whose names start like that;
                                          # me-liar=1: your seat calls every bid (its bot hardly ever does);
-                                         # spot-on=1: the first bid is spot on, and called
+                                         # spot-on=1: the first bid is spot on, and called;
+                                         # items=peephole (or rabbits_foot, pliers): only that item, used as soon as possible
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags "mode=liars_deck,shots=deck_"
                                          # Liar's Deck. rig=chaos (or master, joker, ace...): every first card is
                                          # that one, and called (many=3: three of them); live=1: every pull goes off; ring=1: after Chaos

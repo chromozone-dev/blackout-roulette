@@ -83,7 +83,8 @@ turns out to be a Bald-Faced Lie isn't lost to Lie Detector: it comes with the n
 **How unlikely is it?** With 20 dice on the table, nine of a number is a 19% bid and eight is 34%. With 15 dice, seven is 20%; with
 10, five is 21%. For ones it's five of 20 (23%), four of 15 (23%) and three of 10 (22%).
 
-There are no items at this table, so no new drinks either.
+The items here don't cost a drink, and Last Call doesn't add its own. After the Rabbit's Foot or the Pliers nobody knows any more what
+was under that cup when its owner bid, so those bids are never called a Bald-Faced Lie or a Poker Face. Bids made afterwards can be.
 
 ## Liar's Deck
 
@@ -110,7 +111,7 @@ After The Pot there's at most one call about the cards in a hand. A second liar 
 Detector: it comes with the next one you catch. If several die at once, there's one call for all of them: nobody was first, so they share
 First Blood, and for Last Rites they drink to each other.
 
-There are no items at this table either.
+There are no items at this table.
 
 ## How much is that?
 
@@ -129,10 +130,10 @@ the drink for dying:
 | 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
 | 4 players, Russian Roulette, 2 charges | 11 | 16 | 35 |
 | 4 players, Russian Roulette, 3 charges | 14 | 21 | 46 |
-| 4 players, Liar's Dice, 2 charges | 11 | 13 | 26 |
-| 4 players, Liar's Dice, 3 charges | 16 | 20 | 38 |
-| 3 players, Liar's Dice, 3 charges | 11 | 14 | 27 |
-| 2 players, Liar's Dice, 4 charges | 8 | 11 | 21 |
+| 4 players, Liar's Dice, 2 charges | 10 | 13 | 25 |
+| 4 players, Liar's Dice, 3 charges | 15 | 19 | 38 |
+| 3 players, Liar's Dice, 3 charges | 10 | 13 | 26 |
+| 2 players, Liar's Dice, 4 charges | 9 | 12 | 22 |
 | 4 players, Liar's Deck, 1 charge | 11 | 16 | 34 |
 | 4 players, Liar's Deck, 2 charges | 24 | 32 | 66 |
 | 3 players, Liar's Deck, 1 charge | 11 | 15 | 33 |

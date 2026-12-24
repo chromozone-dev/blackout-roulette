@@ -77,11 +77,18 @@ Five dice each, under a cup. You only see your own: hold **E** (X on a controlle
 - **Whoever loses** puts the revolver to their own head, with a live in it, and opens the next hand: always with five dice each.
 - **Last one alive** wins the round.
 
-**Recommended settings:** 2 charges with four players, 3 with three, 4 with two. There are no items. A round takes about 6 minutes.
+**Its own items** lie on the table in front of you: one at the start of a round, and one more whenever you lose a charge. Before you bid
+or call you can use one, by clicking it or with **1** and **2** (LB on a controller).
+
+- **Peephole:** shows you one die under someone's cup. Everyone sees you look, not what you saw.
+- **Rabbit's Foot:** shake your cup again: all new dice. What's been bid still stands.
+- **Pliers:** crush one die under someone's cup, for this hand. Only they will know what it was.
+
+**Recommended settings:** 2 charges with four players, 3 with three, 4 with two. A round takes about 7 minutes.
 
 With **Last Call** on, every raise puts a sip in the pot and whoever loses the hand drinks it: see [rules.md](rules.md#liars-dice).
 
-All the rules, bidding on ones, and why it costs what it does: [liars-dice.md](liars-dice.md).
+All the rules, bidding on ones, the items exactly, and why losing costs what it does: [liars-dice.md](liars-dice.md).
 
 ## Liar's Deck
 

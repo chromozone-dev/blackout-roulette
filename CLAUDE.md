@@ -64,11 +64,17 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   `table/cups.gd` (cups, cameras, a queue of moves; seat space, player at +X, ring at 0.49), `hands.gd` (the others' hands on their cups: the
   game has a hand per pose, side by side; `LIES` is fitted to the pose and the cup, so refit if either changes), `cup.gd`, `die.gd`;
   `ui/screen.gd` (your dice, dark unless you hold E to peek; the bid, the buttons). `MAIN_shotgun_loading_in_progress` stays true during a hand, or the game passes the gun on when someone
-  leaves. No items. `docs/liars-dice.md` has the rules and what's undecided; `tools/liars_dice_sim.gd` its numbers; `tests/test_dice_match.gd` plays it
+  leaves. `docs/liars-dice.md` has the rules and what's undecided; `tools/liars_dice_sim.gd` its numbers; `tests/test_dice_match.gd` plays it
   on two machines. Pictures: `-Flags "mode=liars_dice,shots=dice_"` with `-Screenshots 3`; your seat's bot clicks the real buttons and logs `FAILED: clicking` if that did nothing. `me-liar=1`: your seat calls every bid.
   `spot-on=1`: every hand is a right Spot On.
   What's the same in Liar's Deck is in `sdk/gun/hand_mode.gd`, `hand_screen.gd` and `tabletop.gd` (the queue of moves).
   The gun comes to whoever pays over the cups (`held.gd`'s `OVER`, unit-tested).
+  **Its items** (`items/`: Peephole, Rabbit's Foot, Pliers) aren't the game's kind: no ids, no briefcase, no hook. `item_round.gd` deals them and uses them (a move,
+  `{"move": "item"}`), `item_seen.gd` and `item_bot.gd` are the player's and the bot's side; the mode only ever plays those, `round.gd` by itself is the game without.
+  What someone finds out goes in the `secret` of that event, to them alone (`_tell_events()`); a crushed die's number only to whose it was. `table/things.gd`: what
+  lies in front of everyone; `cups.gd`'s `_use()` plays the act at a cup, with your camera or, for the others, `_watch()`'s, to the left of whoever does it (there you see
+  what's in their right hand). `hands.gd`'s `HOLDS` is fitted to each act's model. Mutations hear `on_dice_item()`. Flags: `items=pliers` (only that one, used as soon as
+  possible), pictures `dice_item`, `dice_picked`. `tools/liars_dice_items_sim.gd` has what they do to a round.
   A host's own move goes through in the same frame, a client's doesn't.
 - **Liar's Deck** (`modes/liars_deck/`): same bones as Liar's Dice, but no shot is the game's: everyone has a revolver (`looks.each_their_own`,
   `revolver/own.gd`) and `sdk/gun/volley.gd` does what the game's shot does, for several at once, on every machine. The game only hears "end turn"
@@ -157,7 +163,7 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
 - **Without touching the user's install:** `-Sandbox <name>` on launch.ps1. It runs on a hidden Windows desktop
   (`Start-Unseen` in tools/common.ps1): test games must never show up on the user's screen or take focus. `./tools/pace.ps1` plays a whole match with each mix
   of mutations; `./tools/gun-shots.ps1` photographs the double barrel from your seat.
-- **Verify changes:** `./tools/test.ps1` (unit), then
+- **Verify changes:** `./tools/test.ps1` (unit; `run_tests.gd -- --part=1/4` runs a quarter, for four at the same time), then
   `./tools/launch.ps1 -Sandbox test -Bots -Autoplay -Rounds 1 -Speed 4 -Quit -Wait` (whole match, ~2 min,
   prints the mod log and any script errors). Add `-Screenshots 8` to see the HUD
   (`.tools/sandbox/test/appdata/Godot/app_userdata/Buckshot Roulette/screenshots`). The game renders at 960x540.
