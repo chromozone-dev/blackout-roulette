@@ -87,7 +87,7 @@ Windows, Buckshot Roulette on Steam. Download the latest `BlackoutRoulette-<vers
 close the game, extract the zip (right-click, Extract All) and double-click **Install.cmd**. It finds the game, copies the mod in and
 adds an `override.cfg` next to the game. **Uninstall.cmd** removes both.
 
-Then launch the game from Steam as usual. A card names the mutations and the host's rules when a
+Then launch the game from Steam as usual. The screen names the mutations and the host's rules when a
 match starts. Everyone needs the same zip for Russian Roulette, Liar's Dice, Liar's Deck, Double Barrel and the new items; press **F1** in
 the lobby to see your version.
 

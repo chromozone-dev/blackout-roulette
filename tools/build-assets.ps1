@@ -4,13 +4,14 @@
 #   assets/build/<model>.blend      open it in Blender to look at or tweak by hand
 #   assets/build/<model>_preview.png
 #   mod/assets/<model>_*.wav        its sounds (assets/src/item_sounds.py, plain Python)
+# and mod/assets/paper.png, what Last Call prints on (-Only paper).
 # Pass -Only courage to rebuild one, -SoundsOnly to skip the models (no Blender needed). Set BLENDER_EXE if Blender isn't in the usual places.
 [CmdletBinding()]
 param([string[]]$Only = @(), [switch]$SoundsOnly)
 . "$PSScriptRoot/common.ps1"
 
-$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dentists_mirror', 'toe_tag', 'dice', 'cards')
-$silent = @('revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dentists_mirror', 'toe_tag', 'dice', 'cards') # their sounds are all the game's own
+$models = @('moonshine', 'courage', 'house', 'shotgun', 'revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dentists_mirror', 'toe_tag', 'dice', 'cards', 'pot', 'paper')
+$silent = @('revolver', 'gun_oil', 'loose_round', 'bad_penny', 'dentists_mirror', 'toe_tag', 'dice', 'cards', 'pot', 'paper') # their sounds are all the game's own
 if ($Only.Count) { $models = $Only }
 
 $sounds = @(if ($Only.Count) { $Only } else { $models + 'beer' }) | Where-Object { $_ -notin $silent } # the beer only has a pour
@@ -19,6 +20,12 @@ if ($sounds) {
     if ($LASTEXITCODE) { throw 'sounds failed' }
 }
 if ($SoundsOnly) { return }
+if ('paper' -in $models) {
+    python (Join-Path $RepoRoot 'assets/src/paper_texture.py') (Join-Path $RepoRoot 'mod/assets')
+    if ($LASTEXITCODE) { throw 'the paper failed' }
+    $models = @($models | Where-Object { $_ -ne 'paper' })
+    if (-not $models) { return }
+}
 
 $blender = $env:BLENDER_EXE
 if (-not $blender) {

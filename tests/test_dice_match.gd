@@ -283,19 +283,15 @@ func test_everyone_sees_you_peek_but_not_what_at() -> void:
 	for s in seats:
 		s.wire.clear()
 		s.mode._cups.shows.clear()
-	var shown := func(s) -> Array: return s.mode._screen._mine.get_children().map(func(d): return d.value)
-	eq(shown.call(c), [0, 0, 0, 0, 0], "your dice aren't on the screen all the time")
 	c.mode._bot_peeks = true
 	c.mode.tick(0.1)
 	c.mode.tick(0.1)
-	eq(shown.call(c), c.mode.seen.mine, "they are while you look")
 	eq(c.mode._cups.shows, [[1, true]], "your cup goes up once")
 	eq(h.mode._cups.shows, [[1, true]], "and the others see that")
 	ok(c.heads.nod < 0.0, "your head goes down")
 	eq(h.wire.map(func(p): return [p.about, p.payload]), [["peek", {"socket": 1, "on": true}]], "that's all they're told")
 	c.mode._bot_peeks = false
 	c.mode.tick(0.1)
-	eq(shown.call(c), [0, 0, 0, 0, 0], "and gone again")
 	eq(h.mode._cups.shows, [[1, true], [1, false]])
 	eq(c.heads.nod, 0.0)
 	h.mode._bot_peeks = true
@@ -384,9 +380,8 @@ func test_how_long_a_call_takes() -> void:
 	ok(Cups.seconds_of(call) > 5.0)
 
 
-## A host's own move goes through at once: the buttons and the box they're in are gone in the same frame. Godot 4.1 then
-## showed the next one too small (screen.gd's _fit()).
-func test_the_box_fits_the_buttons_after_a_call() -> void:
+## A host's own move goes through at once: the buttons are gone and back in the same frame. Godot 4.1 has lost a size over that.
+func test_the_controls_after_a_call() -> void:
 	var screen = Screen.new()
 	tree().root.add_child(screen)
 	var seen := Seen.new(0)
@@ -394,22 +389,24 @@ func test_the_box_fits_the_buttons_after_a_call() -> void:
 	screen.shaking(seen)
 	screen.show_turn(seen)
 	await frames(3)
-	var wide: float = screen._bottom.size.x
-	ok(wide > 400, "it's as wide as what's in it")
+	var wide: float = screen._move.get_combined_minimum_size().x
+	ok(wide > 300 and wide < 960, "%d wide" % wide)
 	screen._choose({"move": "liar"})
+	ok(not screen._move.visible)
 	screen.show_call({"caller": 0, "call": "liar", "bidder": 1, "count": 3, "face": 2, "found": 1, "right": true, "losers": [1]})
 	await frames(3)
 	screen.hide_all()
-	for opener in [0, 1]: # the one who paid does: with the buttons, or with only their dice until it's their turn
+	for opener in [0, 1]:
 		seen.hear({"type": "hand", "number": 2 + opener, "starter": opener, "dice": {0: 5, 1: 5}}, opener, [1, 2, 3, 4, 5])
 		screen.shaking(seen)
 		screen.show_turn(seen)
 		await frames(3)
 		if opener == 1:
-			ok(screen._bottom.size.x < wide, "only your dice while someone else is up")
+			ok(not screen._move.visible, "nothing to press while someone else is up")
 			seen.hear({"type": "bid", "player": 1, "count": 1, "face": 2}, 0)
 			screen.show_turn(seen)
 			await frames(3)
-		eq(screen._bottom.size, screen._bottom.get_combined_minimum_size(), "big enough on your turn, %d opened" % opener)
-		eq(screen._bottom.size.x, wide)
+		ok(screen._move.visible)
+		eq(screen._move.get_combined_minimum_size().x, wide)
+		ok(screen._move.size.x >= wide, "room for all of them, %d opened" % opener)
 	screen.free()

@@ -50,7 +50,8 @@
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags late-mode=russian_roulette
                                          # changing over to it once the match is up, as a client does
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Screenshots 3 -Flags menu=20
-                                         # opens the game's menu (Esc) after 20 seconds: pictures before, under and after it
+                                         # opens the game's menu (Esc) after 20 seconds: pictures before, under and after it;
+                                         # tab=30: Last Call's tab after 30 seconds; pot=9: the glass as if it had 9 sips in it
 ./tools/launch.ps1 -Sandbox a -Bots -Autoplay -Flags "mutations=double_barrel,both=1"
                                          # bots fire both barrels whenever they can
 ./tools/launch.ps1 -Sandbox a -Play -Flags intro

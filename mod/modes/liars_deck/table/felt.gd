@@ -50,6 +50,7 @@ const CLICKED := 1.7     # nothing happened
 const HIT := 3.4         # something did: the game's own dying takes this long
 const COUNTED := 0.45    # until a click is
 
+signal asked(rank: int)  # they're being dealt: this is what the hand's about
 signal shown             # the cards have been turned over, and everyone's had a look
 
 var voice                # sdk/voice.gd
@@ -157,6 +158,7 @@ func _hand(event: Dictionary, mine: Array) -> void:
 	_camera(CAMERA_DEAL)
 	session.dev.debug_snapshots("deck_hand", [0.7, 1.3, 2.0, 2.6, 3.4, 4.4, 5.4])
 	await _load_guns(event.cards.keys())
+	asked.emit(event.rank)
 	var deck := _the_deck()
 	if deck != null:
 		deck.show()

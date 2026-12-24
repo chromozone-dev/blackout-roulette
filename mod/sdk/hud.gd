@@ -1,5 +1,5 @@
-## Cards and notes on screen, for the mod and its mutations, and the look they share. Never takes
-## mouse input; never blocks the game.
+## Cards and notes on screen, for the mod and its mutations, and the look they share: the game's own, bare white words with
+## nothing around them. Never takes mouse input; never blocks the game.
 extends CanvasLayer
 
 ## A card has come up (its id). For testing.
@@ -10,22 +10,22 @@ const SOUND_PATH := "res://multiplayer/audio/misc audio/mp_info change beep.ogg"
 const LAYER := 90
 const SCREENS := "blackout screens" # the group of everything we draw over a match: session.gd hides it under the game's menu
 const BG := Color(0.03, 0.03, 0.03, 0.88)
-const EDGE := Color(0.55, 0.06, 0.04)
-const TITLE := Color(0.7075, 0.389, 0.376) # the edge's, lighter
 const TEXT := Color(0.93, 0.90, 0.84)
 const DIM := Color(0.62, 0.60, 0.56)
 const YOU := Color(1.0, 0.72, 0.18)
 ## The game renders at 960x540 and scales up, so sizes are for 540p.
-const CARDS_FROM := 0.26 # of the way across, and as far from the right: what's always there keeps out of it
-const SIZE_TITLE := 30
+const CARDS_FROM := 0.26 # of the way across, at the top: what's always there keeps left of it
+const SIZE_TITLE := 26
 const SIZE_DETAIL := 14
 const SIZE_LINE := 17
+const SIDES := 236.0       # of the screen's bottom, where a mutation or gamemode has things of its own
 const SIZE_NOTE := 13
+const SIZE_KEY := 11
+const OUTLINE := 6 # around words with nothing behind them
 
 var _queue: Array = []
 var _busy := false
-var _card: PanelContainer
-var _card_box: VBoxContainer
+var _card: VBoxContainer
 var _note: Label
 var _note_fade: Tween
 var _hint: Label
@@ -40,17 +40,23 @@ func _ready() -> void:
 		_beep.stream = load(SOUND_PATH)
 	_beep.volume_db = -4.0
 	add_child(_beep)
-	_card = panel(CARDS_FROM, 0.0, 12.0)
-	_card_box = _card.get_child(0)
+	_card = VBoxContainer.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_theme_constant_override("separation", 0)
+	_card.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_card.offset_top = 8
+	_card.visible = false
 	add_child(_card)
-	_note = label("", SIZE_NOTE, DIM)
-	_note.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_note = caption("", SIZE_NOTE, TEXT)
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_note.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_note.offset_top = -40
+	_note.offset_left = SIDES
+	_note.offset_right = -SIDES
+	_note.offset_top = -60
 	_note.offset_bottom = -12
 	_note.visible = false
 	add_child(_note)
-	_hint = label("", SIZE_NOTE, DIM)
+	_hint = caption("", SIZE_NOTE, DIM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.offset_left = 14
@@ -86,6 +92,12 @@ func show_note(text: String, seconds: float = 6.0) -> void:
 	_note_fade.tween_callback(func(): _note.visible = false)
 
 
+## It's no use any more, if it's still there.
+func drop_note(text: String) -> void:
+	if _note.text == text:
+		_note.visible = false
+
+
 ## A standing line in the bottom-left corner ("" hides it).
 func set_hint(text: String) -> void:
 	_hint.text = text
@@ -113,13 +125,13 @@ func _drain() -> void:
 
 
 func _fill(card: Dictionary) -> void:
-	for c in _card_box.get_children():
+	for c in _card.get_children():
 		c.queue_free()
-	_card_box.add_child(label(String(card.title), SIZE_TITLE, TITLE))
+	_card.add_child(caption(String(card.title), SIZE_TITLE, Color.WHITE))
 	if String(card.get("detail", "")) != "":
-		_card_box.add_child(label(card.detail, SIZE_DETAIL, DIM))
+		_card.add_child(caption(card.detail, SIZE_DETAIL, TEXT))
 	for line in card.get("lines", []):
-		_card_box.add_child(label(line.text, SIZE_LINE, YOU if line.get("you", false) else TEXT))
+		_card.add_child(caption(line.text, SIZE_LINE, YOU if line.get("you", false) else Color.WHITE))
 
 
 # --- The look ---------------------------------------------------------------------------------------------
@@ -140,26 +152,10 @@ static func label(text: String, size: int, color: Color) -> Label:
 	return l
 
 
-## A hidden, centred panel that starts `side` from each edge and `top` down (fractions of the
-## screen, plus `down` pixels) and grows with what's put in its first child, a VBoxContainer.
-static func panel(side: float, top: float, down: float = 0.0) -> PanelContainer:
-	var look := StyleBoxFlat.new()
-	look.bg_color = BG
-	look.border_color = EDGE
-	look.set_border_width_all(2)
-	look.set_content_margin_all(10)
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", look)
-	p.anchor_left = side
-	p.anchor_right = 1.0 - side
-	p.anchor_top = top
-	p.anchor_bottom = top
-	p.offset_top = down
-	p.offset_bottom = down
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.visible = false
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(box)
-	return p
+## Words with nothing behind them, so with a black edge.
+static func caption(text: String, size: int, color := Color.WHITE) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_constant_override("outline_size", OUTLINE)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("line_spacing", 0)
+	return l

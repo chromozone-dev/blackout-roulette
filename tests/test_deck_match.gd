@@ -5,7 +5,6 @@ const Felt = preload("res://mod/modes/liars_deck/table/felt.gd")
 const Cards = preload("res://mod/modes/liars_deck/rules/cards.gd")
 const Hand = preload("res://mod/modes/liars_deck/rules/hand.gd")
 const Volley = preload("res://mod/sdk/gun/volley.gd")
-const Hud = preload("res://mod/sdk/hud.gd")
 
 const LIAR := {"move": "liar"}
 
@@ -50,7 +49,9 @@ class QuickFelt:
 	var fan := Mine.new()
 	func _init() -> void: add_child(fan)
 	func _process(_delta: float) -> void: pass
-	func hand(event: Dictionary, mine: Array) -> void: shows.append(["hand", event, mine])
+	func hand(event: Dictionary, mine: Array) -> void:
+		shows.append(["hand", event, mine])
+		asked.emit(event.rank)
 	func play(event: Dictionary, line: String, _seed: int) -> void: shows.append(["play", event, line])
 	func call_out(event: Dictionary, line: String) -> void:
 		shows.append(["call", event, line])
@@ -79,6 +80,7 @@ func match_of(charges := 1, dealt := true) -> Array:
 		var felt := QuickFelt.new()
 		felt.session = s
 		felt.shown.connect(func(): s.mode._screen.show_verdict(s.mode._call))
+		felt.asked.connect(s.mode._screen.show_table)
 		swap(s, "_felt", felt)
 		s.mode.seen.me = s.table.local_socket()
 		s.wire.clear()
@@ -130,6 +132,34 @@ func shows(seat, what: String) -> Array:
 
 func ended(seats: Array) -> Array:
 	return seats[0].table.game.roundManager.ended
+
+
+## In the corner of everyone's screen, until the guns come up.
+func test_whose_table_it_is_and_the_last_claim() -> void:
+	var seats := match_of()
+	var dealer = seats[0].mode._dealer
+	var corners := seats.map(func(s): return s.mode._screen._corner)
+	var says := func(corner) -> Array: return [corner._words.who.text, corner._words.claim.text]
+	for corner in corners:
+		ok(corner.visible, "from the deal")
+		eq(corner._pictures.size(), Cards.NAMES.size() + 1, "every card has a picture, and so does the back")
+		eq(corner.shown(), corner.BACK, "it's turned over")
+		corner._process(corner.TURN)
+		eq(corner.shown(), Cards.NAMES[dealer._hand.rank])
+		eq(corner._words.table.text, "%s'S TABLE" % Cards.title(dealer._hand.rank))
+		eq(says.call(corner), [corner.NOTHING, ""])
+	var liar: int = dealer.turn
+	give(seats, liar, [some_card(seats, false), Cards.JOKER, Cards.JOKER, Cards.JOKER, Cards.JOKER])
+	play(seats, cards([0, 1]))
+	for i in 2:
+		eq(says.call(corners[i]), ["YOU CLAIM" if i == liar else "P%d CLAIMS" % liar, Cards.claim(2, dealer._hand.rank)], "not what it was")
+	set_gun(seats, liar, false)
+	var turned_over := []
+	for i in 2:
+		seats[i].mode._felt.shown.connect(func(): turned_over.append(corners[i].visible))
+	play(seats, LIAR)
+	eq(turned_over, [true, true], "you see what they said next to what it was")
+	ok(not corners.any(func(c): return c.visible), "and then it's about the gun")
 
 
 func test_you_only_ever_get_your_own_cards() -> void:
@@ -355,20 +385,19 @@ func test_picking_who_to_shoot() -> void:
 	done(seats)
 
 
-## Drinks are called in the middle, and they mustn't cover what was played.
-func test_the_corner_stays_a_corner() -> void:
+## However long they are.
+func test_there_is_room_for_everyones_name() -> void:
 	var seats := match_of()
 	var screen = seats[0].mode._screen
 	screen.name_of = func(s): return "WWWWWWWWWWWWWWWW%d" % s
-	for rank in Cards.RANKS:
-		screen._seen.rank = rank
-		screen._seen.plays = [{"player": 1, "count": 3}] as Array[Dictionary]
-		screen._seen.turn = 2
-		screen.show_turn(screen._seen)
-		await frames(2)
-		var right: float = screen._top.position.x + screen._top.size.x
-		ok(right <= 960 * Hud.CARDS_FROM, "%s, it ends at %d" % [Cards.title(rank), right])
-	eq(screen._last.text, "WWWWWWWWWW.. PLAYED THREE")
+	screen._seen.plays = [{"player": 1, "count": 3}] as Array[Dictionary]
+	screen._seen.turn = 0
+	screen.show_turn(screen._seen)
+	await frames(2)
+	eq(screen._liar.text, "CALL WWWWWWWWWW.. A LIAR")
+	ok(screen._buttons.get_combined_minimum_size().x < 940, "your turn takes %d" % screen._buttons.get_combined_minimum_size().x)
+	screen._offer([1, 2, 3])
+	ok(screen._targets.get_combined_minimum_size().x < 940, "who to shoot takes %d" % screen._targets.get_combined_minimum_size().x)
 	done(seats)
 
 

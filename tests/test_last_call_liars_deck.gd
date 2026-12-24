@@ -29,6 +29,7 @@ class FakeMutation:
 
 class FakeSession:
 	extends RefCounted
+	var args := {}
 	var added := []
 	func add_child(n: Node) -> void: added.append(n)
 
@@ -408,7 +409,7 @@ func test_the_adapter() -> void:
 	a.session = FakeSession.new()
 	a.mutation = mutation
 	a.enter()
-	var amount := func() -> String: return a._view._amount.text if a._view._box.visible else ""
+	var amount := func() -> String: return a._view._words.text if a._view._count > 0 else "EMPTY" if a._view._count == 0 else ""
 	a.on_load({"type": "load", "lives": 1, "blanks": 0, "round_index": 0, "final_round": false})
 	a.on_hand({"type": "hand", "number": 1, "starter": 0, "rank": K, "cards": {0: 5, 1: 5}, "clicks": {}})
 	eq(amount.call(), "EMPTY")

@@ -19,7 +19,7 @@ mod/
     roster.gd  build.gd     who has the same build
     table.gd                the game's node layout, and the only file that knows it
     heads.gd                everyone's head turns with their camera
-    hud.gd                  cards, notes, the hint
+    hud.gd                  words on screen (the match's name, notes, the hint) and what they look like; choice.gd: one you can click
     voice.gd                what players say, in the box the singleplayer dealer talks in
     gun/                    for games played with the gun: gun_mode.gd (events), gun_adapter.gd,
                             shell_tracker.gd (the odds), discard.gd (getting rid of an item)

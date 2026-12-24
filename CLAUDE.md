@@ -28,6 +28,10 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   `autoplay.gd` calls `heads.put()`. Tests give it a `wire` of their own (`tests/test_heads.gd`); real Steam only in an online match.
 - **Screens over a match** (CanvasLayers) join the group `Hud.SCREENS`: `session.gd` sets their `visible` every frame, off under the game's
   Esc menu, so use a node inside for your own hiding. `-Flags menu=20` takes pictures of it.
+- **What it looks like** (`sdk/hud.gd`, `sdk/choice.gd`): the game's own way, bare white words in its font with a black edge, brackets around what
+  you point at, no boxes. What everyone has to keep in mind goes in the top left corner, your move at the bottom, whatever belongs to a player in the
+  world (their name tag, the table). Bottom left is Last Call's: its calls are printed there (`last_call/receipt.gd` on `paper.gd`; the tab too), and
+  the pot is a glass by your left hand (`pot_glass.gd`). Notes keep `Hud.SIDES` clear for that.
 - **Mutations:** ask `session.has(id)`; each must work without the others: Last Call off means no referee, tab or new items.
   Settled in `session.before_round()`, before the game rolls the first round's charges; never read `settings.mutations` in a
   match (someone may lack the mod). New one: docs/sdk.md, docs/mutations.md.
@@ -64,7 +68,8 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   on two machines. Pictures: `-Flags "mode=liars_dice,shots=dice_"` with `-Screenshots 3`; your seat's bot clicks the real buttons and logs `FAILED: clicking` if that did nothing. `me-liar=1`: your seat calls every bid.
   `spot-on=1`: every hand is a right Spot On.
   What's the same in Liar's Deck is in `sdk/gun/hand_mode.gd`, `hand_screen.gd` and `tabletop.gd` (the queue of moves).
-  A host's own move goes through in the same frame, a client's doesn't: Godot 4.1 loses a box's size if it's hidden together with something in it (`screen.gd`'s `_fit()`).
+  The gun comes to whoever pays over the cups (`held.gd`'s `OVER`, unit-tested).
+  A host's own move goes through in the same frame, a client's doesn't.
 - **Liar's Deck** (`modes/liars_deck/`): same bones as Liar's Dice, but no shot is the game's: everyone has a revolver (`looks.each_their_own`,
   `revolver/own.gd`) and `sdk/gun/volley.gd` does what the game's shot does, for several at once, on every machine. The game only hears "end turn"
   (`UserEndTurn_Packet`) with the winner, -1 for not yet or `NOBODY` (-2); then it asks for the next load, which is the next hand.
@@ -72,7 +77,7 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   never what, and "aimed" never at whom.** The host waits as long as `table/felt.gd` takes (`seconds_of_call`, `seconds_of_shots`): change a step, change
   those. `fan.gd` (someone's cards; `palm` is what they're held by: yours hangs from the camera, theirs from `grip.gd`'s hand), `deck.gd` (the deck
   and the pile on it: only the last play stays in front of someone, and on a call every hand goes there, so what's turned over has the room),
-  `tally.gd` (clicks, "2/6": on the game's name tags, yours on the table). Keep its panel small, `Hud.CARDS_FROM` is where Last Call's drink cards start.
+  `tally.gd` (clicks, "2/6": on the game's name tags, yours on the table). `ui/table_corner.gd`: whose table it is and the last claim (`felt.gd` says when, with `asked`). Keep it narrow, `Hud.CARDS_FROM` is where the middle of the screen starts.
   Tests: `tests/test_liars_deck.gd` (rules), `test_deck_match.gd` (two machines; stand-ins shared in `hand_match.gd`), `test_volley.gd`, `test_deck_table.gd`.
   Pictures: `-Flags "mode=liars_deck,shots=deck_" -Screenshots 3`, with `rig=chaos` or `master` (`many=3`), `live=1`, `ring=1` (with those: nobody left), `clicks=3`.
   `docs/liars-deck.md` has the rules, `tools/liars_deck_sim.gd` its numbers.

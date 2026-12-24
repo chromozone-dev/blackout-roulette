@@ -4,9 +4,11 @@
 extends Node
 
 const CAMERA := "select opponent" # the game's own
+const HINT := 30.0 # seconds, unless you've picked by then
 
 var props    # MP_UserInstanceProperties, yours
 var _session # sdk/session.gd
+var _hint := ""
 
 
 static func open(session, p, hint: String) -> Node:
@@ -22,7 +24,8 @@ static func open(session, p, hint: String) -> Node:
 	it._show(true)
 	session.mode.picker = it
 	if hint != "":
-		session.hud.show_note(hint, 4.0)
+		it._hint = hint
+		session.hud.show_note(hint, HINT)
 	return it
 
 
@@ -36,6 +39,7 @@ func close() -> void:
 			other.hover_pan.Disable()
 		_show(false)
 	_session.mode.picker = null
+	_session.hud.drop_note(_hint)
 	queue_free()
 
 

@@ -5,8 +5,10 @@ extends CanvasLayer
 signal chosen(move: Dictionary) # for the dealer's play()
 
 const Hud = preload("../hud.gd")
+const Choice = preload("../choice.gd")
 
-const MARGIN := 10.0
+const MARGIN := 14.0
+const BELOW := 22.0  # from the edge: your move is under the table's, where there's nothing to see
 const LONGEST_NAME := 12 # Steam's go to 32
 const RED := Color(0.86, 0.12, 0.08)
 const LIAR := Color(1.0, 0.45, 0.38) # on a button
@@ -46,13 +48,51 @@ func _name_unless_you(socket: int, me: int) -> String:
 	return all if all.length() <= LONGEST_NAME else all.left(LONGEST_NAME - 2).strip_edges() + ".."
 
 
-## Once what's in a box has changed: shows it again, which is when it's really measured. Or Godot 4.1 can leave it too
-## small, with everything sticking out. A box that's hidden in the same frame as something in it (the host calls
-## someone a liar) still remembers its old size as the last one, and takes going back to that for no change at all.
-func _fit(box: PanelContainer) -> void:
-	if box.visible:
-		box.hide()
-		box.show()
+## Your move: a row at the bottom.
+func _moves() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 22)
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.offset_bottom = -BELOW + 14
+	row.offset_top = row.offset_bottom - Choice.HIGH
+	add_child(row)
+	return row
+
+
+## Words across the screen, so far from its top (or, below 0, its bottom).
+func _across(size: int, color: Color, y: float) -> Label:
+	var l := _plain("", size, color)
+	l.set_anchors_preset(Control.PRESET_TOP_WIDE if y >= 0 else Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = y
+	add_child(l)
+	return l
+
+
+## The black strip the game talks on, around the middle of the screen's `down` (0 to 1). It's as big as what's put in its
+## first child.
+func _strip(down: float) -> PanelContainer:
+	var black := StyleBoxFlat.new()
+	black.bg_color = Color.BLACK
+	black.set_content_margin_all(8)
+	black.content_margin_left = 18
+	black.content_margin_right = 18
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", black)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = down
+	p.anchor_bottom = down
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 0)
+	p.add_child(box)
+	return p
 
 
 # --- The pieces ------------------------------------------------------------------------------------------------------
@@ -74,27 +114,6 @@ static func _gap(wide: float) -> Control:
 
 
 static func _plain(text: String, size: int, color: Color) -> Label:
-	var l := Hud.label(text, size, color)
+	var l := Hud.caption(text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return l
-
-
-static func _button(text: String, wide: float, what: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(wide, 36)
-	b.focus_mode = Control.FOCUS_NONE # Enter and the arrows are ours
-	b.add_theme_font_override("font", Hud.font())
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_color_override("font_color", Hud.TEXT)
-	b.add_theme_color_override("font_hover_color", Hud.YOU)
-	b.add_theme_color_override("font_disabled_color", Color(Hud.DIM, 0.35))
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var look := StyleBoxFlat.new()
-		look.bg_color = {"normal": Color(0.13, 0.05, 0.04), "hover": Color(0.24, 0.07, 0.05), "pressed": Color(0.34, 0.1, 0.06), "disabled": Color(0.07, 0.05, 0.05)}[state]
-		look.border_color = Hud.EDGE if state != "disabled" else Color(Hud.EDGE, 0.3)
-		look.set_border_width_all(1)
-		look.set_content_margin_all(4)
-		b.add_theme_stylebox_override(state, look)
-	b.pressed.connect(what)
-	return b

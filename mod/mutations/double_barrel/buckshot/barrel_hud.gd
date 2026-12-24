@@ -107,8 +107,6 @@ func _draw_barrels() -> void:
 	var picking: bool = p != null
 	var w := _view.size.x
 	var at := [Vector2(w / 2 - 22, 48), Vector2(w / 2 + 22, 48)]
-	var lines := int(picking) + int(_news != "")
-	_view.draw_rect(Rect2(0, 4 if picking else 22, w, (70 if picking else 52) + 14 * lines), Color(Hud.BG, 0.7))
 	var picked: Array = []
 	if picking:
 		picked = [0, 1] if barrels.selected == Barrels.BOTH else [barrels.selected]

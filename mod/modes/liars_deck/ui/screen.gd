@@ -1,6 +1,6 @@
-## The screen in a hand: whose table it is and what was just played, and your move when it's up to you: which cards, or who
-## to shoot. That's all: how many cards someone has, and what their gun's at, is there to see (../table/felt.gd). This says
-## which cards are picked, from what seen.gd knows; whether that's allowed is up to the host.
+## The screen in a hand: whose table it is and the last claim (table_corner.gd), and your move when it's up to you: which cards,
+## or who to shoot. That's all: how many cards someone has and what their gun's at is there to see (../table/felt.gd). This
+## says which cards are picked, from what seen.gd knows; whether that's allowed is up to the host.
 ##
 ## With the mouse, the keys (1 to 5, Enter to play or fire, L for liar, the arrows to pick someone) or a controller (its pad,
 ## X to pick a card, A, Y).
@@ -14,14 +14,10 @@ const Seen = preload("../rules/seen.gd")
 const Cards = preload("../rules/cards.gd")
 const Hand = preload("../rules/hand.gd")
 const Round = preload("../rules/round.gd")
-const Guns = preload("../rules/guns.gd")
+const TableCorner = preload("table_corner.gd")
 
-const KEYS := "1-5: PICK UP TO THREE  ·  ENTER: PLAY  ·  L: LIAR"
-const KEYS_FIRST := "1-5: PICK UP TO THREE  ·  ENTER: PLAY"
-const KEYS_AIM := "ARROWS: PICK  ·  ENTER: FIRE"
-const SIZE_RANK := 22
-const SMALLEST := 9
-const WIDEST := 960 * Hud.CARDS_FROM - MARGIN - 28.0 # the corner's text: a drink card starts next to it
+const PICK := "PICK UP TO THREE"
+const SIZE_VERDICT := 18
 
 var fan = null             # ../table/fan.gd: yours, to see what's clicked
 var order := func(sockets: Array) -> Array: return sockets # who's on your left first
@@ -30,63 +26,30 @@ var _seen := Seen.new()
 var _at := -1              # who you're about to shoot
 var _aimed := false        # you've picked
 
-var _top: PanelContainer
-var _rank: Label
-var _last: Label
-var _bottom: PanelContainer
+var _corner: TableCorner
 var _buttons: HBoxContainer
-var _play: Button
-var _liar: Button
+var _play: Choice
+var _liar: Choice
 var _targets: HBoxContainer
-var _fire: Button
+var _fire: Choice
 var _hint: Label
-var _result: PanelContainer
-var _turned: Label
 var _verdict: Label
 
 
-func _init() -> void:
+## `model`: the cards'.
+func _init(model: String) -> void:
 	super()
-	_top = Hud.panel(0.0, 0.0, MARGIN) # in the corner, and narrow: the middle's for whoever you look at, and for drinks
-	_top.anchor_right = 0.0
-	_top.offset_left = MARGIN
-	_top.offset_right = MARGIN
-	_top.grow_horizontal = Control.GROW_DIRECTION_END
-	var box: VBoxContainer = _top.get_child(0)
-	box.add_theme_constant_override("separation", 1)
-	_rank = _plain("", SIZE_RANK, Hud.TEXT)
-	box.add_child(_rank)
-	_last = _plain("", Hud.SIZE_DETAIL, Hud.YOU)
-	box.add_child(_last)
-	add_child(_top)
-
-	_bottom = Hud.panel(0.5, 1.0, -MARGIN)
-	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box = _bottom.get_child(0)
-	box.add_theme_constant_override("separation", 5)
-	_buttons = _row(box, 8)
-	_play = _button("", 190, _choose_play)
+	_corner = TableCorner.new(model)
+	add_child(_corner)
+	_buttons = _moves()
+	_play = Choice.new("", "", _choose_play)
 	_buttons.add_child(_play)
-	_liar = _button("LIAR!", 100, _choose_liar)
-	_liar.add_theme_color_override("font_color", LIAR)
+	_liar = Choice.new("", "L", _choose_liar, LIAR)
 	_buttons.add_child(_liar)
-	_targets = _row(box, 8)
-	_fire = _button("FIRE", 90, _choose_fire)
-	_fire.add_theme_color_override("font_color", LIAR)
-	_hint = Hud.label("", Hud.SIZE_NOTE, Hud.DIM)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
-	box.add_child(_hint)
-	add_child(_bottom)
-
-	_result = Hud.panel(0.5, 1.0, -46)
-	_result.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box = _result.get_child(0)
-	box.add_theme_constant_override("separation", 0)
-	_turned = _plain("", Hud.SIZE_TITLE, Hud.TEXT)
-	box.add_child(_turned)
-	_verdict = _plain("", Hud.SIZE_DETAIL, Hud.DIM)
-	box.add_child(_verdict)
-	add_child(_result)
+	_targets = _moves()
+	_fire = Choice.new("FIRE", "ENTER", _choose_fire, LIAR)
+	_hint = _across(Hud.SIZE_DETAIL, Hud.TEXT, -88)
+	_verdict = _across(SIZE_VERDICT, Color.WHITE, -58)
 
 
 func _exit_tree() -> void:
@@ -100,7 +63,7 @@ func hide_all() -> void:
 	super()
 	_at = -1
 	_aimed = false
-	for c in [_top, _bottom, _result]:
+	for c in [_corner, _buttons, _targets, _hint, _verdict]:
 		c.hide()
 
 
@@ -110,44 +73,35 @@ func dealing(seen: Seen) -> void:
 	_seen = seen
 
 
-## The play that stands. Whose turn it is you see: you're looking at them.
+## They're being dealt: this is what the hand's about.
+func show_table(rank: int) -> void:
+	_corner.ask_for(rank)
+
+
+## They say it.
+func show_claim(player: int, count: int) -> void:
+	_corner.claim(_name(player), player == _seen.me, count, _seen.rank)
+
+
+## Whose turn it is you see: you're looking at them.
 func show_turn(seen: Seen) -> void:
 	_seen = seen
-	_result.hide()
-	var last := seen.standing()
-	_top.show()
-	_say(_rank, "%s'S TABLE" % Cards.title(seen.rank), SIZE_RANK)
-	if last.is_empty():
-		_say(_last, "YOU OPEN" if seen.my_turn() else "%s OPENS" % _name(seen.turn), Hud.SIZE_DETAIL)
-	else:
-		_say(_last, "%s PLAYED %s" % [_name(last.player), Cards.NUMBERS[last.count]], Hud.SIZE_DETAIL)
-	_fit(_top)
+	_verdict.hide()
 	_ask()
-
-
-## As big as that, or as small as it takes to stay in the corner.
-func _say(label: Label, text: String, size: int) -> void:
-	label.text = text
-	while size > SMALLEST and Hud.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > WIDEST:
-		size -= 1
-	label.add_theme_font_size_override("font_size", size)
 
 
 ## Someone's had enough.
 func show_call() -> void:
 	_asking = false
-	_top.hide()
-	_bottom.hide()
+	_buttons.hide()
+	_hint.hide()
 
 
 ## The cards have been turned over.
 func show_verdict(call: Dictionary) -> void:
-	var cards: Array = call.cards
-	_turned.text = " · ".join(cards.map(func(c): return Cards.title(c)))
-	_turned.add_theme_color_override("font_color", {Hand.TRUE: Hud.TEXT, Hand.LIE: RED}.get(call.verdict, Hud.YOU))
 	_verdict.text = _what_now(call)
-	_result.show()
-	_fit(_result)
+	_verdict.add_theme_color_override("font_color", {Hand.TRUE: Color.WHITE, Hand.LIE: LIAR}.get(call.verdict, Hud.YOU))
+	_verdict.show()
 
 
 func _what_now(call: Dictionary) -> String:
@@ -162,17 +116,17 @@ func _what_now(call: Dictionary) -> String:
 ## Whoever has a shot picks who it's for.
 func show_aiming(seen: Seen) -> void:
 	_seen = seen
-	_result.hide()
+	_verdict.hide()
+	_corner.hide()
 	_asking = seen.my_shot() and not _aimed
-	_bottom.visible = not seen.aiming.is_empty()
 	_buttons.hide()
 	_targets.visible = _asking
+	_hint.visible = not seen.aiming.is_empty()
 	if _asking:
 		_offer(order.call(seen.others()))
 	else:
 		var waiting: Array = seen.aiming.filter(func(s): return s != seen.me).map(_name)
 		_hint.text = "WAITING FOR %s" % ", ".join(waiting) if not waiting.is_empty() else ""
-	_fit(_bottom)
 
 
 func _offer(others: Array) -> void:
@@ -183,19 +137,18 @@ func _offer(others: Array) -> void:
 		if c != _fire:
 			c.queue_free()
 	for s in others:
-		var b := _button(_name(s), 90, _look.bind(s))
+		var b := Choice.new(_name(s), "", _look.bind(s))
 		b.set_meta("socket", s)
 		_targets.add_child(b)
 	_targets.add_child(_fire)
-	var clicked := Guns.count(int(_seen.clicks.get(_seen.me, 0)))
-	_hint.text = "  ·  ".join(["SHOOT WHO?"] + (["YOUR GUN: %s" % clicked] if clicked != "" else []) + [KEYS_AIM])
+	_hint.text = "SHOOT WHO?"
 	_look(others[(others.size() - 1) / 2]) # who's across
 
 
 ## The guns are about to go off.
 func show_nothing() -> void:
 	_asking = false
-	for c in [_top, _bottom, _result]:
+	for c in [_corner, _buttons, _targets, _hint, _verdict]:
 		c.hide()
 
 
@@ -217,15 +170,17 @@ func _name(socket: int) -> String:
 
 func _ask() -> void:
 	_asking = _seen.my_turn()
-	_bottom.visible = _asking
-	_buttons.show()
 	_targets.hide()
+	_buttons.visible = _asking
+	_hint.visible = _asking
 	if not _asking:
 		return
-	_liar.visible = not _seen.standing().is_empty()
-	_hint.text = "NOBODY ELSE HAS CARDS: CALL IT" if _seen.must_call() else KEYS if _liar.visible else KEYS_FIRST
+	var last := _seen.standing()
+	_liar.visible = not last.is_empty()
+	_liar.text = "CALL %s A LIAR" % _name(last.player) if _liar.visible else ""
+	_play.visible = not _seen.must_call()
+	_hint.text = "NOBODY ELSE HAS CARDS: CALL IT" if _seen.must_call() else ""
 	update_picks()
-	_fit(_bottom)
 
 
 func _chosen() -> Array:
@@ -236,7 +191,9 @@ func _chosen() -> Array:
 func update_picks() -> void:
 	var which := _chosen()
 	_play.disabled = _seen.refusal(which) != ""
-	_play.text = "PLAY" if which.is_empty() else "PLAY %s" % Cards.claim(which.size(), _seen.rank)
+	_play.text = PICK if which.is_empty() else "PLAY %s" % Cards.claim(which.size(), _seen.rank)
+	_play.key = "1 - 5" if which.is_empty() else "ENTER"
+	_play.add_theme_color_override("font_disabled_color", Hud.TEXT if which.is_empty() else Color(Hud.DIM, 0.6))
 
 
 ## Picking another one says why that won't do, if it won't.
@@ -246,7 +203,7 @@ func _pick(card: int) -> void:
 	picked.emit(card)
 	update_picks()
 	var why := _seen.refusal(_chosen())
-	_hint.text = why.to_upper() if why == Hand.ON_ITS_OWN else KEYS if _liar.visible else KEYS_FIRST
+	_hint.text = why.to_upper() if why == Hand.ON_ITS_OWN else ""
 
 
 func _choose_play() -> void:
@@ -265,7 +222,8 @@ func _choose(move: Dictionary) -> void:
 	if not _asking:
 		return
 	_asking = false
-	_bottom.hide()
+	for c in [_buttons, _targets, _hint]:
+		c.hide()
 	chosen.emit(move)
 
 
@@ -277,7 +235,7 @@ func _look(socket: int) -> void:
 	_at = socket
 	for b in _targets.get_children():
 		if b != _fire:
-			b.add_theme_color_override("font_color", Hud.YOU if b.get_meta("socket") == socket else Hud.TEXT)
+			b.picked = b.get_meta("socket") == socket
 	looked.emit(socket)
 
 
@@ -346,7 +304,7 @@ func _step(by: int, aiming: bool) -> void:
 ## On your cards. The buttons have their own.
 func _mouse(event: InputEventMouse) -> bool:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or _bottom.get_global_rect().has_point(event.position):
+	if camera == null or _buttons.get_children().any(func(b): return b.visible and b.get_global_rect().has_point(event.position)):
 		return false
 	var card: int = fan.at(camera, event.position)
 	if event is InputEventMouseMotion:

@@ -55,7 +55,8 @@ func enter() -> void:
 	_felt.voice = _voice
 	_felt.shown.connect(func(): _screen.show_verdict(_call))
 	session.add_child(_felt)
-	_screen = DeckScreen.new()
+	_screen = DeckScreen.new(session.path(Felt.Fan.MODEL))
+	_felt.asked.connect(_screen.show_table)
 	_screen.name_of = session.table.name_of
 	_screen.order = _around
 	_screen.chosen.connect(_choose)
@@ -191,6 +192,7 @@ func _hear(event: Dictionary, turn: int) -> void:
 		"play":
 			var claim := Cards.claim(event.count, seen.rank)
 			session.log_line("%s: %s" % [session.table.name_of(event.player), claim])
+			_felt.then(_screen.show_claim.bind(event.player, event.count))
 			_felt.play(event, claim + ".", seen.number * 100 + seen.plays.size())
 			_felt.turn_to(turn)
 			_felt.then(_show_turn.bind(seen.number, seen.plays.size()))
@@ -225,7 +227,7 @@ func _show_turn(number: int, plays: int) -> void:
 	_screen.fan = _felt.my_fan()
 	_felt.your_turn(seen.my_turn())
 	_screen.show_turn(seen)
-	session.dev.debug_snapshots("deck_turn_%s" % ("mine" if seen.my_turn() else "theirs"), [0.9])
+	session.dev.debug_snapshots("deck_turn_%s" % ("mine" if seen.my_turn() else "theirs"), [0.9, 2.2])
 	_point(_screen.asking())
 
 

@@ -248,7 +248,6 @@ func _peek(on: bool) -> void:
 		return
 	_peeking = on
 	_cups.peek(seen.me, on)
-	_screen.peek(on)
 	session.heads.nod = NOD if on else 0.0
 	session.ask("peek", {"number": seen.number, "on": on})
 
@@ -293,7 +292,7 @@ func _turn_gun_to(socket: int) -> void:
 	_unpaid.erase(socket)
 	session.table.game_state().MAIN_active_current_turn_socket = socket
 	session.table.intermediary().centerpiece.MoveToSocket(socket)
-	session.dev.debug_snapshots("dice_pay_%s" % ("mine" if socket == seen.me else "theirs"), [1.0, 2.5, 3.6, 5.0, 6.0, 7.5])
+	session.dev.debug_snapshots("dice_pay_%s" % ("mine" if socket == seen.me else "theirs"), [1.0, 1.9, 2.1, 2.3, 3.6, 5.0, 6.0, 7.5])
 	_cups.turn_to(socket)
 
 

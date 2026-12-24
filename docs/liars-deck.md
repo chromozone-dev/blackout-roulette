@@ -43,7 +43,7 @@ counts as a lie, so nobody has to pull their own trigger, and whoever called ope
 ## At the table
 
 - **Only the last play** lies in front of someone: those are the cards you can call. Once the next player has played, they go onto the pile
-  in the middle. The corner of the screen says whose table it is and how many were played.
+  in the middle. The corner of the screen shows whose table it is and the last claim, until the guns come up.
 - **Pick cards** by clicking them, or with **1** to **5** (or the arrows and Space). Then **PLAY** (Enter) or **LIAR!** (L).
 - **Shooting someone:** click their name (or use the arrows) and you look at them, with your revolver up. Then **FIRE** (Enter).
 - With a controller: the pad and X to pick, A to play or fire, Y for liar.

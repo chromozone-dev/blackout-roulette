@@ -44,7 +44,7 @@ Nobody picks a target here, so the rules are about luck, nerve and what you knew
 
 | Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
 |---|---|---|---|---|---|---|
-| `the_pot` | The Pot | Every click puts a sip in the pot, and whoever gets the live drinks it. If a load ends without a bang, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a click | 1 sip a click | 2 sips a click |
+| `the_pot` | The Pot | Every click puts a sip in the pot, and whoever gets the live drinks it. If a load ends without a bang, the pot stays for the next. It's the glass by your left hand, and starts empty each round | You | 1 sip a click | 1 sip a click | 2 sips a click |
 | `brave_blank` | Brave Blank | Pull at **even odds or worse** (from `brave_blank_threshold`, 50%: the fifth chamber), without knowing what's coming, and hear a click | Others | 1 sip | 2 sips | 3 sips |
 | `short_straw` | Short Straw | Get the live on the very first pull of a load (unless you put it there with an inverter) | You hand out | off | 2 sips | 3 sips |
 | `untouchable` | Untouchable | Six clicks in a row, reloads included: a whole cylinder's worth | You hand out | 1 sip | 2 sips | 3 sips |
@@ -66,7 +66,7 @@ About bluffing, believing it and being right. A call only comes once all the dic
 
 | Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
 |---|---|---|---|---|---|---|
-| `the_pot` | The Pot | Every raise puts a sip in the pot (opening is free), and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it each. If a hand is called off, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a raise | 1 sip a raise | 2 sips a raise |
+| `the_pot` | The Pot | Every raise puts a sip in the pot (opening is free), and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it each. If a hand is called off, the pot stays for the next. It's the glass by your left hand, and starts empty each round | You | 1 sip a raise | 1 sip a raise | 2 sips a raise |
 | `bald_faced_lie` | Bald-Faced Lie | Get caught bidding a number you have **none** of. A one under your cup counts as having some | You | 2 sips | 4 sips | chug |
 | `lie_detector` | Lie Detector | Catch your second liar in a round (then count again) | You hand out | 1 sip | 3 sips | shot |
 | `long_shot` | Long Shot | Get called on a bid that was **unlikely** (below `long_shot_threshold`, 25%, for someone who hasn't seen any dice), and it's true | Others | 2 sips | 3 sips | 4 sips |
@@ -92,7 +92,7 @@ the guns once they've all gone off, so nothing is given away.
 
 | Id | Rule | Trigger | Who | Casual | Standard | Degenerate |
 |---|---|---|---|---|---|---|
-| `the_pot` | The Pot | Every play puts a sip in the pot (everyone's first of a hand is free), and whoever has to pull their own trigger drinks it. After Master that's whoever gets picked, hit or not; after Chaos everyone still in, all of it each. If a hand is called off, the pot stays for the next. It's in the corner of everyone's screen, and starts empty each round | You | 1 sip a play | 1 sip a play | 2 sips a play |
+| `the_pot` | The Pot | Every play puts a sip in the pot (everyone's first of a hand is free), and whoever has to pull their own trigger drinks it. After Master that's whoever gets picked, hit or not; after Chaos everyone still in, all of it each. If a hand is called off, the pot stays for the next. It's the glass by your left hand, and starts empty each round | You | 1 sip a play | 1 sip a play | 2 sips a play |
 | `bald_faced_lie` | Bald-Faced Lie | Get caught playing two or three cards, and **not one** of them is real. A joker is | You | 1 sip | 4 sips | chug |
 | `lie_detector` | Lie Detector | Catch your second liar in a round (then count again). Chaos and Master are no lies | You hand out | 1 sip | 3 sips | shot |
 | `bar_fight` | Bar Fight | Chaos gets turned over | Everyone, also who's out | off | 2 sips | 3 sips |
@@ -107,7 +107,7 @@ the guns once they've all gone off, so nothing is given away.
 get Clean Sweep and By a Thread, so those aren't here.
 
 After The Pot there's at most one call about the cards in a hand. A second liar who turns out to be a Bald-Faced Lie isn't lost to Lie
-Detector: it comes with the next one you catch. If several die at once, there's one card for all of them: nobody was first, so they share
+Detector: it comes with the next one you catch. If several die at once, there's one call for all of them: nobody was first, so they share
 First Blood, and for Last Rites they drink to each other.
 
 There are no items at this table either.

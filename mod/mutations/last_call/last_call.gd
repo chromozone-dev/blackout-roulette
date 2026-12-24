@@ -18,6 +18,7 @@ const OPTIONS := preload("options.gd")
 
 const Tab = preload("tab.gd")
 const TabView = preload("tab_view.gd")
+const Receipt = preload("receipt.gd")
 const Drinks = preload("drinks.gd")
 const RulesPage = preload("rules_page.gd")
 const Items = preload("bar/items.gd")
@@ -26,6 +27,7 @@ const DrinkItem = preload("bar/drink_item.gd")
 var tab := Tab.new()
 var referee              # host: referee.gd
 var _view: TabView
+var _receipt: Receipt
 ## The rules in play: ours as host, the host's as client.
 var _rules := {}
 var _dials := {}
@@ -44,12 +46,15 @@ func prepare() -> void:
 	_view = TabView.new()
 	_view.last_call = self
 	session.add_child(_view)
+	_receipt = Receipt.new(session)
+	session.add_child(_receipt)
 	await adapter.prepare()
 
 
 func retire() -> void:
-	if is_instance_valid(_view):
-		_view.queue_free()
+	for n in [_view, _receipt]:
+		if is_instance_valid(n):
+			n.queue_free()
 
 
 func report() -> Dictionary:
@@ -129,19 +134,20 @@ func _apply(call: Dictionary) -> void:
 	var names = session.table
 	var who: Array = call.get("drinks", []).map(func(d): return "%s %s %d" % [names.name_of(int(d.socket)), d.kind, int(d.count)])
 	session.log_line("CALL %s (%s): %s" % [call.rule, String(call.get("detail", "")).replace("{subject}", names.name_of(int(call.get("subject", -1)))), ", ".join(who)])
-	session.later(float(call.get("delay", 0.0)), session.hud.show_card.bind(_card(call)))
+	if _receipt != null: # nothing to print on before prepare()
+		session.later(float(call.get("delay", 0.0)), _receipt.print_call.bind(_printed(call)))
 
 
-## A call as a card (sdk/hud.gd).
-func _card(call: Dictionary) -> Dictionary:
+## A call as it's printed (receipt.gd).
+func _printed(call: Dictionary) -> Dictionary:
 	var subject := int(call.get("subject", -1))
 	var me: int = session.table.local_socket()
 	var name := func(socket: int) -> String: return String(session.table.name_of(socket)).to_upper()
 	var lines: Array = call.get("drinks", []).map(func(d):
 		var you := int(d.socket) == me
-		return {"you": you, "text": "%s  —  %s" % ["YOU" if you else name.call(int(d.socket)), Drinks.label(d.kind, int(d.count))]})
+		return ["YOU" if you else name.call(int(d.socket)), Drinks.label(d.kind, int(d.count)), you])
 	var handout: Dictionary = call.get("handout", {})
 	if not handout.is_empty():
 		var you := subject == me
-		lines.append({"you": you, "text": "%s OUT %s" % ["YOU HAND" if you else name.call(subject) + " HANDS", Drinks.label(handout.kind, int(handout.count))]})
-	return {"id": call.rule, "title": call.title, "detail": String(call.get("detail", "")).replace("{subject}", name.call(subject)), "lines": lines}
+		lines.append(["YOU HAND OUT" if you else name.call(subject) + " HANDS OUT", Drinks.label(handout.kind, int(handout.count)), you])
+	return {"id": call.rule, "title": call.title, "detail": String(call.get("detail", "")).replace("{subject}", name.call(subject)), "entries": lines}

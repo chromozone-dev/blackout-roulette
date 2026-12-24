@@ -4,7 +4,7 @@ extends "../bar/bar_adapter.gd"
 
 const Referee = preload("referee.gd")
 const Pot = preload("pot.gd")
-const PotView = preload("../pot_view.gd")
+const PotGlass = preload("../pot_glass.gd")
 
 ## Each of these saves a charge, and a load only ever costs one: with more of them a round wouldn't end.
 ## The drinks take the cigarettes' place.
@@ -13,7 +13,7 @@ const NEEDS := {
 	"supply": {Items.MOONSHINE: 1, Items.LIQUID_COURAGE: 1, Items.ROUND_ON_THE_HOUSE: 1},
 }
 
-var _view: PotView
+var _view: PotGlass
 
 
 func make_referee(rules: Dictionary, dials: Dictionary) -> Referee:
@@ -30,7 +30,7 @@ func banner() -> Array:
 
 func enter() -> void:
 	super()
-	_view = PotView.new(Pot.new())
+	_view = PotGlass.new(session, Pot.new())
 	session.add_child(_view)
 
 

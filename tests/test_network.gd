@@ -169,7 +169,7 @@ func test_every_screen_keeps_the_pot_the_host_calls() -> void:
 	var pull := func(who: int, shell: String) -> void:
 		for b in bars:
 			b.on_shot({"type": "shot", "shooter": who, "target": who, "shell": shell, "target_health_after": 1})
-	var pots := func() -> Array: return bars.map(func(b): return b._view._amount.text)
+	var pots := func() -> Array: return bars.map(func(b): return b._view._words.text if b._view._count > 0 else "EMPTY")
 	for b in bars:
 		b.on_load({"type": "load", "lives": 1, "blanks": 5, "round_index": 0, "final_round": false})
 	pull.call(0, "blank")

@@ -4,12 +4,12 @@ extends "../../../modes/liars_deck/adapter.gd"
 
 const Referee = preload("referee.gd")
 const Pot = preload("pot.gd")
-const PotView = preload("../pot_view.gd")
+const PotGlass = preload("../pot_glass.gd")
 
 ## Seconds from an event to its cards.
 const DELAY := {"load": 1.0, "call": 0.5, "shot": 0.5, "round_won": 2.0}
 
-var _view: PotView
+var _view: PotGlass
 
 
 func make_referee(rules: Dictionary, dials: Dictionary) -> Referee:
@@ -21,7 +21,7 @@ func banner() -> Array:
 
 
 func enter() -> void:
-	_view = PotView.new(Pot.new())
+	_view = PotGlass.new(session, Pot.new())
 	session.add_child(_view)
 
 
