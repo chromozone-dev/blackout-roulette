@@ -11,7 +11,8 @@ var _session # sdk/session.gd
 var _hint := ""
 
 
-static func open(session, p, hint: String) -> Node:
+## `among`: only these, if there are any.
+static func open(session, p, hint: String, among := []) -> Node:
 	var it := new()
 	it.name = "picker"
 	it.props = p
@@ -19,7 +20,7 @@ static func open(session, p, hint: String) -> Node:
 	session.add_child(it)
 	p.cam.BeginLerp(CAMERA)
 	for other in session.table.all_props():
-		if other != p:
+		if other != p and (among.is_empty() or int(other.socket_number) in among):
 			other.hover_pan.SetState() # only if they're alive
 	it._show(true)
 	session.mode.picker = it

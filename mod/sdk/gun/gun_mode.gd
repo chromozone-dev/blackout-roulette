@@ -8,6 +8,7 @@ const ShellTracker = preload("shell_tracker.gd")
 const Discard = preload("discard.gd")
 const GameItems = preload("game_items.gd")
 const ItemInstaller = preload("items/installer.gd")
+const Roster = preload("../roster.gd")
 
 var discard := Discard.new() # host: the one being answered
 var loads := 0
@@ -16,9 +17,14 @@ var pace := {"seconds": 0.0, "loads": 0, "shots": 0, "items": 0}
 var picker = null # sdk/gun/items/picker.gd, while you're the one picking
 var _round := -1
 var _handed := {} # host: item id -> how many players took from the briefcase this round
+var _installed: Array = [] # keys of the new items this machine can show
 
 
 # --- Setting up ----------------------------------------------------------------------------------------
+
+func leave() -> void:
+	_deal([])
+
 
 func tune(customization: Dictionary, recommended: bool) -> Dictionary:
 	return fill_settings(customization, [needs()] + playing().map(func(a): return a.needs()), recommended)
@@ -164,7 +170,42 @@ func stamp(packet: Dictionary) -> void:
 
 ## What this gamemode brings itself (new_items()), by id; use_item() is told when one's used.
 func own_items() -> Array:
-	return []
+	return get_script().new_items().map(func(spec): return int(spec.id))
+
+
+func prepare() -> void:
+	if not own_items().is_empty():
+		_installed = await ItemInstaller.of(session).installed()
+
+
+func report() -> Dictionary:
+	return {"items": _installed}
+
+
+## Host: they go in the briefcase once everyone's computer has them.
+func on_roster() -> void:
+	var theirs := {}
+	var said: Dictionary = session.reports(session.GAMEMODE)
+	for id in said:
+		theirs[id] = said[id].get("items", []) if said[id].get("items", []) is Array else []
+	_deal(Roster.shared(_installed, theirs))
+
+
+## Of its own ones: these, by key, and no others.
+func _deal(keys: Array) -> void:
+	var gs = session.table.game_state()
+	if gs == null or not session.is_host():
+		return
+	var only = session.args.get("new-items", "") # testing: --blackout-new-items=gun_oil,bad_penny
+	for spec in get_script().new_items():
+		for r in gs.MAIN_item_resource_array:
+			if r.id == int(spec.id):
+				r.distribution_enabled = spec.key in keys and (not only is String or only == "" or spec.key in only.split(","))
+
+
+## Host: does everyone get something from the briefcase before the next load?
+func deals_now() -> bool:
+	return true
 
 
 ## On every machine, for the user's instance.
@@ -185,6 +226,7 @@ func is_out_of(id: int) -> bool:
 		func(n): return int(_handed.get(id, 0)) >= int(n.get("supply", {}).get(id, 1 << 30)))
 
 
+## Host: someone took one.
 func handed_out(id: int) -> void:
 	_handed[id] = int(_handed.get(id, 0)) + 1
 

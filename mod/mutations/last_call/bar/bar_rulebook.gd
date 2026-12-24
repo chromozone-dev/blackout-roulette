@@ -63,12 +63,14 @@ func eased(r: Dictionary) -> Dictionary:
 	super(r)
 	r.moonshine = rule(true, Drinks.SIP, 4)
 	r.liquid_courage.count = 2
-	r.self_own.count = 2
+	if r.has("self_own"): # not at every table
+		r.self_own.count = 2
 	return r
 
 
 func pushed(r: Dictionary) -> Dictionary:
 	super(r)
 	r.liquid_courage = rule(true, Drinks.SHOT, 1)
-	r.self_own = rule(true, Drinks.CHUG)
+	if r.has("self_own"):
+		r.self_own = rule(true, Drinks.CHUG)
 	return r

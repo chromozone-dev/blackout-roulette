@@ -8,7 +8,6 @@ signal shown               # they're all up, and everyone's had a look
 const Bids = preload("../rules/bids.gd")
 const Cup = preload("cup.gd")
 const Hands = preload("hands.gd")
-const Things = preload("things.gd")
 
 ## In a player's own space (sdk/table.gd's seat_of()): the flat ring between the plate and the tray. The gun turns inside
 ## of it: a cup is 3.3 from the middle, dice and a cup lying down 3.5, and the revolver reaches 2.5 (the shotgun 7).
@@ -39,8 +38,8 @@ const VERDICT := 2.0
 var _cups := {}  # socket -> Cup
 var _hands := {} # socket -> Hands, for everyone but you
 var _peeking := {} # who's looking under theirs
-var _things: Things # what's in front of everyone
 var _using := {}   # the item being used: {act, cup, whose: whose cup, by, over, gone: its owner has left}
+var _used := []    # the acts of this hand: what they've left on the table is still there
 var _lies := 0     # how the dice lie in this hand, and after they've been shaken again
 var _uses := 0
 var _shots := 0
@@ -64,15 +63,15 @@ static func order(call: Dictionary) -> Array:
 
 # --- The hand, step by step ----------------------------------------------------------------------------------
 
-## Everyone shakes, and you look at yours. `lies`: how the dice lie, the same everywhere (cup.gd's put()). `items`: what
-## everyone has now, `given`: which of those are new.
-func hand(event: Dictionary, mine: Array, lies: int, items := {}, given := {}) -> void:
-	then(_hand.bind(event, mine, lies, items, given))
+## Everyone shakes, and you look at yours. `lies`: how the dice lie, the same everywhere (cup.gd's put()).
+func hand(event: Dictionary, mine: Array, lies: int) -> void:
+	then(_hand.bind(event, mine, lies))
 
 
-## Someone uses an item. `knows`: what only this machine may show of it, {} if it's nothing (the act's result).
-func use(event: Dictionary, knows: Dictionary) -> void:
-	then(_use.bind(event, knows))
+## Someone uses an item. `knows`: what only this machine may show of it, {} if it's nothing (the act's result). `act`: how that
+## looks (items/cup_act.gd), once `held` says they've picked it up.
+func use(event: Dictionary, knows: Dictionary, act, held: Callable) -> void:
+	then(_use.bind(event, knows, act, held))
 
 
 func call_out(event: Dictionary) -> void:
@@ -81,8 +80,6 @@ func call_out(event: Dictionary) -> void:
 
 ## They've left.
 func remove(socket: int) -> void:
-	if _things != null:
-		_things.clear(socket)
 	if _cups.has(socket):
 		_cups[socket].hide()
 		if _using.get("whose", -1) == socket: # not while something's going on at it
@@ -118,24 +115,16 @@ func is_peeking(socket: int) -> bool:
 	return _peeking.get(socket, false)
 
 
-## Where one of yours is on your screen, to pick it. Empty while you're looking elsewhere.
-func my_thing(key: String) -> Rect2:
-	var me: int = session.table.local_socket()
-	return _things.on_screen(me, key, get_viewport().get_camera_3d()) if _things != null and _watched == me and not is_peeking(me) else Rect2()
-
-
-func _hand(event: Dictionary, mine: Array, lies: int, items: Dictionary, given: Dictionary) -> void:
+func _hand(event: Dictionary, mine: Array, lies: int) -> void:
 	_peeking.clear()
+	for act in _used:
+		act.tidy()
+	_used.clear()
 	_lies = lies
 	for s in _cups:
 		_cups[s].visible = event.dice.has(s)
 	_look_at(session.table.local_socket())
 	session.dev.debug_snapshots("dice_hand", [0.8, 1.6, 2.1, 2.6, 3.6, 4.6])
-	if _things != null:
-		_things.layers = _table_light()
-		_things.tidy()
-		_things.keep(items)
-		await _things.hand_out(given)
 	var me: int = session.table.local_socket()
 	for s in event.dice:
 		var cup := _cup(s)
@@ -169,29 +158,30 @@ func _shake(socket: int, cup: Cup, values: Array, lies: int) -> void:
 
 
 ## At the cup it's for. You look at whose that is, and if you're the one using it your camera goes with it.
-func _use(event: Dictionary, knows: Dictionary) -> void:
+func _use(event: Dictionary, knows: Dictionary, act, held: Callable) -> void:
+	while not held.call():
+		await get_tree().process_frame
 	var cup: Cup = _cups.get(event.target)
 	var user = session.table.props(event.player)
-	var act = _things.act_of(event.item) if _things != null and cup != null and user != null else null
-	if _things != null:
-		_things.take(event.player, event.item)
-	if act == null:
+	if act == null or cup == null or user == null: # they've left
 		return
 	var mine: bool = event.player == session.table.local_socket()
 	_using = {"act": act, "cup": cup, "whose": event.target, "by": event.player, "over": false, "gone": false}
 	_watched = event.target
 	if not mine:
+		user.hands.ResetItemHands() # the act has its own in them
 		_watch(cup, Table.seat_of(user) * SEAT)
-	session.dev.debug_snapshots("dice_item_%s_%s" % [event.item, "mine" if mine else "theirs"], act.moments())
+	session.dev.debug_snapshots("dice_item_%s_%s" % [act.name, "mine" if mine else "theirs"], act.moments())
 	if cup.peeked > 0.0:
 		_hold(event.target, 0)
 		await cup.lower()
 		if _using.gone:
 			cup.queue_free()
-			_things.scrap(act)
 			_using = {}
 			return
+	_used.append(act)
 	act.cup = cup
+	act.layers = _table_light()
 	act.show()
 	act.global_transform = cup.global_transform
 	act.from = act.global_transform.affine_inverse() * Table.seat_of(user) * SEAT
@@ -218,7 +208,6 @@ func _play(act, result: Dictionary) -> void:
 	now.over = true
 	if now.gone:
 		now.cup.queue_free()
-		_things.scrap(act)
 
 
 func _done_looking(act) -> void:
@@ -314,14 +303,6 @@ static func _unknown(count: int) -> Array:
 
 
 # --- Where things are ------------------------------------------------------------------------------------------
-
-func _ready() -> void:
-	_things = Things.new()
-	_things.session = session
-	add_child(_things)
-	if not _things.setup():
-		session.log_line("the models of the dice items couldn't be loaded")
-
 
 func _cup(socket: int) -> Cup:
 	if _cups.has(socket):

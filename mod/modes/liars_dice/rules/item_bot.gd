@@ -19,40 +19,39 @@ func move(told: Dictionary) -> Dictionary:
 	return super(_with_what_it_saw(told))
 
 
-## What to use before its move: {item, target}, or {} for nothing.
-func item(told: Dictionary) -> Dictionary:
-	var mine: Array = told.items.get(told.you, [])
-	if mine.is_empty() or told.used:
+## What to use before its move, of what's in front of it (`mine`: ids): {item, target}, or {} for nothing.
+func item(told: Dictionary, mine: Array) -> Dictionary:
+	mine = mine.filter(func(id): return id in Items.ids())
+	if mine.is_empty():
 		return {}
 	var others: Array = told.dice.keys().filter(func(s): return s != told.you and told.dice[s] > 0)
 	if rng.randf() < WHIM:
-		return any_item(told)
+		return any_item(told, mine)
 	var now := risk_of(told)
 	var best := {}
 	var gain := WORTH_WHEN_FULL if mine.size() > 1 else WORTH
 	if now <= gain:
 		return {} # it can't get that much better
 	var alike := {} # two others who've bid the same, with as many dice, are the same to it
-	for key in mine:
-		for target in others if Items.needs_target(key) else [-1]:
-			var who := [key, _said(told, target), told.dice.get(target, 0), told.saw.filter(func(it): return it.player == target)]
+	for id in mine:
+		for target in others if Items.needs_target(id) else [told.you]:
+			var who := [id, _said(told, target), told.dice.get(target, 0), told.saw.filter(func(it): return it.player == target)]
 			if not alike.has(who):
-				alike[who] = now - _risk_after(told, key, target)
+				alike[who] = now - _risk_after(told, id, target)
 			var better: float = alike[who]
 			if better > gain:
 				gain = better
-				best = {"item": key, "target": target}
+				best = {"item": id, "target": target}
 	return best
 
 
 ## Any of them, at anyone's cup where it's allowed.
-func any_item(told: Dictionary) -> Dictionary:
+func any_item(told: Dictionary, mine: Array) -> Dictionary:
 	var standing: Dictionary = {} if told.bids.is_empty() else told.bids[-1]
 	var could := []
-	for key in told.items.get(told.you, []):
-		for s in told.dice.keys().filter(func(s): return s != told.you) if Items.needs_target(key) else [-1]:
-			if Items.refusal(key, told.you, s, told.dice, standing) == "":
-				could.append({"item": key, "target": s})
+	for id in mine:
+		if id in Items.ids():
+			could.append_array(Items.open_to(id, told.you, told.dice, standing).map(func(s): return {"item": id, "target": s}))
 	return could[rng.randi_range(0, could.size() - 1)] if not could.is_empty() else {}
 
 
@@ -66,10 +65,10 @@ func risk_of(told: Dictionary) -> float:
 	return out
 
 
-func _risk_after(told: Dictionary, key: String, target: int) -> float:
+func _risk_after(told: Dictionary, id: int, target: int) -> float:
 	var then := told.duplicate(true)
 	var risk := 0.0
-	match key:
+	match id:
 		Items.PEEPHOLE: # whatever it could see there, as likely as it thinks that is
 			var said := _said(told, target)
 			for value in range(1, Bids.SIDES + 1):

@@ -41,12 +41,10 @@ func model() -> String:
 	return "peephole.glb"
 
 
-##   down  it lands on the table
 ##   in, away  wood and brass in someone's hand       against  the lens meets the leather
 ##   open, shut  the cover                            focus    the barrel turns in its thread
 func sounds() -> Dictionary:
 	return {
-		"down": [[0.0, DOWN, 0.0, 0.3, 0.8, 0.0]],
 		"in": [[0.0, LIFT, 0.0, 0.3, 0.85, 6.0], [0.05, I + "mp_place down item id 4 cigarettes.ogg", 0.04, 0.16, 0.7, 0.0]],
 		"against": [[0.0, DOWN, 0.005, 0.09, 0.78, -1.0], [0.0, A + "check item_place down.ogg", 0.018, 0.12, 0.85, 11.0]],
 		"open": [[0.0, M + "mp_centerpiece latch open.ogg", 0.008, 0.06, 1.0, 5.0], [0.1, M + "mp_centerpiece latch open.ogg", 0.2, 0.07, 1.1, 2.0]],

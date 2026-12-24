@@ -13,7 +13,6 @@ const Items = preload("items/catalog.gd")
 const ActItem = preload("../../sdk/gun/items/act_item.gd")
 const Stage = preload("../../sdk/gun/items/stage.gd")
 const PickStage = preload("../../sdk/gun/items/pick_stage.gd")
-const Roster = preload("../../sdk/roster.gd")
 const ACTS := {
 	"gun_oil": preload("items/gun_oil.gd"),
 	"loose_round": preload("items/loose_round.gd"),
@@ -50,7 +49,6 @@ var _let_off := false     # host: heads, so it passes them by
 var _owed := 0            # pulls they still have to do after the next one: tails
 var _again := false       # they've just done one of those
 var _left := Cylinder.CHAMBERS # chambers to come, as everyone can count
-var _installed: Array = []     # keys of the new items this machine can show
 var _seen := false             # what the mirror shows, if it's this machine's player who looks
 var _picking := NOBODY         # who's holding a toe tag and has to say who it's for
 var _tag := {}                 # the one that's out: {by, on}. `on` gets the gun when `by` is done with it.
@@ -81,7 +79,7 @@ func enter() -> void:
 
 
 func leave() -> void:
-	_deal([])
+	super()
 	var gs = session.table.game_state()
 	if gs != null and _shell_show >= 0.0:
 		gs.MAIN_sequence_visible_duration = _shell_show
@@ -92,43 +90,6 @@ func leave() -> void:
 
 
 # --- Its own items ------------------------------------------------------------------------------------------
-
-func prepare() -> void:
-	_installed = await ItemInstaller.of(session).installed()
-
-
-func report() -> Dictionary:
-	return {"items": _installed}
-
-
-## Host: they go in the briefcase once everyone's computer has them.
-func on_roster() -> void:
-	var theirs := {}
-	var said: Dictionary = session.reports(session.GAMEMODE)
-	for id in said:
-		theirs[id] = said[id].get("items", []) if said[id].get("items", []) is Array else []
-	var shared: Array = Roster.shared(_installed, theirs)
-	_deal(Items.CATALOG.filter(func(item): return item.key in shared).map(func(item): return item.id))
-
-
-func _deal(ids: Array) -> void:
-	var gs = session.table.game_state()
-	if gs == null or not session.is_host():
-		return
-	for r in gs.MAIN_item_resource_array:
-		if r.id in own_items():
-			r.distribution_enabled = r.id in ids and _wanted(r.id)
-
-
-## Testing: --blackout-new-items=gun_oil,bad_penny
-func _wanted(id: int) -> bool:
-	var only = session.args.get("new-items", "")
-	return not only is String or only == "" or Items.CATALOG.any(func(item): return item.id == id and item.key in only.split(","))
-
-
-func own_items() -> Array:
-	return Items.ids()
-
 
 ## With one chamber left there's nowhere to put another round, and with one other player there's nobody to pick.
 func rule_out(socket: int, invalid: Array) -> bool:

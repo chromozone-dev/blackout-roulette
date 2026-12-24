@@ -69,13 +69,14 @@ About bluffing, believing it and being right. A call only comes once all the dic
 | `the_pot` | The Pot | Every raise puts a sip in the pot (opening is free), and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it each. If a hand is called off, the pot stays for the next. It's the glass by your left hand, and starts empty each round | You | 1 sip a raise | 1 sip a raise | 2 sips a raise |
 | `bald_faced_lie` | Bald-Faced Lie | Get caught bidding a number you have **none** of. A one under your cup counts as having some | You | 2 sips | 4 sips | chug |
 | `lie_detector` | Lie Detector | Catch your second liar in a round (then count again) | You hand out | 1 sip | 3 sips | shot |
-| `long_shot` | Long Shot | Get called on a bid that was **unlikely** (below `long_shot_threshold`, 25%, for someone who hasn't seen any dice), and it's true | Others | 2 sips | 3 sips | 4 sips |
+| `long_shot` | Long Shot | Get called on a bid that was **unlikely** (below `long_shot_threshold`, 25%, for someone who hasn't seen any dice), and it's true | Others | 1 sip | 2 sips | 3 sips |
 | `dead_on` | Dead On | Get called on a bid that's exactly right, not one die more | You hand out | 1 sip | 3 sips | 4 sips |
 | `bullseye` | Bullseye | Call it spot on, and it is | You hand out | 2 sips | 4 sips | 5 sips |
 | `poker_face` | Poker Face | Bid a number you have none of, get raised instead of called, and don't lose the hand. If several did, the last one | You hand out | 1 sip | 3 sips | 4 sips |
-| `last_rites` | Last Rites | Someone loses their last charge. On here: whoever's out has a while to watch, and gets to toast the rest | Others | 1 sip | 1 sip | 2 sips |
 
-`flatline`, `first_blood`, `clean_sweep`, `by_a_thread` and `closing_time` are the same as in Buckshot Roulette.
+`moonshine`, `liquid_courage`, `round_on_the_house`, `pour_one_out`, `flatline`, `last_rites`, `first_blood`, `clean_sweep`, `by_a_thread` and
+`closing_time` are the same as in Buckshot Roulette. So is `pickpocket`, but off (except in Degenerate): with so few kinds of item, someone
+gets robbed all the time.
 
 After The Pot there's at most one call about the bluffing in a hand (after "spot on" only Bullseye or Poker Face can be it): the first that fits, in the order above. A second liar who
 turns out to be a Bald-Faced Lie isn't lost to Lie Detector: it comes with the next one you catch.
@@ -83,7 +84,8 @@ turns out to be a Bald-Faced Lie isn't lost to Lie Detector: it comes with the n
 **How unlikely is it?** With 20 dice on the table, nine of a number is a 19% bid and eight is 34%. With 15 dice, seven is 20%; with
 10, five is 21%. For ones it's five of 20 (23%), four of 15 (23%) and three of 10 (22%).
 
-The items here don't cost a drink, and Last Call doesn't add its own. After the Rabbit's Foot or the Pliers nobody knows any more what
+The briefcase holds one Moonshine, one Liquid Courage and one Round on the House **per round**, and no cigarettes: a hand only ever costs
+one charge, so with more ways to get one back a round wouldn't end. The dice items don't cost a drink. After the Rabbit's Foot or the Pliers nobody knows any more what
 was under that cup when its owner bid, so those bids are never called a Bald-Faced Lie or a Poker Face. Bids made afterwards can be.
 
 ## Liar's Deck
@@ -130,10 +132,10 @@ the drink for dying:
 | 4 players, Double Barrel, 3 charges | 13 | 22 | 49 |
 | 4 players, Russian Roulette, 2 charges | 11 | 16 | 35 |
 | 4 players, Russian Roulette, 3 charges | 14 | 21 | 46 |
-| 4 players, Liar's Dice, 2 charges | 10 | 13 | 25 |
-| 4 players, Liar's Dice, 3 charges | 15 | 19 | 38 |
-| 3 players, Liar's Dice, 3 charges | 10 | 13 | 26 |
-| 2 players, Liar's Dice, 4 charges | 9 | 12 | 22 |
+| 4 players, Liar's Dice, 2 charges | 11 | 16 | 36 |
+| 4 players, Liar's Dice, 3 charges | 16 | 22 | 49 |
+| 3 players, Liar's Dice, 3 charges | 12 | 17 | 37 |
+| 2 players, Liar's Dice, 4 charges | 11 | 17 | 32 |
 | 4 players, Liar's Deck, 1 charge | 11 | 16 | 34 |
 | 4 players, Liar's Deck, 2 charges | 24 | 32 | 66 |
 | 3 players, Liar's Deck, 1 charge | 11 | 15 | 33 |
@@ -144,7 +146,7 @@ sips. A single round can easily be half or double that.
 
 ## New items
 
-Only when every player has the same mod version (see [settings.md](settings.md)), and not in Liar's Dice or Liar's Deck.
+Only when every player has the same mod version (see [settings.md](settings.md)), and not in Liar's Deck.
 
 - **Moonshine**: 50% to regain 2 charges, otherwise lose 1. It can't take your last charge.
 - **Liquid Courage**: the next live round you fire at yourself this round costs no charge (you

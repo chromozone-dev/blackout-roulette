@@ -18,6 +18,8 @@ const CARDS_FROM := 0.26 # of the way across, at the top: what's always there ke
 const SIZE_TITLE := 26
 const SIZE_DETAIL := 14
 const SIZE_LINE := 17
+const NOTE_TOP := -60.0
+const NOTE_BOTTOM := -12.0
 const SIDES := 236.0       # of the screen's bottom, where a mutation or gamemode has things of its own
 const SIZE_NOTE := 13
 const SIZE_KEY := 11
@@ -52,8 +54,7 @@ func _ready() -> void:
 	_note.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_note.offset_left = SIDES
 	_note.offset_right = -SIDES
-	_note.offset_top = -60
-	_note.offset_bottom = -12
+	lift_notes(0.0)
 	_note.visible = false
 	add_child(_note)
 	_hint = caption("", SIZE_NOTE, DIM)
@@ -90,6 +91,12 @@ func show_note(text: String, seconds: float = 6.0) -> void:
 	_note_fade.tween_interval(seconds)
 	_note_fade.tween_property(_note, "modulate:a", 0.0, 0.8)
 	_note_fade.tween_callback(func(): _note.visible = false)
+
+
+## Above whatever a gamemode has down there: so many pixels up, 0 for back where they were.
+func lift_notes(pixels: float) -> void:
+	_note.offset_top = NOTE_TOP - pixels
+	_note.offset_bottom = NOTE_BOTTOM - pixels
 
 
 ## It's no use any more, if it's still there.

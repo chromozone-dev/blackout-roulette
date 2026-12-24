@@ -20,7 +20,9 @@ var _fly: Tween
 
 
 func build(folder: String) -> bool:
-	spec = Catalog.spec(String(name))
+	for item in Catalog.CATALOG:
+		if item.key == String(name):
+			spec = item
 	var script = load("res://mod/modes/liars_dice/items/%s.gd" % name)
 	act = script.new() if script != null and script.can_instantiate() else null
 	if act == null or not act.build(folder):
@@ -88,7 +90,7 @@ func press(key: Key) -> void:
 func use(result: Dictionary, eyes: String) -> void:
 	busy = true
 	# Whoever uses it is on this side of the table, whoever's cup it is.
-	var theirs: bool = spec.at == Catalog.THEIRS
+	var theirs := spec.has("picks")
 	act.global_transform = Transform3D(Basis(Vector3.UP, PI if theirs else 0.0), Vector3.ZERO)
 	act.from = Vector3(0, 0, -7.0 if theirs else 7.0)
 	_standing.hide()

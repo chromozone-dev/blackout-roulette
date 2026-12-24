@@ -1,5 +1,5 @@
 ## Hook: makes room for item ids past the game's 10, and lets the gamemode and mutations rule items out,
-## for a player or because the briefcase has run out of them.
+## for a player or because the briefcase has run out of them. And there may be no briefcase before this load.
 extends "res://multiplayer/scripts/global scripts/MP_GameStateManager.gd"
 
 const Bridge = preload("bridge.gd")
@@ -11,6 +11,12 @@ func SetupEmptyGlobalItemCount():
 	var gun = Bridge.gun(self)
 	while gun != null and global_item_count_on_table_by_id.size() < gun.item_slots():
 		global_item_count_on_table_by_id.append(0)
+
+
+## Host: who gets something from the briefcase. Nobody: straight on to the load.
+func GetSocketsToBeginItemGrabbingOn(inventories_cleared : bool = false):
+	var gun = Bridge.gun(self)
+	return super(inventories_cleared) if gun == null or gun.deals_now() else []
 
 
 ## What a player gets from the briefcase, or null. `incrementing_inventory`: they're taking it now.

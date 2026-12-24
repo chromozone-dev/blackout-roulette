@@ -32,12 +32,13 @@ const NOT_PLAYING := "They aren't playing."
 
 var rules: Dictionary
 var seats: Array = []    # in the order of their turns, the ones who are out too
-var health := {}         # socket -> charges. An item may change them, but for someone's last one there's leave()
+var health := {}         # socket -> charges. What they really have is the game's business: put_right()
 var max_health := 0
 var dice := {}           # socket -> how many
 var number := 0          # which hand this is
 var starter := -1        # who opens it, or the next one if there's none going on
 var turn := -1
+var _way := 1            # which way around the turns go
 var _hand: Hand          # SECRET, see hand.gd
 var _rng: RandomNumberGenerator
 
@@ -116,6 +117,21 @@ func play(socket: int, move: Dictionary) -> Dictionary:
 	return _done(_bid(socket, move) if move.move == Hand.BID else _call(socket, move.move))
 
 
+## What everyone really has: an item gives a charge back, or keeps someone in who'd have lost their last one.
+func put_right(charges: Dictionary) -> void:
+	for s in charges:
+		health[s] = charges[s]
+		if charges[s] <= 0:
+			dice[s] = 0
+		elif dice[s] <= 0:
+			dice[s] = Stakes.DICE
+
+
+## The turns go the other way around from here, until the round's over.
+func turn_back() -> void:
+	_way = -_way
+
+
 ## Someone's gone: they left the match, or something other than the dice took their last charge. A hand they were in
 ## is called off, nobody's dice are shown and nobody pays: with their dice gone the bids mean something else.
 func leave(socket: int) -> Dictionary:
@@ -175,8 +191,6 @@ func _call(socket: int, call: String) -> Array:
 	# The loser opens the next one, where nobody can catch them. If they're out, whoever's after them. If everyone else
 	# lost it's the one whose bid it was, and if nobody did the one who called.
 	starter = socket if losers.is_empty() else losers[-1]
-	if health[starter] <= 0:
-		starter = _after(starter)
 	turn = -1
 	return events + _winner()
 
@@ -216,7 +230,7 @@ func _around(socket: int) -> Array:
 func _after(socket: int) -> int:
 	var at := seats.find(socket)
 	for i in range(1, seats.size()):
-		var s: int = seats[(at + i) % seats.size()]
+		var s: int = seats[posmod(at + i * _way, seats.size())]
 		if health[s] > 0:
 			return s
 	return socket

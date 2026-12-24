@@ -36,10 +36,9 @@ func model() -> String:
 	return "rabbits_foot.glb"
 
 
-##   in, away  the chain, and a hand closing on fur         rub  dry fur over leather         down  it lands on the table
+##   in, away  the chain, and a hand closing on fur         rub  dry fur over leather
 func sounds() -> Dictionary:
 	return {
-		"down": [[0.0, I + "mp_place down item id 4 cigarettes.ogg", 0.0, 0.3, 0.7, 0.0], [0.03, CHAIN, 0.255, 0.1, 1.2, 14.0]],
 		"in": [[0.0, I + "mp_pick up item id 4 cigarettes.ogg", 0.05, 0.24, 0.8, 1.0], [0.06, CHAIN, 0.255, 0.1, 1.25, 16.0], [0.2, CHAIN, 0.255, 0.08, 1.4, 12.0]],
 		"rub": [[0.0, I + "mp_place down item id 4 cigarettes.ogg", 0.02, 0.22, 0.72, 0.0], [0.03, M + "mp_item grab2.ogg", 0.03, 0.12, 0.6, -8.0], [0.16, CHAIN, 0.255, 0.06, 1.5, 8.0]],
 		"away": [[0.0, CHAIN, 0.255, 0.1, 1.1, 14.0], [0.05, I + "mp_pick up item id 4 cigarettes.ogg", 0.12, 0.2, 0.7, 0.0]],

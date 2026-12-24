@@ -2,8 +2,8 @@
 ##
 ## The loser of a hand takes a live from the shotgun, so what gun_adapter.gd has is there too: on_new_round(),
 ## on_shot() (shooter and target are the loser), on_round_won(). on_load() comes with every hand, and says nothing
-## about it: there's always one live. on_item() is for the game's items, which nobody has here: this
-## table's are on_dice_item().
+## about it: there's always one live. on_item() comes with everything that's used, and on_dice_item() with what this
+## table's own do to the dice, once it's known whose cup it is.
 ##
 ## These are rules/round.gd's events, the same on every machine, and nobody's dice are in them until they're shown.
 extends "../../sdk/gun/gun_adapter.gd"
@@ -19,8 +19,8 @@ func on_bid(_event: Dictionary) -> void:
 	pass
 
 
-## Someone used one of this table's items: {player, item, target: whose cup it was used at, dice: {socket: how many are under
-## it now}, items: {socket: what they have left}}. catalog.gd's stirs() says if there are other dice under that cup now.
+## Someone used one of this table's items: {player, item: its id, target: whose cup it was used at, dice: {socket: how many are
+## under it now}}. items/catalog.gd's stirs() says if there are other dice under that cup now.
 func on_dice_item(_event: Dictionary) -> void:
 	pass
 

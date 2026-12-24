@@ -1,12 +1,12 @@
 ## Last Call in Liar's Dice: the drink rules (rulebook.gd), with the numbers behind each preset.
-extends "../rulebook.gd"
+extends "../bar/bar_rulebook.gd"
 
 const Pot = preload("pot.gd")
 
 ## The bluffing ones, in the order the referee tries them: one a hand.
 const ORDER := [
 	Pot.RULE, "bullseye", "bald_faced_lie", "lie_detector", "long_shot", "dead_on", "poker_face",
-	"flatline", "last_rites", "first_blood", "clean_sweep", "by_a_thread", "closing_time",
+	"moonshine", "liquid_courage", "round_on_the_house", "pour_one_out", "flatline", "last_rites", "first_blood", "pickpocket", "clean_sweep", "by_a_thread", "closing_time",
 ]
 
 const INFO := {
@@ -65,13 +65,15 @@ func dials() -> Array:
 func standard() -> Dictionary:
 	var r := common()
 	r.erase("took_a_live") # every hand ends with one: that's what the pot is for
-	r.last_rites.enabled = true # whoever's out has minutes to sit through: they get to toast the rest
+	r.erase("smokers_cough") # no cigarettes here: the drinks take their place
+	r.erase("self_own") # and nothing to invert
+	r.pickpocket.enabled = false # adrenaline turns up all the time with so few kinds of item
 	r.merge({
 		Pot.RULE: rule(true, Drinks.SIP, 1),
 		"bullseye": rule(true, Drinks.SIP, 4),
 		"bald_faced_lie": rule(true, Drinks.SIP, 4),
 		"lie_detector": rule(true, Drinks.SIP, 3),
-		"long_shot": rule(true, Drinks.SIP, 3),
+		"long_shot": rule(true, Drinks.SIP, 2),
 		"dead_on": rule(true, Drinks.SIP, 3),
 		"poker_face": rule(true, Drinks.SIP, 3),
 	})
@@ -82,8 +84,7 @@ func casual() -> Dictionary:
 	var r := eased(standard())
 	r.bald_faced_lie.count = 2
 	r.bullseye.count = 2
-	r.long_shot.count = 2
-	for id in ["lie_detector", "dead_on", "poker_face"]:
+	for id in ["lie_detector", "long_shot", "dead_on", "poker_face"]:
 		r[id].count = 1
 	return r
 

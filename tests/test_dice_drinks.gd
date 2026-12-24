@@ -5,6 +5,9 @@ const Adapter = preload("res://mod/mutations/last_call/liars_dice/adapter.gd")
 const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Bot = preload("res://mod/modes/liars_dice/rules/bot.gd")
 const Items = preload("res://mod/modes/liars_dice/items/catalog.gd")
+const Mode = preload("res://mod/modes/liars_dice/mode.gd")
+const Bar = preload("res://mod/mutations/last_call/bar/items.gd")
+const GameItems = preload("res://mod/sdk/gun/game_items.gd")
 const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
 const Options = preload("res://mod/mutations/last_call/options.gd")
 const Pot = preload("res://mod/mutations/last_call/liars_dice/pot.gd")
@@ -161,7 +164,7 @@ func test_a_long_shot_that_was_true() -> void:
 	var cups := {0: [5, 5, 5, 5, 5], 1: [1, 1, 5, 2, 2], 2: [5, 2, 2, 3, 3], 3: [2, 2, 3, 3, 4]}
 	var r := only("long_shot")
 	var c := find(play(r, [[0, 9, 5]], 1, cups), "long_shot")
-	eq(drinks_of(c), {1: "sip:3", 2: "sip:3", 3: "sip:3"}, "everyone else")
+	eq(drinks_of(c), {1: "sip:2", 2: "sip:2", 3: "sip:2"}, "everyone else")
 	ok("9 FIVES WAS A 19% BID" in c.detail, c.detail)
 	eq(play(r, [[0, 8, 5]], 1, cups), [], "34%")
 	eq(play(r, [[0, 10, 5]], 1, cups), [], "it wasn't true")
@@ -207,8 +210,8 @@ func test_getting_away_with_it() -> void:
 	eq(c.subject, 2, "the last one who did")
 
 
-func used(by: int, item: String, target := -1) -> Dictionary:
-	return {"type": "item", "player": by, "item": item, "target": by if target < 0 else target, "dice": {}, "items": {}}
+func used(by: int, item: int, target := -1) -> Dictionary:
+	return {"type": "dice_item", "player": by, "item": item, "target": by if target < 0 else target, "dice": {}}
 
 
 ## Nobody knows any more what they had when they bid it: it may have been true.
@@ -263,8 +266,8 @@ func test_dying() -> void:
 	var r := ref()
 	eq(shot(r, 0, 1), [], "the pot was enough")
 	var calls := shot(r, 0, 0)
-	eq(rules_of(calls), ["flatline", "last_rites"])
-	eq([drinks_of(calls[0]), drinks_of(calls[1])], [{0: "shot:1"}, {1: "sip:1", 2: "sip:1", 3: "sip:1"}], "a shot, and a toast")
+	eq(rules_of(calls), ["flatline"])
+	eq(drinks_of(calls[0]), {0: "shot:1"})
 	r = ref("degenerate")
 	eq(rules_of(shot(r, 1, 1)), ["first_blood"])
 	eq(rules_of(shot(r, 2, 1)), [], "only the first")
@@ -308,15 +311,38 @@ func test_how_a_bid_reads() -> void:
 	eq([[4, 5], [1, 5], [3, 6], [1, 6], [2, 1]].map(func(b): return Bids.words(b[0], b[1])), ["4 FIVES", "1 FIVE", "3 SIXES", "1 SIX", "2 ONES"])
 
 
-# --- No items ---------------------------------------------------------------------------------------------------
+# --- The bar's items ---------------------------------------------------------------------------------------------
 
-func test_no_rule_is_about_an_item() -> void:
-	var theirs: Dictionary = preload("res://mod/mutations/last_call/bar/bar_rulebook.gd").WITH_ITEMS
-	eq(Rules.ORDER.filter(func(id): return theirs.has(id)), [])
+func item(by: int, id: int, more := {}) -> Dictionary:
+	var e := {"type": "item", "user": by, "item": id, "chamber": "live", "health": 1, "max_health": 2, "next_socket": -1,
+		"next_after": -1, "phone_index": -1, "phone_shell": "", "stolen_from": -1}
+	e.merge(more, true)
+	return e
+
+
+func test_the_bars_drinks() -> void:
+	var r := ref()
+	eq(rules_of(r.handle(item(0, Bar.MOONSHINE, {"moonshine_delta": -1, "moonshine_good": false}))), ["moonshine"])
+	var c := find(r.handle(item(0, Bar.ROUND_ON_THE_HOUSE)), "round_on_the_house")
+	eq(drinks_of(c), {1: "sip:1", 2: "sip:1", 3: "sip:1"})
+	eq(rules_of(r.handle({"type": "discard", "user": 0, "item": Bar.MOONSHINE})), ["pour_one_out"])
+	eq(r.handle(item(0, 8, {"stolen_from": 2})), [], "robbing someone is free here")
+	r.handle(item(1, Bar.LIQUID_COURAGE))
+	var shot_at_yourself := {"type": "shot", "shooter": 1, "target": 1, "shell": "live", "sawed": false, "damage": 0, "saved": true, "target_health_after": 2}
+	eq(drinks_of(find(r.handle(shot_at_yourself), "liquid_courage")), {1: "sip:4"}, "that's what they pay instead")
+	eq(rules_of(r.handle({"type": "round_won", "winner": 1, "health": 2, "max_health": 2})), ["clean_sweep"], "not a scratch")
+
+
+## Nothing in the briefcase can do these.
+func test_no_rule_that_never_comes_up() -> void:
+	for id in ["smokers_cough", "self_own", "took_a_live"]:
+		ok(not id in Rules.ORDER and not Rules.new().standard().has(id), id)
+	var out: Array = Mode.NEEDS.without + Adapter.NEEDS.without
+	ok(GameItems.CIGARETTES in out and GameItems.INVERTER in out)
 	for id in Rules.ORDER:
-		var info := Rules.new().info(id)
-		for word in ["item", "briefcase", "shell", "blank"]:
-			ok(not word in info.desc.to_lower(), "%s: %s" % [id, info.desc])
+		var desc: String = Rules.new().info(id).desc
+		for word in ["shell", "blank"]:
+			ok(not word in desc.to_lower(), "%s: %s" % [id, desc])
 
 
 func test_the_menu_shows_items_only_where_there_are_any() -> void:
@@ -329,7 +355,6 @@ func test_the_menu_shows_items_only_where_there_are_any() -> void:
 		var said: Array = m.left.find_children("*", "Label", true, false).map(func(l): return l.text)
 		eq("MOONSHINE" in said, not Options.book(mode).items().is_empty(), "%s: %s" % [mode, said])
 		m.free()
-	eq(Rules.new().items(), [])
 
 
 func test_what_a_pot_says_puts_one_in() -> void:
@@ -364,7 +389,6 @@ func test_the_adapter() -> void:
 	a.on_round_won({"type": "round_won", "winner": 1, "health": 2, "max_health": 2})
 	eq(amount.call(), "", "gone between rounds")
 	eq(mutation.heard.map(func(h): return h[0]), ["load", "hand", "bid", "bid", "bid", "call", "shot", "left", "round_won"], "the referee hears it all")
-	eq([a.note(), a.report(), a.share_items()], ["", {}, {}], "not a word about items")
 	eq(a.banner().size(), 1)
 	mutation.config.the_pot.enabled = false
 	a.on_load({"type": "load", "lives": 1, "blanks": 0, "round_index": 1, "final_round": false})

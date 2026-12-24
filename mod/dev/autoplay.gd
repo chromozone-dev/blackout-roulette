@@ -7,8 +7,9 @@ extends Node
 const STALL_SECONDS := 90.0
 ## Items the bots use. Stolen items are limited to ones with no follow-up choice of the game's own.
 const USABLE := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+const STEALABLE := [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 const TOE_TAG := 17
+const ASKS := [TOE_TAG, 18, 20] # who it's for
 const Items = preload("../mutations/last_call/bar/items.gd")
 const Barrels = preload("../mutations/double_barrel/buckshot/barrels.gd")
 const Heads = preload("../sdk/heads.gd")
@@ -66,6 +67,8 @@ func _process(_delta: float) -> void:
 	if player != null:
 		if not _yours(player):
 			_take_own_turn(turn)
+		return
+	if turn == mod.session.mode.NOBODYS_TURN:
 		return
 	var tp = table.props(table.current_turn_socket())
 	if tp != null and not _yours(tp) and tp.has_turn and not tp.is_grabbing_items and not tp.is_interacting_with_item:
@@ -144,9 +147,36 @@ func _take_turn(p) -> void:
 func _take_own_turn(socket: int) -> void:
 	_acting = true
 	await get_tree().create_timer(rng.randf_range(1.0, 2.4)).timeout
-	if table.in_match() and mod.session.mode.bot_turn() == socket:
-		await mod.session.mode.play_bot(socket, rng)
+	var mode = mod.session.mode if table.in_match() else null
+	if mode != null and mode.bot_turn() == socket:
+		var p = table.props(socket)
+		var own: Dictionary = mode.bot_item(socket, rng)
+		if not own.is_empty():
+			await _use_own(p, own)
+			await _settle(p, 12.0)
+		elif rng.randf() < 0.3 and await _use_item(p):
+			await _settle(p, 12.0)
+		else:
+			await mode.play_bot(socket, rng)
 	_acting = false
+
+
+## `own`: {item, target}. Your seat clicks on it, like a player.
+func _use_own(p, own: Dictionary) -> void:
+	for node in p.user_inventory_instance_array:
+		if node == null or not is_instance_valid(node) or int(node.get_child(1).item_id) != own.item:
+			continue
+		mod.log_line("autoplay: %s uses item %d%s" % [p.user_name, own.item, " on %s" % table.name_of(own.target) if own.target != int(p.socket_number) else ""])
+		if p.is_active:
+			mod.dev.debug_snapshots("own_item", [0.4])
+			await mod.dev.click_at(p.cam.cam.unproject_position(node.global_position))
+			if p.is_interacting_with_item:
+				break
+			mod.log_line("FAILED: clicking on item %d did nothing" % own.item)
+		p.item_interaction.InteractWithItemRequest(node)
+		break
+	if own.item in ASKS:
+		await _pick(p, own.target)
 
 
 func _use_item(p) -> bool:
@@ -187,13 +217,13 @@ func _use_item(p) -> bool:
 			mod.log_line("autoplay: %s steals item %d" % [table.name_of(s), int(loot.get_child(1).item_id)])
 			p.item_interaction.InteractWithItemRequest(loot, true)
 			used = int(loot.get_child(1).item_id)
-	if used == TOE_TAG:
-		await _pick(p)
+	if used in ASKS:
+		await _pick(p, _random_other(s))
 	return true
 
 
 ## It asks who it's for. Bots tell the host; your seat clicks on one of the others, like a player.
-func _pick(p) -> void:
+func _pick(p, target: int) -> void:
 	var s := int(p.socket_number)
 	var waited := 0.0
 	while mod.session.mode.picking() != s and waited < 4.0:
@@ -202,7 +232,6 @@ func _pick(p) -> void:
 	if mod.session.mode.picking() != s:
 		return
 	await get_tree().create_timer(rng.randf_range(2.2, 3.6)).timeout
-	var target := _random_other(s)
 	if p.is_active:
 		while mod.session.mode.picker == null and mod.session.mode.picking() == s:
 			await get_tree().create_timer(0.2).timeout
@@ -286,7 +315,11 @@ func _item_makes_sense(s: int, id: int) -> bool:
 		11: return not _brave(s)
 		14: return mod.session.mode.shell_queue().size() > 1
 		TOE_TAG: return table.all_props().filter(func(q): return int(q.health_current) > 0).size() > 2
-	return true
+	var invalid := []
+	invalid.resize(id + 1)
+	invalid.fill(false)
+	mod.session.mode.rule_out(s, invalid)
+	return not invalid[id]
 
 
 ## If it can only be yourself you shoot, you don't turn a likely blank into a live.
@@ -363,7 +396,7 @@ func _stealable_from_others(s: int):
 			continue
 		for node in q.user_inventory_instance_array:
 			if node != null and is_instance_valid(node) and int(node.get_child(1).item_id) in STEALABLE \
-					and (int(node.get_child(1).item_id) != 9 or _would_invert(s)):
+					and int(node.get_child(1).item_id) != 8 and _item_makes_sense(s, int(node.get_child(1).item_id)):
 				return node
 	return null
 

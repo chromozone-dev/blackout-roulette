@@ -2,14 +2,14 @@
 ## Spot on isn't about bluffing: being right has a rule of its own, and being wrong costs enough.
 ## Everything is judged once all dice are on the table, so a call never gives anything away. The events are in
 ## modes/liars_dice/adapter.gd.
-extends "../referee.gd"
+extends "../bar/bar_referee.gd"
 
 const Rules = preload("rulebook.gd")
 const Pot = preload("pot.gd")
 const Bids = preload("../../../modes/liars_dice/rules/bids.gd")
 const Hand = preload("../../../modes/liars_dice/rules/hand.gd")
 const Odds = preload("../../../modes/liars_dice/rules/odds.gd")
-const Items = preload("../../../modes/liars_dice/items/catalog.gd")
+const OnTable = preload("../../../modes/liars_dice/items/catalog.gd")
 
 ## Lie Detector: liars caught in a round.
 const LIARS := 2
@@ -29,17 +29,15 @@ func handle(event: Dictionary) -> Array[Dictionary]:
 	var due := pot.count(config[Pot.RULE])
 	pot.hear(event, config)
 	match event.get("type", ""):
-		"load": return _on_round(event)
 		"hand", "left":
 			_bids.clear()
 			_stirred.clear()
-		"item":
-			if Items.stirs(event.item):
+		"dice_item":
+			if OnTable.stirs(event.item):
 				_stirred.append_array(_bids.filter(func(b): return b.player == event.target))
 		"bid": _bids.append(event)
 		"call": return _on_pot(event, raises, due) + _on_bluff(event)
-		"shot": return _on_shot(event)
-		"round_won": return _on_round_won(event)
+		_: return super(event)
 	return []
 
 
@@ -98,7 +96,10 @@ func _on_poker_face(e: Dictionary) -> Array[Dictionary]:
 
 
 func _on_shot(e: Dictionary) -> Array[Dictionary]:
-	var out := _hurt(int(e.target))
+	var out := _saved_by_courage(e)
+	if not _is_hit(e):
+		return out
+	out.append_array(_hurt(int(e.target)))
 	if int(e.get("target_health_after", 1)) <= 0:
 		out.append_array(_finished(int(e.target)))
 	return out

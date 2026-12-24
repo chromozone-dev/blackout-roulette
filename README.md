@@ -66,8 +66,8 @@ More in [docs/gamemodes.md](docs/gamemodes.md).
 - **Or call it spot on:** exactly that many. If you're right, everyone else has to. If not, you do.
 - **Whoever lost opens the next hand.**
 - **Five new dice each** for the next hand. Last one alive wins the round.
-- **Its own items,** in front of you: the Peephole (see one die under someone's cup), the Rabbit's Foot (shake yours again) and the
-  Pliers (crush one of someone's dice). One to start with, and one whenever you lose a charge.
+- **Its own items** in the briefcase: the Peephole (see one die under someone's cup), the Rabbit's Foot (shake yours again) and the
+  Pliers (crush one of someone's dice).
 - **With Last Call on,** every raise puts a sip in the pot. Whoever loses the hand drinks it.
 
 All the rules: [docs/liars-dice.md](docs/liars-dice.md).

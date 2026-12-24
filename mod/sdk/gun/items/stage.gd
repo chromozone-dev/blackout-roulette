@@ -180,12 +180,19 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 
 
-## The game first has the item picked up.
 func _until_playing() -> void:
-	var first: bool = _props.is_active
-	var animator: AnimationPlayer = _interaction.animator_items_firstperson if first else _interaction.animator_items_thirdperson
-	var anim: String = (NewItem.FP_ANIM if first else NewItem.TP_ANIM) % _item.id
+	await until_picked_up(_interaction, _item.id)
+
+
+## The game first has the item picked up: this is over when it's in their hand.
+static func until_picked_up(interaction: Node, id: int) -> void:
+	var first: bool = interaction.properties.is_active
+	var anim: String = (NewItem.FP_ANIM if first else NewItem.TP_ANIM) % id
+	var tree := interaction.get_tree()
 	var waited := 0.0
-	while animator.current_animation != anim and waited < 4.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
+	while is_instance_valid(interaction) and waited < 4.0:
+		var animator: AnimationPlayer = interaction.animator_items_firstperson if first else interaction.animator_items_thirdperson
+		if animator.current_animation == anim:
+			return
+		await tree.process_frame
+		waited += tree.root.get_process_delta_time()

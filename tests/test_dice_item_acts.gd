@@ -9,6 +9,7 @@ const Pliers = preload("res://mod/modes/liars_dice/items/pliers.gd")
 const Foot = preload("res://mod/modes/liars_dice/items/rabbits_foot.gd")
 const Peephole = preload("res://mod/modes/liars_dice/items/peephole.gd")
 
+const KEYS := ["peephole", "rabbits_foot", "pliers"]
 const FAST := 2.0 # any faster and every wait() loses a lot of time to the end of its frame
 const WAITS := 30 # an act has fewer, each up to a frame too long
 
@@ -20,7 +21,7 @@ func _act(key: String) -> Node3D:
 	act.cup = Cup.new()
 	act.add_child(act.cup)
 	act.cup.build(folder)
-	act.from = Vector3(0, 0, 7) if Catalog.spec(key).at == Catalog.YOURS else Vector3(0, 0, -7)
+	act.from = Vector3(0, 0, -7) if key != "rabbits_foot" else Vector3(0, 0, 7) # that one's for your own
 	tree().root.add_child(act)
 	return act
 
@@ -31,7 +32,7 @@ func _play_all(which: int, check: Callable) -> Dictionary:
 	Engine.time_scale = FAST
 	var acts := {}
 	var took := {}
-	for key in Catalog.keys():
+	for key in KEYS:
 		var act = _act(key)
 		acts[key] = act
 		act.cup.put([0, 0, 0, 0, 0], 3)
@@ -56,7 +57,7 @@ func _play_all(which: int, check: Callable) -> Dictionary:
 	for key in acts:
 		var says: float = acts[key].seconds()
 		ok(ends.has(key) and ends[key] <= says + lost, "%s: %.2f s, not %.2f (and %.2f lost)" % [key, ends.get(key, INF), says, lost])
-		if key != Catalog.RABBITS_FOOT or which == 0: # the others don't look under your cup
+		if key != "rabbits_foot" or which == 0: # the others don't look under your cup
 			ok(ends.get(key, 0.0) >= says - 0.6, "%s: only %.2f s, not %.2f" % [key, ends.get(key, 0.0), says])
 	return acts
 
@@ -95,7 +96,7 @@ func test_who_uses_it_sees_what_they_are_meant_to() -> void:
 ## Whose cup it is knows which four are left.
 func test_the_pliers_leave_the_other_four() -> void:
 	Engine.time_scale = 4 * FAST
-	var act = _act(Catalog.PLIERS)
+	var act = _act("pliers")
 	act.cup.put([1, 2, 3, 4, 5], 3)
 	await act.use({"mine": false, "dice": [1, 2, 4, 5]})
 	eq(act.cup.dice.map(func(d): return d.up()), [1, 2, 4, 5])
@@ -105,7 +106,7 @@ func test_the_pliers_leave_the_other_four() -> void:
 
 ## What's left of the die ends up on the table around the cup, where the cup can still move.
 func test_the_pieces_come_to_lie_beside_the_cup() -> void:
-	var act = _act(Catalog.PLIERS)
+	var act = _act("pliers")
 	act.prop.transform = act.there(Vector3(0.3, 3.4, 0.7), Vector3(0.32, 0.5, 0.35))
 	act.set_process(false)
 	for n in 12:
@@ -125,7 +126,7 @@ func test_the_pieces_come_to_lie_beside_the_cup() -> void:
 
 ## The jaws go around a die without going into it: their teeth touch it, no more.
 func test_the_pliers_hold_a_die() -> void:
-	var act = _act(Catalog.PLIERS)
+	var act = _act("pliers")
 	act._open(Pliers.HOLDS)
 	var deepest := 0.0
 	var half := Die.EDGE / 2
@@ -141,7 +142,7 @@ func test_the_pliers_hold_a_die() -> void:
 
 ## Rubbing, the foot touches the leather and doesn't sink into it, and its chain stays outside as well.
 func test_the_foot_stays_out_of_the_cup() -> void:
-	var act = _act(Catalog.RABBITS_FOOT)
+	var act = _act("rabbits_foot")
 	var points: PackedVector3Array = act.parts.foot[0].get_faces()
 	var walls: PackedVector3Array = act.cup.body().get_child(0).mesh.get_faces()
 	var end := INF # how low the closed end of the cup is, in its middle
@@ -174,7 +175,8 @@ func test_the_foot_stays_out_of_the_cup() -> void:
 
 ## As the game lays them out: on the table, not in it, and no bigger than the place for one.
 func test_they_stand_on_the_table() -> void:
-	for key in Catalog.keys():
+	eq(Catalog.CATALOG.map(func(item): return item.key), KEYS)
+	for key in KEYS:
 		var act = _act(key)
 		var root: Node3D = act.standing()
 		var box := AABB()

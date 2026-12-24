@@ -59,6 +59,11 @@ func _init(sockets: Array, charges: int, rng: RandomNumberGenerator, starts := -
 	starter = starts if starts in seats else seats[0]
 
 
+## What everyone really has, as the game keeps it.
+func put_right(charges: Dictionary) -> void:
+	health.merge(charges, true)
+
+
 func in_play() -> Array:
 	return seats.filter(func(s): return health[s] > 0)
 

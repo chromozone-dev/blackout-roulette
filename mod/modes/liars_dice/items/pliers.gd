@@ -44,10 +44,9 @@ func model() -> String:
 
 ##   in, away  steel in someone's hand                snap   the jaws bite at nothing
 ##   pry       under the rim, and it comes up         creak  the bone holds
-##   crush     and gives, and the jaws meet           down   they land on the table
+##   crush     and gives, and the jaws meet
 func sounds() -> Dictionary:
 	return {
-		"down": [[0.0, SAWN, 0.0, 0.35, 0.9, 2.0]],
 		"in": [[0.0, A + "pick up metal.ogg", 0.16, 0.3, 1.0, 12.0], [0.0, SAW, 0.02, 0.24, 0.85, 8.0]],
 		"snap": [[0.0, A + "place down handcuffs.ogg", 0.006, 0.05, 0.85, 11.0], [0.0, A + "briefcase latch1.ogg", 0.05, 0.05, 0.8, 4.0]],
 		"pry": [[0.0, SAWN, 0.02, 0.13, 0.95, 4.0], [0.03, I + "mp_place down item id 4 cigarettes.ogg", 0.02, 0.2, 0.55, 3.0]],

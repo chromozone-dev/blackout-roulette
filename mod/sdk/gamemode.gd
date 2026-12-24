@@ -73,13 +73,21 @@ func asked(_socket: int, _about: String, _payload: Dictionary) -> void:
 	pass
 
 
-## Testing: whose turn it is, if that's not the game's own business (-1), and playing it for a bot.
+## Testing: whose turn it is if that's not the game's own business (-1), or NOBODY's right now; and playing it for a bot.
+const NOBODYS_TURN := -2
+
+
 func bot_turn() -> int:
 	return -1
 
 
 func play_bot(_socket: int, _rng: RandomNumberGenerator) -> void:
 	pass
+
+
+## One of your own items the bot wants to use first: {item: its id, target: who it's for}, or {}.
+func bot_item(_socket: int, _rng: RandomNumberGenerator) -> Dictionary:
+	return {}
 
 
 func tick(delta: float) -> void:

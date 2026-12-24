@@ -35,6 +35,8 @@ class FakeScreen:
 	var notes := []
 	func show_card(card: Dictionary) -> void: cards.append(card)
 	func show_note(text: String, _seconds := 0.0) -> void: notes.append(text)
+	func drop_note(_text: String) -> void: pass
+	func lift_notes(_pixels: float) -> void: pass
 
 
 class FakeDev:

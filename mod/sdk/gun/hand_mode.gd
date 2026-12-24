@@ -19,6 +19,7 @@ const Voice = preload("../voice.gd")
 const LIVE := ["live"]
 const NEW_HAND := 2.5 # seconds, after someone's left
 const SEATS := ["self", "left", "forward", "right"]
+const YOUR_MOVE := 60.0 # pixels: how much of the bottom your move takes. Notes go above it, and under your name tag
 
 var _dealer             # host: the round
 var _round_index := -1  # host: which one that is
@@ -28,9 +29,11 @@ var _pointer := false   # we've brought up the game's pointer
 var _bots := {}
 
 
-## No items, whatever the host set: they're all for the gun.
+## No items, whatever the host set, unless yours says what to do with them (`items` in needs()): the game's are for the gun.
 func tune(customization: Dictionary, recommended: bool) -> Dictionary:
 	var out := super(customization, recommended)
+	if needs().has("items"):
+		return out
 	for round_props in out.get("round_property_array", []):
 		for shell_load in round_props.get("shell_load_properties", []):
 			shell_load.number_of_items = 0
@@ -41,9 +44,12 @@ func enter() -> void:
 	_voice = Voice.new()
 	_voice.session = session
 	session.add_child(_voice)
+	session.hud.lift_notes(YOUR_MOVE)
 
 
 func leave() -> void:
+	super()
+	session.hud.lift_notes(0.0)
 	_point(false)
 	_dealer = null
 	if is_instance_valid(_voice):
@@ -53,6 +59,13 @@ func leave() -> void:
 
 func aims() -> bool:
 	return false
+
+
+## Host: nobody picks the gun up here. It says who does.
+func begin_request(packet: Dictionary) -> bool:
+	if session.is_host() and packet.get("packet alias", "") in ["pickup shotgun request", "shoot user request"]:
+		return false
+	return super(packet)
 
 
 func shape_load(game_state) -> void:
@@ -100,9 +113,16 @@ func _ready_dealer() -> void:
 		for s in table.sockets():
 			charges = maxi(charges, int(table.props(s).health_on_round_start))
 		_dealer = make_dealer(table.sockets(), charges, int(table.game_state().MAIN_active_first_turn_socket))
-	for s in _dealer.seats: # what a shot really did is the game's business
-		var p = table.props(s)
-		_dealer.health[s] = int(p.health_current) if p != null else 0
+	_dealer.put_right(_charges(_dealer.seats))
+
+
+## What a shot, or an item, really did is the game's business: {socket: charges}.
+func _charges(sockets: Array) -> Dictionary:
+	var out := {}
+	for s in sockets:
+		var p = session.table.props(s)
+		out[s] = int(p.health_current) if p != null else 0
+	return out
 
 
 ## A move from someone's machine for the hand being played, or {}. Anything can be in it.

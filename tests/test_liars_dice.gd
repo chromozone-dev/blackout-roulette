@@ -231,8 +231,8 @@ func test_spot_on() -> void:
 	r.health[0] = 1
 	r.play(0, bid(4, 5))
 	end = r.play(1, SPOT_ON)
-	eq([types(end), end.events[0].losers, r.health, r.starter], [["call", "loss", "loss"], [2, 0], {0: 0, 1: 3, 2: 2}, 1],
-		"around the table, whoever bid it last. They'd open the next hand, but they're out")
+	eq([types(end), end.events[0].losers, r.health], [["call", "loss", "loss"], [2, 0], {0: 0, 1: 3, 2: 2}], "around the table, whoever bid it last")
+	eq(r.shake().events[0].starter, 1, "they'd open the next hand, but they're out")
 	r = dealt(cups, {"spot_on": "others"})
 	r.play(0, bid(4, 5))
 	r.play(1, SPOT_ON)
@@ -250,8 +250,8 @@ func test_someone_out_is_passed_over() -> void:
 	r.play(0, bid(2, 5))
 	var end := r.play(1, LIAR)
 	ok(event(end, "loss").out)
-	eq([r.starter, r.dice[0]], [1, 0], "the next one opens")
-	eq(r.shake().events[0].dice, {1: 2, 2: 2, 3: 2})
+	eq(r.dice[0], 0)
+	eq(r.shake().events[0], {"type": "hand", "number": 2, "starter": 1, "dice": {1: 2, 2: 2, 3: 2}}, "the next one opens")
 	for s in [1, 2, 3]:
 		eq(r.turn, s)
 		r.play(s, bid(s, 2))

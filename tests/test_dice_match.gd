@@ -7,14 +7,14 @@ const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Screen = preload("res://mod/modes/liars_dice/ui/screen.gd")
 const Seen = preload("res://mod/modes/liars_dice/rules/item_seen.gd")
 const Items = preload("res://mod/modes/liars_dice/items/catalog.gd")
-const ItemRound = preload("res://mod/modes/liars_dice/rules/item_round.gd")
+const GameItems = preload("res://mod/sdk/gun/game_items.gd")
 
 ## Everything's shown at once.
 class QuickCups:
 	extends Cups
 	var shows := []
-	func hand(event: Dictionary, mine: Array, _lies: int, items := {}, given := {}) -> void: shows.append([event, mine, items, given])
-	func use(event: Dictionary, knows: Dictionary) -> void: shows.append([event, knows])
+	func hand(event: Dictionary, mine: Array, _lies: int) -> void: shows.append([event, mine])
+	func use(event: Dictionary, knows: Dictionary, _act, held: Callable) -> void: shows.append([event, knows, held])
 	func call_out(event: Dictionary) -> void: shows.append(event)
 	func turn_to(_socket: int) -> void: pass
 	func remove(_socket: int) -> void: pass
@@ -33,6 +33,7 @@ func match_of(charges := 2) -> Array:
 		swap(s, "_cups", QuickCups.new())
 		swap(s, "_screen", QuickScreen.new())
 		s.mode._screen.chosen.connect(s.mode._choose)
+		s.mode._screen.to_items.connect(s.mode._go_to_items)
 		s.mode.seen.me = s.table.local_socket()
 		s.wire.clear()
 	return seats
@@ -361,15 +362,20 @@ func test_health_is_what_the_game_says() -> void:
 	done(seats)
 
 
-func test_no_briefcase_and_charges_by_players() -> void:
+func test_the_briefcase_and_charges_by_players() -> void:
 	var mode := Mode.new()
 	eq(mode.needs().charges, 2, "four players, as the menu says")
 	var seats := match_of()
-	var custom := {"round_property_array": [{"starting_health": -1, "item_properties": [], "shell_load_properties": [{"sequence_index": 0, "number_of_items": -1}, {"sequence_index": 1, "number_of_items": 4}]}]}
-	var tuned: Dictionary = seats[0].mode.tune(custom, true)
-	eq(tuned.round_property_array[0].starting_health, 3, "three players")
-	eq(tuned.round_property_array[0].shell_load_properties.map(func(l): return l.number_of_items), [0, 0], "whatever the host set")
-	eq(custom.round_property_array[0].shell_load_properties[1].number_of_items, 4, "the host's own settings stay")
+	var loads := [-1, -1, 4].map(func(n): return {"number_of_items": n})
+	for i in 3:
+		loads[i]["sequence_index"] = i
+	var custom := {"round_property_array": [{"starting_health": -1, "shell_load_properties": loads,
+		"item_properties": range(11).map(func(id): return {"item_id": id, "is_ingame": true})}]}
+	var tuned: Dictionary = seats[0].mode.tune(custom, true).round_property_array[0]
+	eq(tuned.starting_health, 3, "three players")
+	eq(tuned.shell_load_properties.map(func(l): return l.number_of_items), mode.needs().items.slice(0, 2) + [4], "and how many items the host set stays")
+	var left: Array = tuned.item_properties.filter(func(ip): return ip.is_ingame and ip.item_id > 0).map(func(ip): return ip.item_id)
+	eq(left, [GameItems.CIGARETTES, GameItems.MEDICINE, GameItems.ADRENALINE, GameItems.REMOTE], "nothing that's about the gun")
 	custom.round_property_array[0].starting_health = 5
 	eq(seats[0].mode.tune(custom, true).round_property_array[0].starting_health, 5, "charges the host picked stay")
 	done(seats)
@@ -391,6 +397,7 @@ func test_the_controls_after_a_call() -> void:
 	seen.hear({"type": "hand", "number": 1, "starter": 0, "dice": {0: 5, 1: 5}}, 0, [1, 2, 3, 4, 5])
 	screen.shaking(seen)
 	screen.show_turn(seen)
+	screen.ask()
 	await frames(3)
 	var wide: float = screen._move.get_combined_minimum_size().x
 	ok(wide > 300 and wide < 960, "%d wide" % wide)
@@ -403,12 +410,13 @@ func test_the_controls_after_a_call() -> void:
 		seen.hear({"type": "hand", "number": 2 + opener, "starter": opener, "dice": {0: 5, 1: 5}}, opener, [1, 2, 3, 4, 5])
 		screen.shaking(seen)
 		screen.show_turn(seen)
+		ok(not screen._move.visible, "nothing to press until you're asked")
 		await frames(3)
 		if opener == 1:
-			ok(not screen._move.visible, "nothing to press while someone else is up")
 			seen.hear({"type": "bid", "player": 1, "count": 1, "face": 2}, 0)
 			screen.show_turn(seen)
-			await frames(3)
+		screen.ask()
+		await frames(3)
 		ok(screen._move.visible)
 		eq(screen._move.get_combined_minimum_size().x, wide)
 		ok(screen._move.size.x >= wide, "room for all of them, %d opened" % opener)
@@ -417,73 +425,73 @@ func test_the_controls_after_a_call() -> void:
 
 # --- Items -----------------------------------------------------------------------------------------------------------
 
-func use(item: String, target := -1) -> Dictionary:
-	return {"move": "item", "item": item, "target": target}
-
-
-## A hand where everyone has all three.
-func with_items(charges := 2) -> Array:
-	var seats := match_of(charges)
-	seats[0].mode._ready_dealer()
-	for s in 3:
-		seats[0].mode._dealer.items[s] = Items.keys()
-	seats[0].mode._next_hand()
-	return seats
-
-
-func test_everyone_sees_what_everyone_has() -> void:
+func test_your_turn_is_the_games_too() -> void:
 	var seats := match_of()
-	var h = seats[0]
-	h.mode._next_hand()
-	var shown: Array = seats[1].mode._cups.shows[0]
-	eq([shown[2], shown[3]], [h.mode._dealer.items, h.mode._dealer.items], "one each to begin with, all of them new")
-	for s in seats:
-		eq(s.mode.seen.items, h.mode._dealer.items)
-		eq(s.mode.seen.my_items().size(), 1)
-	play(seats, bid(15, 2))
+	seats[0].mode._next_hand()
+	var turns := func(s) -> Array: return s.table.players.values().map(func(p): return p.has_turn)
+	var me = seats[0].table.players[0]
+	eq(seats.map(turns), [[true, false, false], [true, false, false]], "it goes by this when someone clicks on an item")
+	eq(seats.map(func(s): return s.table.gs.MAIN_active_current_turn_socket), [0, 0])
+	eq([me.permissions.items, me.permissions.gun, me.prompts], [true, false, false], "yours are there to click on, the gun isn't")
+	ok(not seats[1].table.players[1].permissions.items)
+	play(seats, bid(1, 2))
+	eq(seats.map(turns), [[false, true, false], [false, true, false]])
+	ok(not me.permissions.items and seats[1].table.players[1].permissions.items)
 	play(seats, {"move": "liar"})
-	shoots(seats, 0)
-	shown = seats[1].mode._cups.shows[-1]
-	eq([shown[3].keys(), shown[3][0].size(), shown[2][0].size()], [[0], 1, 2], "whoever paid gets another")
+	eq(turns.call(seats[0]), [false, false, false], "nobody's, while the cups come up")
 	done(seats)
 
 
 func test_only_you_know_what_you_saw() -> void:
-	var seats := with_items()
+	var seats := match_of()
 	var h = seats[0].mode
 	var c = seats[1].mode
+	h._next_hand()
 	seats[0].wire.clear()
-	play(seats, use(Items.PEEPHOLE, 1)) # the host looks
+	var items := use(seats, 0, Items.PEEPHOLE) # the host looks
+	eq([h.picking(), c.picking()], [0, 0], "everyone knows they're thinking about it")
+	ok(h.picker != null and c.picker == null, "they have to say whose cup")
+	ok(not h._screen.asking() and not seats[0].table.players[0].permissions.items, "and nothing else")
+	seats[0].ask("pick", {"who": 1})
 	eq([h.seen.saw.size(), h.seen.saw[0].player, h.seen.saw[0].value in c.seen.mine], [1, 1, true])
 	eq(c.seen.saw, [], "the client isn't told what it was")
 	for packet in seats[0].wire:
 		eq(packet.payload.get("secret", {}), {}, "not even that there's something")
 	eq(c._cups.shows[-1][1], {}, "only that they look")
 	eq([h._cups.shows[-1][0].item, h._cups.shows[-1][1]], [Items.PEEPHOLE, {"saw": h.seen.saw[0]}])
-	eq([h.seen.turn, c.seen.turn], [0, 0], "it's still their turn")
+	eq([h.picking(), h.picker, items.map(func(i): return i.ended)], [-1, null, [1, 1]], "the game's told they're done, everywhere")
+	h.tick(0.1)
+	eq([h.seen.turn, c.seen.turn, h._screen.asking()], [0, 0, true], "it's still their turn")
+	ok(not seats[0].table.players[0].permissions.gun, "but not for the gun")
 	play(seats, bid(1, 2))
 	seats[0].wire.clear()
-	play(seats, use(Items.PEEPHOLE, 2)) # and now the client does
+	use(seats, 1, Items.PEEPHOLE) # and now the client does
+	seats[1].ask("pick", {"who": 2})
 	eq(c.seen.saw, h._dealer.told(1).saw)
 	eq(h.seen.saw.size(), 1, "the host's own screen isn't told")
 	eq(seats[0].wire.size(), 1, "one packet went to the client, not the one for player 2")
+	c.tick(0.1)
 	ok(c._screen.asking(), "and may still bid")
-	ok(c.seen.used and c._screen._things.is_empty(), "but one item a turn")
+	eq(c._screen._saw.get_children().filter(func(r): return not r.is_queued_for_deletion()).size(), 1, "what you saw is there to see")
 	done(seats)
 
 
 func test_new_dice_go_to_who_they_belong_to() -> void:
-	var seats := with_items()
+	var seats := match_of()
 	var h = seats[0].mode
 	var c = seats[1].mode
+	h._next_hand()
 	play(seats, bid(1, 2))
-	play(seats, use(Items.RABBITS_FOOT))
+	use(seats, 1, Items.RABBITS_FOOT)
+	eq([c.picking(), c.picker], [-1, null], "that one's always for your own")
 	eq([c.seen.mine, c.seen.mine.size()], [h._dealer.told(1).mine, 5])
 	eq(c._cups.shows[-1][1], {"mine": c.seen.mine}, "you get to see them")
 	eq(h._cups.shows[-1][1], {}, "the others don't")
 	eq(c.seen.standing().count, 1, "the bid stands")
+	c.tick(0.1)
 	play(seats, bid(2, 2))
-	h.asked(2, "move", {"number": 1, "move": use(Items.PLIERS, 1)})
+	use(seats, 2, Items.PLIERS)
+	h.asked(2, "pick", {"who": 1})
 	eq([h.seen.dice, c.seen.dice], [{0: 5, 1: 4, 2: 5}, {0: 5, 1: 4, 2: 5}], "everyone can count")
 	eq(c.seen.mine, h._dealer.told(1).mine)
 	ok(c._screen._news.visible and c._screen._said_of.visible, "you're told which one it was")
@@ -493,92 +501,167 @@ func test_new_dice_go_to_who_they_belong_to() -> void:
 	done(seats)
 
 
-func test_items_the_host_refuses() -> void:
-	var seats := with_items()
+func test_the_wrong_cup() -> void:
+	var seats := match_of()
 	var h = seats[0]
 	var c = seats[1]
-	c.ask("move", {"number": 1, "move": use(Items.RABBITS_FOOT)})
-	eq(h.mode._dealer.items[1].size(), 3, "not their turn")
+	h.mode._next_hand()
 	play(seats, bid(1, 2))
-	for bad in [{"move": "item"}, use("gun", 0), use(Items.PEEPHOLE), use(Items.PEEPHOLE, 1), use(Items.PEEPHOLE, 9), {"move": "item", "item": 3, "target": "x"}, {"move": "item", "item": Items.PLIERS, "target": null}]:
-		c.ask("move", {"number": 1, "move": bad})
-	eq(h.mode._dealer.items[1].size(), 3)
-	ok(c.mode._screen.asking(), "and they can go on")
-	c.ask("move", {"number": 1, "move": use(Items.PEEPHOLE, 0)})
-	c.ask("move", {"number": 1, "move": use(Items.PLIERS, 0)})
-	eq(h.mode._dealer.items[1], [Items.RABBITS_FOOT, Items.PLIERS], "one a turn")
+	var items := use(seats, 1, Items.PLIERS)
+	for bad in [{"who": 1}, {"who": 9}, {"who": -1}, {"who": "0"}, {}]:
+		c.ask("pick", bad)
+	h.mode.asked(2, "pick", {"who": 0})
+	eq([h.mode.picking(), c.mode.picking(), items[0].ended], [1, 1, 0], "still waiting for theirs")
+	ok(c.mode.picker != null, "which they can still give")
+	c.ask("move", {"number": 1, "move": bid(3, 3)})
+	eq(h.mode.seen.bids.size(), 1, "one thing at a time")
+	eq(c.hud.notes[-1], Mode.BUSY)
+	c.ask("pick", {"who": 0})
+	eq([h.mode.picking(), c.mode.seen.dice, items[1].ended], [-1, {0: 4, 1: 5, 2: 5}, 1])
+	c.ask("move", {"number": 1, "move": bid(3, 3)})
+	eq(h.mode.seen.bids.size(), 2)
 	done(seats)
 
 
-func test_new_round_new_items() -> void:
-	var seats := with_items(1)
-	var h = seats[0]
+func test_what_the_game_may_answer() -> void:
+	var seats := match_of()
+	var h = seats[0].mode
+	var may := func(who, id) -> bool:
+		return h.begin_request({"packet alias": "interact with item request", "sent_from_socket": who, "item_id": id})
+	ok(not may.call(0, Items.PEEPHOLE), "nothing to look at yet")
+	h._next_hand()
+	ok(may.call(0, Items.PEEPHOLE) and may.call(0, GameItems.CIGARETTES))
+	ok(not may.call(1, Items.PEEPHOLE) and not may.call(1, GameItems.CIGARETTES), "not their turn")
+	ok(not may.call("0", 1) and not may.call(0, null), "or no request at all")
+	for gun in ["pickup shotgun request", "shoot user request"]:
+		ok(not h.begin_request({"packet alias": gun, "sent_from_socket": 0}), "nobody has the gun but whoever pays")
+	play(seats, bid(15, 6))
+	ok(may.call(1, Items.PEEPHOLE) and not may.call(1, Items.PLIERS), "that bid needs every die")
+	var invalid := []
+	invalid.resize(21)
+	invalid.fill(false)
+	ok(seats[1].mode.rule_out(1, invalid) and invalid[Items.PLIERS] and invalid.count(true) == 1, "so that one's dark")
+	use(seats, 1, Items.PEEPHOLE)
+	ok(not may.call(1, GameItems.CIGARETTES), "they have their hands full")
+	done(seats)
+
+
+func test_the_briefcase_waits_for_whoever_still_pays() -> void:
+	var seats := match_of()
+	var h = seats[0].mode
+	h._go_on()
+	call_it(seats)
+	ok(not h.deals_now(), "someone's next")
+	shoots(seats, 2)
+	ok(h.deals_now(), "nobody after this one: then a new hand, and something for it")
+	done(seats)
+
+
+func test_the_games_own_items() -> void:
+	var seats := match_of()
+	var h = seats[0].mode
+	h._next_hand()
+	play(seats, bid(1, 2))
+	h.item_used(seats[0].table.players[1], {"item_id": GameItems.REMOTE, "socket_number": 1})
+	play(seats, bid(2, 2))
+	eq(seats[1].mode.seen.turn, 0, "the remote turns it around")
+	ok(not h.is_out_of(GameItems.REMOTE))
+	h.handed_out(GameItems.CIGARETTES)
+	ok(h.is_out_of(GameItems.CIGARETTES), "one a round")
+	for s in seats:
+		s.table.players[1].health_current = 3 # they've had them
 	play(seats, bid(15, 6))
 	play(seats, {"move": "liar"})
-	shoots(seats, 0)
-	eq(seats[1].mode.seen.items[0], [], "nothing in front of someone who's out")
-	h.table.round_no = 1
-	for s in seats:
-		for p in s.table.players.values():
-			p.health_current = 1
-	h.mode._next_hand()
-	eq(h.mode._dealer.items.values().map(func(it): return it.size()), [1, 1, 1], "all over again")
-	eq(seats[1].mode.seen.items, h.mode._dealer.items)
+	eq(h._dealer.health[1], 3, "what's lost comes off what they have")
+	seats[0].table.players[2].health_current = 0
+	ok(h.is_out_of(GameItems.REMOTE), "it's no use to the last two")
 	done(seats)
 
 
-func test_picking_an_item() -> void:
-	var seats := with_items()
-	play(seats, bid(4, 5))
-	var c = seats[1]
-	var screen = c.mode._screen
-	var picked := []
-	screen.chosen.connect(func(move): picked.append(move))
-	var press := func(key: Key) -> bool: return screen.input(key_press(key))
-	eq(screen._things.size(), 3)
-	press.call(KEY_1)
-	ok(screen._uses.visible and not screen._move.visible, "what to do with it, instead of your bid")
-	ok("ONE DIE" in screen._hint.text, "and what it does")
-	eq(screen._target, 0, "someone's picked already")
-	press.call(KEY_D)
-	eq(screen._target, 2)
-	press.call(KEY_L)
-	eq(picked, [], "you're not calling anyone now")
-	press.call(KEY_1)
-	ok(screen._move.visible and not screen._uses.visible, "it goes back")
-	press.call(KEY_2)
-	eq([screen._item, screen._target], [Items.RABBITS_FOOT, -1], "that one's for yourself")
-	press.call(KEY_1)
-	press.call(KEY_ENTER)
-	eq(picked, [use(Items.PEEPHOLE, 0)])
-	ok(screen.asking() and screen._move.visible, "and then it's still your turn")
-	ok(not press.call(KEY_1), "but one item a turn")
-	eq(screen._saw.get_children().filter(func(r): return not r.is_queued_for_deletion()).size(), 1, "what you saw is there to see")
-	press.call(KEY_ENTER)
-	eq([picked.size(), c.mode.seen.bids.size()], [2, 2])
-	done(seats)
-
-
-func test_the_pliers_when_nobody_can_miss_a_die() -> void:
-	var seats := with_items()
-	play(seats, bid(15, 5))
-	var screen = seats[1].mode._screen
-	screen.input(key_press(KEY_3))
-	eq(screen._item, "", "there's no third key: nobody ever has three")
-	screen._pick_thing(Items.PLIERS)
-	ok(screen._use.disabled and screen._hint.text == Items.NEEDS_THEM_ALL.to_upper(), "and it says why")
-	screen.input(key_press(KEY_ENTER))
-	ok(screen.asking())
+func test_your_items_with_a_controller() -> void:
+	var seats := match_of()
+	var h = seats[0].mode
+	h._next_hand()
+	var me = seats[0].table.players[0]
+	me.bp_turn = Control.new()
+	tree().root.add_child(me.bp_turn)
+	for button in ["shotgun", "inventory grid 0", "inventory grid 1"]:
+		var b := Button.new()
+		b.name = "c button " + button
+		me.bp_turn.add_child(b)
+	me.user_inventory_instance_array = [null, me]
+	var pad := InputEventJoypadButton.new()
+	pad.pressed = true
+	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
+	ok(h._screen.input(pad) and me.prompts, "the game's own buttons for them")
+	eq(me.bp_turn.get_children().map(func(b): return [b.visible, b.has_focus()]), [[false, false], [true, false], [true, true]], "from the first there is, and not the gun's")
+	pad.button_index = JOY_BUTTON_A
+	ok(not h._screen.input(pad), "which hear everything now")
+	eq(h.seen.bids, [])
+	me.bp_turn.free()
 	done(seats)
 
 
 func test_someone_leaves_after_an_item() -> void:
-	var seats := with_items()
+	var seats := match_of()
 	var h = seats[0]
-	play(seats, use(Items.PEEPHOLE, 2))
+	h.mode._next_hand()
+	use(seats, 0, Items.PEEPHOLE)
+	h.ask("pick", {"who": 2})
 	for s in seats:
 		s.table.players.erase(2)
 	h.mode.tick(0.1)
 	eq([h.mode._dealer.number, seats[1].mode.seen.dice, h.mode.seen.saw], [2, {0: 5, 1: 5}, []])
-	ok(not 2 in seats[1].mode._cups.shows[-1][3], "nothing for them")
+	done(seats)
+
+
+func test_someone_leaves_while_you_pick() -> void:
+	var seats := match_of()
+	var h = seats[0]
+	h.mode._next_hand()
+	play(seats, bid(1, 2))
+	var items := use(seats, 1, Items.PEEPHOLE)
+	for s in seats:
+		s.table.players.erase(2)
+	h.mode.tick(0.1)
+	eq([h.mode.picking(), seats[1].mode.picking(), seats[1].mode.picker], [-1, -1, null], "never mind")
+	eq(items.map(func(i): return i.ended), [1, 1], "and the game goes on")
+	eq(h.mode._dealer.number, 2)
+	done(seats)
+
+
+func test_someone_leaves_while_you_steal() -> void:
+	var seats := match_of()
+	var h = seats[0]
+	h.mode._next_hand()
+	play(seats, bid(1, 2))
+	for s in seats: # what the game does once they've had their adrenaline
+		s.table.players[1].is_interacting_with_item = true
+		s.table.players[1].is_stealing_item = true
+	seats[1].mode.tick(0.1)
+	ok(seats[1].table.players[1].is_stealing_item, "it's their turn")
+	for s in seats:
+		s.table.players.erase(2)
+	h.mode.tick(0.1)
+	seats[1].mode.tick(0.1)
+	eq([h.mode._dealer.number, h.mode._dealer.turn], [2, 0], "somebody else's now")
+	for s in seats:
+		s.mode.tick(0.1)
+		var p = s.table.players[1]
+		eq([p.is_stealing_item, p.is_interacting_with_item], [false, false])
+	play(seats, bid(1, 2))
+	seats[1].mode.tick(0.1)
+	ok(seats[1].mode._screen.asking(), "and later they can go on")
+	done(seats)
+
+
+func test_your_bot_goes_by_what_it_has() -> void:
+	var seats := match_of()
+	var h = seats[0].mode
+	h._next_hand()
+	h.session.args["new-items"] = "1" # testing: as soon as it can
+	var rng := RandomNumberGenerator.new()
+	eq(h.bot_item(0, rng), {}, "nothing there")
+	seats[0].table.gs.MAIN_inventory_by_socket[0] = [{}, {"item_id": GameItems.REMOTE}, {"item_id": Items.PLIERS}]
+	eq(h.bot_item(0, rng).item, Items.PLIERS)
 	done(seats)

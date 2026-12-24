@@ -34,7 +34,7 @@ mod/
     fx/                     sloshing liquid, loading models and .wav files, layered sounds, poses,
                             animations of a player's own, act.gd (an item's model, moves and sounds)
   modes/<gamemode>/mode.gd  its rules, with its helpers next to it
-    items/                  its own items: catalog.gd, and an act for each. Liar's Dice's aren't the game's kind: no ids, no briefcase
+    items/                  its own items: catalog.gd, and an act for each
     rules/ table/ ui/       Liar's Dice and Liar's Deck: the rules, what's on the table, your panel and buttons
   mutations/<mutation>/
     <mutation>.gd           what's the same in every gamemode
@@ -107,11 +107,13 @@ can't be a gap in the ids: if one doesn't load, none go in. Who deals which is u
 - **Someone to pick:** give the spec `picks`, the line you see while you choose. Then `sdk/gun/items/pick_stage.gd` plays it: you
   choose with the game's own way of picking who to shoot (`picker.gd`), the host checks the answer in `pick()`, and only then does
   the act go on, on every machine. Whose turn is next is `next_up()`; `turn_started()` says it has begun.
+- **An act of your own staging:** with `waits` in the spec the game holds on until you call the interaction's `EndItemInteraction()`. Liar's
+  Dice plays its acts at somebody's cup that way (`cups.gd`).
 - **In someone's hands** across the table the act runs too, with `theirs` true: from there it may need other places. In the hand from
   the briefcase to the table, `held()` is the model, `grip()` where it sits in that hand and `pinched()` whether it's between two fingers.
 - Odds, autoplay (`dev/autoplay.gd`), `tools/balance/` and the docs want to know about it too.
 
-`modes/russian_roulette/items/` has five to copy from.
+`modes/russian_roulette/items/` has five to copy from, `modes/liars_dice/items/` three that need a cup.
 
 ## Adding a gamemode
 
@@ -122,7 +124,7 @@ can't be a gap in the ids: if one doesn't load, none go in. Who deals which is u
    Call also a referee and a rulebook, listed in `BOOKS` in `options.gd`; the tab, cards, presets and menu
    page are shared already. If items are dealt, extend the ones in `bar/`: the drinks come along, and so do
    the rules that are the same whatever gun it is. If not, extend Last Call's own, which have the rules about charges
-   and rounds (Liar's Dice does). A file in `tools/balance/` tells you how much people drink.
+   and rounds (Liar's Deck does). A file in `tools/balance/` tells you how much people drink.
 
 Check that a round ends. `supply` in `needs()` limits how many of an item the briefcase holds each round:
 Russian Roulette needs it for everything that gives a charge back.
@@ -132,8 +134,8 @@ loaded, `targets()` who may be shot, `turn_over()` whose turn is next and when t
 `leave()` put its gun in and take it out. `INFO.everyone` keeps it off unless all players have the mod.
 
 `modes/liars_dice/` and `modes/liars_deck/` are examples of one with **turns of its own**, where the gun is only what losing costs.
-Both extend `sdk/gun/hand_mode.gd`, which has what they share: the host's round and who hears what, someone leaving in the middle, none of
-the game's items.
+Both extend `sdk/gun/hand_mode.gd`, which has what they share: the host's round and who hears what, someone leaving in the middle, and an
+empty briefcase, unless your `needs()` says how many `items` there are.
 
 - `deal()` returns true: the game asked for a load, and this gamemode does something else with it. The game waits until a
   shot is fired, then asks for the next one.
@@ -144,6 +146,9 @@ the game's items.
   shot at a time, so `volley.gd` does what the game's shot does, for as many as there are, on every machine. The game only hears that the
   turn is over, and who has won.
 - `_voice.say()` puts a line in the dealer's box. `_voice.lift` raises it above your own panel.
+- **Items on turns of your own** (Liar's Dice): the game lets someone use an item if it's their turn, so tell it whose that is
+  (`has_turn` and the game state's `MAIN_active_current_turn_socket`, `_pass_turn()` there), switch their items on and the gun off, and stamp
+  `ending_turn_after_item_use` false. `deals_now()` says whether the briefcase comes before the next load.
 - `session.ask()` takes a move to the host, which gets it in `asked()`. `session.tell()` takes what came of it to everyone or to one
   player, in `receive()`. What only one of them may know of an event goes in its `secret` (`hand_mode.gd`'s `_tell_events()`).
 - Its events (`on_hand()`, `on_bid()` or `on_play()`, `on_dice_item()`, `on_call()`, `on_left()`) are in its own `adapter.gd`, which extends `gun_adapter.gd`.

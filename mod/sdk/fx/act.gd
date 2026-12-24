@@ -80,6 +80,11 @@ func pinched() -> bool:
 	return false
 
 
+## The hand others take it with: "L" or "R".
+func taken_with() -> String:
+	return "R" if pinched() else "L"
+
+
 ## How high the hand that takes it is over the floor: the plate's at 0.49, and a can's held at this.
 func reach() -> float:
 	return 1.503

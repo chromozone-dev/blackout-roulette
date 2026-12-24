@@ -1,6 +1,7 @@
 ## A new item that's used the way its act (sdk/fx/act.gd) plays it: stage.gd puts it on. On top of what every
 ## spec has (new_item.gd): act (its script), sounds_like (the game's item that sounds like it when it's picked
-## up and put down), and `picks` if it's for another player: what whoever has to pick one is told (pick_stage.gd).
+## up and put down), `picks` if it's for another player: what whoever has to pick one is told (pick_stage.gd), and
+## `waits` if the gamemode says when it's over: then that calls the game's EndItemInteraction() itself.
 extends "new_item.gd"
 
 const Stage = preload("stage.gd")
@@ -40,11 +41,11 @@ func _fit(beer: Mesh) -> void:
 
 
 func _side() -> String:
-	return "R" if act.pinched() else "L"
+	return act.taken_with()
 
 
 func _asks() -> bool:
-	return spec.has("picks")
+	return spec.has("picks") or spec.get("waits", false)
 
 
 func _dress(body: MeshInstance3D, _root: Node3D) -> void:

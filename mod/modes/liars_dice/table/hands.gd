@@ -88,9 +88,9 @@ static func _skeleton(hand: Node3D, side: String) -> Node3D:
 
 
 ## They're using this.
-func hold(key: String, act) -> void:
+func hold(id: int, act) -> void:
 	_act = act
-	_holds = HOLDS[key]
+	_holds = HOLDS[id]
 	if not _hands.is_empty():
 		_hands[0].shows[THING] = _hands[0].shows[CUP] if _holds[0] else _clasp
 

@@ -31,6 +31,11 @@ func stage() -> String:
 	return TABLE
 
 
+## The hand that does it, too.
+func taken_with() -> String:
+	return "R"
+
+
 ## Before use(), with the same result: what has to be right before anyone looks.
 func prepare(_result: Dictionary) -> void:
 	pass

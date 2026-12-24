@@ -195,6 +195,8 @@ func _grab(s: int, players: int) -> void:
 			on_table += bags[o].count(id)
 		if bags[s].count(id) < most[id][0] and on_table < most[id][1]:
 			pool.append(id)
+	if pool.is_empty():
+		return
 	var got: int = pool[rng.randi_range(0, pool.size() - 1)]
 	bags[s].append(got)
 	_handed[got] = _handed.get(got, 0) + 1

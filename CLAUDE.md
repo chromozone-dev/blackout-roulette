@@ -69,12 +69,14 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   `spot-on=1`: every hand is a right Spot On.
   What's the same in Liar's Deck is in `sdk/gun/hand_mode.gd`, `hand_screen.gd` and `tabletop.gd` (the queue of moves).
   The gun comes to whoever pays over the cups (`held.gd`'s `OVER`, unit-tested).
-  **Its items** (`items/`: Peephole, Rabbit's Foot, Pliers) aren't the game's kind: no ids, no briefcase, no hook. `item_round.gd` deals them and uses them (a move,
-  `{"move": "item"}`), `item_seen.gd` and `item_bot.gd` are the player's and the bot's side; the mode only ever plays those, `round.gd` by itself is the game without.
-  What someone finds out goes in the `secret` of that event, to them alone (`_tell_events()`); a crushed die's number only to whose it was. `table/things.gd`: what
-  lies in front of everyone; `cups.gd`'s `_use()` plays the act at a cup, with your camera or, for the others, `_watch()`'s, to the left of whoever does it (there you see
-  what's in their right hand). `hands.gd`'s `HOLDS` is fitted to each act's model. Mutations hear `on_dice_item()`. Flags: `items=pliers` (only that one, used as soon as
-  possible), pictures `dice_item`, `dice_picked`. `tools/liars_dice_items_sim.gd` has what they do to a round.
+  **Its items** (`items/`, ids 18 to 20: Peephole, Rabbit's Foot, Pliers) are the game's kind, like everyone's: the briefcase, the places on the table, its cursor. To the
+  game it's the turn of whoever's turn it is here (`_pass_turn()`), items on and the gun off (`_point()`; `_mind_your_turn()` settles it every frame), and no item ends it.
+  `use_item()` asks whose cup (`picker.gd`) or uses it right away: `item_round.gd`'s `use()` says what comes of it, a `dice_item` event, with what someone finds out in its
+  `secret`, to them alone (`_tell_events()`); a crushed die's number only to whose it was. `cups.gd`'s `_use()` plays the act at the cup, with your camera or, for the others,
+  `_watch()`'s, to the left of whoever does it (there you see what's in their right hand), and then `_put_down()` lets the game go on. `hands.gd`'s `HOLDS` is fitted to each
+  act's model. Mutations hear the usual `on_item()`, and `on_dice_item()` once it's known whose cup. A charge an item gives back gets to the dealer with `put_right()`.
+  No briefcase while someone still has to pay (`deals_now()`). Flags: `new-items=pliers`, pictures `dice_item`, `own_item`, `pick`. `tools/liars_dice_items_sim.gd` has what
+  they do to a round.
   A host's own move goes through in the same frame, a client's doesn't.
 - **Liar's Deck** (`modes/liars_deck/`): same bones as Liar's Dice, but no shot is the game's: everyone has a revolver (`looks.each_their_own`,
   `revolver/own.gd`) and `sdk/gun/volley.gd` does what the game's shot does, for several at once, on every machine. The game only hears "end turn"
@@ -99,7 +101,7 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   game's own recordings: one wrong path silences the whole gun, so check the extension (`mp_dry fire*` are .wav, most others .ogg).
   Guns in the showcase extend `tools/showcase_exhibit.gd`.
 - **Last Call in a gamemode:** `<mode>/{adapter,referee,rulebook}.gd` extend the ones in `bar/` (what's the same at any gun table: our
-  drinks, item rules), which extend Last Call's own (last charges, winning a round); without items extend those directly, as Liar's Dice and Liar's Deck do.
+  drinks, item rules), which extend Last Call's own (last charges, winning a round); without items extend those directly, as Liar's Deck does.
   Presets are built from `common()`, `eased()` and `pushed()` in `rulebook.gd` and `bar_rulebook.gd`. In Russian Roulette a load costs one charge, so anything that gives one back must be rare or a
   round never ends: `supply` in `needs()` is how many of an item the briefcase holds per round (host: `gun_mode.is_out_of()`).
   `modes/russian_roulette/odds.gd` is its tracker. Every screen works out the pot itself (`last_call/pot.gd`, shared, and one per mode), from the same events as the referee.
