@@ -25,7 +25,7 @@ if ($Shots) {
     $line = (@($GodotExe) + $godotArgs | ForEach-Object { "`"$_`"" }) -join ' '
     Set-Content $run "@$line > `"$log`" 2>&1" -Encoding ascii
     $p = Start-Unseen $env:ComSpec $RepoRoot @('/c', $run)
-    if (-not $p.WaitForExit(90000)) { taskkill /T /F /PID $p.Id | Out-Null; Write-Warning 'The showcase hung; stopped it.' }
+    if (-not $p.WaitForExit(120000)) { taskkill /T /F /PID $p.Id | Out-Null; Write-Warning 'The showcase hung; stopped it.' }
     Get-Content $log | Select-String 'ERROR' -Context 0, 1 | Select-Object -First 20
     Get-ChildItem $out -Filter "$Only*.png" | ForEach-Object { "saved $($_.FullName)" }
 } else {

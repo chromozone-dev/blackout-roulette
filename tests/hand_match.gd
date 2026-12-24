@@ -42,10 +42,21 @@ class Centerpiece:
 		docked += 1
 
 
+class Rounds:
+	extends RefCounted
+	var ended := [] # what the host told it: [from whom, the winner]
+	func UserEndTurn_Packet(from_socket: int, passing: bool, empty: bool, winner: int) -> void:
+		if passing and empty:
+			ended.append([from_socket, winner])
+	func GetDirection(me: int, them: int) -> String:
+		return ["self", "left", "forward", "right"][posmod(them - me, 4)]
+
+
 ## The game: what the host tells it to do.
 class Game:
 	extends RefCounted
 	var centerpiece := Centerpiece.new()
+	var roundManager := Rounds.new()
 	var said := []
 	func send_p2p_packet(_to: int, _packet: Dictionary) -> void: pass
 	func PipeData(packet: Dictionary) -> void: said.append(packet)

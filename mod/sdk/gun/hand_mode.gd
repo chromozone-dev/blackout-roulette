@@ -5,10 +5,11 @@
 ## the shell. Charges, dying, coming back and winning stay the game's own.
 ##
 ## The host has the only `_dealer`, the rules of the round with everyone's secrets: seats, health, number, turn, starter,
-## in_play(), is_over(), leave(socket) -> {why, events}, told(socket). A player's machine gets its own part and the
+## in_play(), is_over(), play(socket, move) and leave(socket) -> {why, events}, told(socket). A player's machine gets its own part and the
 ## events. Packets, on session.gd's tell() and ask():
 ##   "hand"     to each player: {event, turn, mine: what only they get to see, ...}
-##   "events"   to everyone: {events, turn}
+##   "events"   to everyone: {events, turn}; if there's something in it only some may know (play()'s `secrets`, {socket: ...}),
+##              to each player: {events, turn, secret: theirs, {} if there's nothing for them}
 ##   "refused"  to whoever asked: {why}
 ##   "move"     to the host: {number: which hand, move: for the dealer's play()}
 extends "gun_mode.gd"
@@ -17,6 +18,7 @@ const Voice = preload("../voice.gd")
 
 const LIVE := ["live"]
 const NEW_HAND := 2.5 # seconds, after someone's left
+const SEATS := ["self", "left", "forward", "right"]
 
 var _dealer             # host: the round
 var _round_index := -1  # host: which one that is
@@ -118,12 +120,17 @@ func _let_play(socket: int, move: Dictionary) -> Array:
 	if done.why != "":
 		session.tell("refused", {"why": done.why}, socket)
 		return []
-	_tell_events(done.events)
+	_tell_events(done.events, done.get("secrets", {}))
 	return done.events
 
 
-func _tell_events(events: Array) -> void:
-	session.tell("events", {"events": events, "turn": _dealer.turn})
+func _tell_events(events: Array, secrets := {}) -> void:
+	var news := {"events": events, "turn": _dealer.turn}
+	if secrets.is_empty():
+		session.tell("events", news)
+		return
+	for s in session.table.sockets():
+		session.tell("events", {"events": events, "turn": _dealer.turn, "secret": secrets.get(s, {})}, s)
 
 
 ## Has anyone left?
@@ -178,6 +185,15 @@ func _point(on: bool) -> void:
 	if p != null:
 		session.table.vars().cursor_state_after_toggle = on
 		p.cursor.SetCursor(on, on)
+
+
+## Who's on your left first.
+func _around(sockets: Array) -> Array:
+	var rounds = session.table.intermediary().roundManager
+	var me: int = session.table.local_socket()
+	var out := sockets.duplicate()
+	out.sort_custom(func(a, b): return SEATS.find(rounds.GetDirection(me, a)) < SEATS.find(rounds.GetDirection(me, b)))
+	return out
 
 
 func round_won(winner: int) -> void:

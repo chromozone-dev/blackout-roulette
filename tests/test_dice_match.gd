@@ -5,13 +5,16 @@ const Mode = preload("res://mod/modes/liars_dice/mode.gd")
 const Cups = preload("res://mod/modes/liars_dice/table/cups.gd")
 const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Screen = preload("res://mod/modes/liars_dice/ui/screen.gd")
-const Seen = preload("res://mod/modes/liars_dice/rules/seen.gd")
+const Seen = preload("res://mod/modes/liars_dice/rules/item_seen.gd")
+const Items = preload("res://mod/modes/liars_dice/items/catalog.gd")
+const ItemRound = preload("res://mod/modes/liars_dice/rules/item_round.gd")
 
 ## Everything's shown at once.
 class QuickCups:
 	extends Cups
 	var shows := []
-	func hand(event: Dictionary, mine: Array, _lies: int) -> void: shows.append([event, mine])
+	func hand(event: Dictionary, mine: Array, _lies: int, items := {}, given := {}) -> void: shows.append([event, mine, items, given])
+	func use(event: Dictionary, knows: Dictionary) -> void: shows.append([event, knows])
 	func call_out(event: Dictionary) -> void: shows.append(event)
 	func turn_to(_socket: int) -> void: pass
 	func remove(_socket: int) -> void: pass
@@ -358,7 +361,7 @@ func test_health_is_what_the_game_says() -> void:
 	done(seats)
 
 
-func test_no_items_and_charges_by_players() -> void:
+func test_no_briefcase_and_charges_by_players() -> void:
 	var mode := Mode.new()
 	eq(mode.needs().charges, 2, "four players, as the menu says")
 	var seats := match_of()
@@ -410,3 +413,172 @@ func test_the_controls_after_a_call() -> void:
 		eq(screen._move.get_combined_minimum_size().x, wide)
 		ok(screen._move.size.x >= wide, "room for all of them, %d opened" % opener)
 	screen.free()
+
+
+# --- Items -----------------------------------------------------------------------------------------------------------
+
+func use(item: String, target := -1) -> Dictionary:
+	return {"move": "item", "item": item, "target": target}
+
+
+## A hand where everyone has all three.
+func with_items(charges := 2) -> Array:
+	var seats := match_of(charges)
+	seats[0].mode._ready_dealer()
+	for s in 3:
+		seats[0].mode._dealer.items[s] = Items.keys()
+	seats[0].mode._next_hand()
+	return seats
+
+
+func test_everyone_sees_what_everyone_has() -> void:
+	var seats := match_of()
+	var h = seats[0]
+	h.mode._next_hand()
+	var shown: Array = seats[1].mode._cups.shows[0]
+	eq([shown[2], shown[3]], [h.mode._dealer.items, h.mode._dealer.items], "one each to begin with, all of them new")
+	for s in seats:
+		eq(s.mode.seen.items, h.mode._dealer.items)
+		eq(s.mode.seen.my_items().size(), 1)
+	play(seats, bid(15, 2))
+	play(seats, {"move": "liar"})
+	shoots(seats, 0)
+	shown = seats[1].mode._cups.shows[-1]
+	eq([shown[3].keys(), shown[3][0].size(), shown[2][0].size()], [[0], 1, 2], "whoever paid gets another")
+	done(seats)
+
+
+func test_only_you_know_what_you_saw() -> void:
+	var seats := with_items()
+	var h = seats[0].mode
+	var c = seats[1].mode
+	seats[0].wire.clear()
+	play(seats, use(Items.PEEPHOLE, 1)) # the host looks
+	eq([h.seen.saw.size(), h.seen.saw[0].player, h.seen.saw[0].value in c.seen.mine], [1, 1, true])
+	eq(c.seen.saw, [], "the client isn't told what it was")
+	for packet in seats[0].wire:
+		eq(packet.payload.get("secret", {}), {}, "not even that there's something")
+	eq(c._cups.shows[-1][1], {}, "only that they look")
+	eq([h._cups.shows[-1][0].item, h._cups.shows[-1][1]], [Items.PEEPHOLE, {"saw": h.seen.saw[0]}])
+	eq([h.seen.turn, c.seen.turn], [0, 0], "it's still their turn")
+	play(seats, bid(1, 2))
+	seats[0].wire.clear()
+	play(seats, use(Items.PEEPHOLE, 2)) # and now the client does
+	eq(c.seen.saw, h._dealer.told(1).saw)
+	eq(h.seen.saw.size(), 1, "the host's own screen isn't told")
+	eq(seats[0].wire.size(), 1, "one packet went to the client, not the one for player 2")
+	ok(c._screen.asking(), "and may still bid")
+	ok(c.seen.used and c._screen._things.is_empty(), "but one item a turn")
+	done(seats)
+
+
+func test_new_dice_go_to_who_they_belong_to() -> void:
+	var seats := with_items()
+	var h = seats[0].mode
+	var c = seats[1].mode
+	play(seats, bid(1, 2))
+	play(seats, use(Items.RABBITS_FOOT))
+	eq([c.seen.mine, c.seen.mine.size()], [h._dealer.told(1).mine, 5])
+	eq(c._cups.shows[-1][1], {"mine": c.seen.mine}, "you get to see them")
+	eq(h._cups.shows[-1][1], {}, "the others don't")
+	eq(c.seen.standing().count, 1, "the bid stands")
+	play(seats, bid(2, 2))
+	h.asked(2, "move", {"number": 1, "move": use(Items.PLIERS, 1)})
+	eq([h.seen.dice, c.seen.dice], [{0: 5, 1: 4, 2: 5}, {0: 5, 1: 4, 2: 5}], "everyone can count")
+	eq(c.seen.mine, h._dealer.told(1).mine)
+	ok(c._screen._news.visible and c._screen._said_of.visible, "you're told which one it was")
+	ok(not h._screen._said_of.visible, "nobody else is")
+	play(seats, bid(14, 6))
+	eq(h.seen.standing().count, 14, "all there are now")
+	done(seats)
+
+
+func test_items_the_host_refuses() -> void:
+	var seats := with_items()
+	var h = seats[0]
+	var c = seats[1]
+	c.ask("move", {"number": 1, "move": use(Items.RABBITS_FOOT)})
+	eq(h.mode._dealer.items[1].size(), 3, "not their turn")
+	play(seats, bid(1, 2))
+	for bad in [{"move": "item"}, use("gun", 0), use(Items.PEEPHOLE), use(Items.PEEPHOLE, 1), use(Items.PEEPHOLE, 9), {"move": "item", "item": 3, "target": "x"}, {"move": "item", "item": Items.PLIERS, "target": null}]:
+		c.ask("move", {"number": 1, "move": bad})
+	eq(h.mode._dealer.items[1].size(), 3)
+	ok(c.mode._screen.asking(), "and they can go on")
+	c.ask("move", {"number": 1, "move": use(Items.PEEPHOLE, 0)})
+	c.ask("move", {"number": 1, "move": use(Items.PLIERS, 0)})
+	eq(h.mode._dealer.items[1], [Items.RABBITS_FOOT, Items.PLIERS], "one a turn")
+	done(seats)
+
+
+func test_new_round_new_items() -> void:
+	var seats := with_items(1)
+	var h = seats[0]
+	play(seats, bid(15, 6))
+	play(seats, {"move": "liar"})
+	shoots(seats, 0)
+	eq(seats[1].mode.seen.items[0], [], "nothing in front of someone who's out")
+	h.table.round_no = 1
+	for s in seats:
+		for p in s.table.players.values():
+			p.health_current = 1
+	h.mode._next_hand()
+	eq(h.mode._dealer.items.values().map(func(it): return it.size()), [1, 1, 1], "all over again")
+	eq(seats[1].mode.seen.items, h.mode._dealer.items)
+	done(seats)
+
+
+func test_picking_an_item() -> void:
+	var seats := with_items()
+	play(seats, bid(4, 5))
+	var c = seats[1]
+	var screen = c.mode._screen
+	var picked := []
+	screen.chosen.connect(func(move): picked.append(move))
+	var press := func(key: Key) -> bool: return screen.input(key_press(key))
+	eq(screen._things.size(), 3)
+	press.call(KEY_1)
+	ok(screen._uses.visible and not screen._move.visible, "what to do with it, instead of your bid")
+	ok("ONE DIE" in screen._hint.text, "and what it does")
+	eq(screen._target, 0, "someone's picked already")
+	press.call(KEY_D)
+	eq(screen._target, 2)
+	press.call(KEY_L)
+	eq(picked, [], "you're not calling anyone now")
+	press.call(KEY_1)
+	ok(screen._move.visible and not screen._uses.visible, "it goes back")
+	press.call(KEY_2)
+	eq([screen._item, screen._target], [Items.RABBITS_FOOT, -1], "that one's for yourself")
+	press.call(KEY_1)
+	press.call(KEY_ENTER)
+	eq(picked, [use(Items.PEEPHOLE, 0)])
+	ok(screen.asking() and screen._move.visible, "and then it's still your turn")
+	ok(not press.call(KEY_1), "but one item a turn")
+	eq(screen._saw.get_children().filter(func(r): return not r.is_queued_for_deletion()).size(), 1, "what you saw is there to see")
+	press.call(KEY_ENTER)
+	eq([picked.size(), c.mode.seen.bids.size()], [2, 2])
+	done(seats)
+
+
+func test_the_pliers_when_nobody_can_miss_a_die() -> void:
+	var seats := with_items()
+	play(seats, bid(15, 5))
+	var screen = seats[1].mode._screen
+	screen.input(key_press(KEY_3))
+	eq(screen._item, "", "there's no third key: nobody ever has three")
+	screen._pick_thing(Items.PLIERS)
+	ok(screen._use.disabled and screen._hint.text == Items.NEEDS_THEM_ALL.to_upper(), "and it says why")
+	screen.input(key_press(KEY_ENTER))
+	ok(screen.asking())
+	done(seats)
+
+
+func test_someone_leaves_after_an_item() -> void:
+	var seats := with_items()
+	var h = seats[0]
+	play(seats, use(Items.PEEPHOLE, 2))
+	for s in seats:
+		s.table.players.erase(2)
+	h.mode.tick(0.1)
+	eq([h.mode._dealer.number, seats[1].mode.seen.dice, h.mode.seen.saw], [2, {0: 5, 1: 5}, []])
+	ok(not 2 in seats[1].mode._cups.shows[-1][3], "nothing for them")
+	done(seats)

@@ -9,12 +9,14 @@ const Pot = preload("pot.gd")
 const Bids = preload("../../../modes/liars_dice/rules/bids.gd")
 const Hand = preload("../../../modes/liars_dice/rules/hand.gd")
 const Odds = preload("../../../modes/liars_dice/rules/odds.gd")
+const Items = preload("../../../modes/liars_dice/items/catalog.gd")
 
 ## Lie Detector: liars caught in a round.
 const LIARS := 2
 
 var pot := Pot.new()
 var _bids: Array[Dictionary] = [] # of this hand
+var _stirred: Array[Dictionary] = [] # the ones by someone who has other dice under their cup since: nobody knows what they had
 var _caught := {} # socket -> how many liars they've caught this round, since Lie Detector last called it
 
 
@@ -28,7 +30,12 @@ func handle(event: Dictionary) -> Array[Dictionary]:
 	pot.hear(event, config)
 	match event.get("type", ""):
 		"load": return _on_round(event)
-		"hand", "left": _bids.clear()
+		"hand", "left":
+			_bids.clear()
+			_stirred.clear()
+		"item":
+			if Items.stirs(event.item):
+				_stirred.append_array(_bids.filter(func(b): return b.player == event.target))
 		"bid": _bids.append(event)
 		"call": return _on_pot(event, raises, due) + _on_bluff(event)
 		"shot": return _on_shot(event)
@@ -63,7 +70,7 @@ func _on_bluff(e: Dictionary) -> Array[Dictionary]:
 			return [_handout("bullseye", caller, "{subject} SAID THERE ARE EXACTLY %s, AND HANDS OUT %%s." % bid)]
 	elif e.right:
 		_caught[caller] = int(_caught.get(caller, 0)) + 1
-		if _has_none(e, bidder, e.face) and _on("bald_faced_lie"):
+		if _had_none(e, e) and _on("bald_faced_lie"):
 			return [_call("bald_faced_lie", bidder, "{subject} BID %s AND HAD NONE." % bid, [bidder])]
 		if _caught[caller] >= LIARS and _on("lie_detector"):
 			var detail: String = "THAT'S %d LIARS THIS ROUND. {subject} HANDS OUT %%s." % _caught[caller]
@@ -85,7 +92,7 @@ func _on_poker_face(e: Dictionary) -> Array[Dictionary]:
 		return []
 	for i in range(_bids.size() - 2, -1, -1): # the last bid is the one that was called
 		var b := _bids[i]
-		if not b.player in e.losers and _has_none(e, b.player, b.face):
+		if not b.player in e.losers and _had_none(e, b):
 			return [_handout("poker_face", b.player, "{subject} BID %s ON NOTHING, GOT AWAY WITH IT, AND HANDS OUT %%s." % Bids.words(b.count, b.face))]
 	return []
 
@@ -97,6 +104,10 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	return out
 
 
-## Not a single die for it under their own cup. A one is as good as the real thing.
-static func _has_none(e: Dictionary, socket: int, face: int) -> bool:
-	return Bids.matching(e.cups[socket], face) == 0
+## Not a single die for it under their own cup when they bid it, as far as anyone can tell. A one is as good as the real thing.
+## `bid`: the event of one, or of the call it ended in.
+func _had_none(e: Dictionary, bid: Dictionary) -> bool:
+	var who := int(bid.get("bidder", bid.get("player", -1)))
+	if _stirred.any(func(b): return b.player == who and b.count == bid.count and b.face == bid.face):
+		return false
+	return Bids.matching(e.cups[who], bid.face) == 0

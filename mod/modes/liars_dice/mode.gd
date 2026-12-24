@@ -6,18 +6,21 @@
 ## loser fire. With more than one to pay, the next load is the next one's. So the charges, dying, coming back and
 ## winning are all the game's own.
 ##
-## The host has the only round.gd, with everyone's dice. A player's machine gets its own dice and the events, and
-## nothing else (rules/seen.gd). Packets, on session.gd's tell() and ask():
-##   "hand"     with {mine: their dice, lies: how the dice lie}, and the others hand_mode.gd has
+## The host has the only item_round.gd, with everyone's dice. A player's machine gets its own dice and the events, and
+## nothing else (rules/item_seen.gd). Packets, on session.gd's tell() and ask():
+##   "hand"     with {mine: their dice, lies: how the dice lie, items: what everyone has now, given: which of those are
+##              new}, and the others hand_mode.gd has. What an item shows someone is their "secret" with its event.
 ##   "pay"      to everyone: {socket}: the gun turns to them
 ##   "peek"     to everyone: {socket, on}: they're looking under their cup. What's there stays with them.
 ##   "peek"     to the host: {number, on}
 extends "../../sdk/gun/hand_mode.gd"
 
 const Bids = preload("rules/bids.gd")
-const Round = preload("rules/round.gd")
-const Seen = preload("rules/seen.gd")
-const Bot = preload("rules/bot.gd")
+const Hand = preload("rules/hand.gd")
+const Round = preload("rules/item_round.gd")
+const Seen = preload("rules/item_seen.gd")
+const Bot = preload("rules/item_bot.gd")
+const Items = preload("items/catalog.gd")
 const Cups = preload("table/cups.gd")
 const DiceScreen = preload("ui/screen.gd")
 const Looks = preload("../../sdk/gun/revolver/looks.gd")
@@ -64,21 +67,23 @@ func enter() -> void:
 	super()
 	_voice.lift = VOICE_LIFT
 	seen = Seen.new(session.table.local_socket())
+	_looks = Looks.new()
+	_looks.session = session
+	_looks.about = "FOR WHOEVER LOSES THE HAND."
+	session.add_child(_looks)
 	_cups = Cups.new()
 	_cups.session = session
+	_cups.looks = _looks
 	_cups.counted.connect(func(found): _screen.show_count(found))
 	_cups.shown.connect(func(): _screen.show_verdict(_call))
 	session.add_child(_cups)
 	_screen = DiceScreen.new()
 	_screen.name_of = session.table.name_of
+	_screen.place_of = _cups.my_thing
+	_screen.order = _around
 	_screen.chosen.connect(_choose)
 	_screen.hide_all()
 	session.add_child(_screen)
-	_looks = Looks.new()
-	_looks.session = session
-	_looks.about = "FOR WHOEVER LOSES THE HAND."
-	session.add_child(_looks)
-	_cups.looks = _looks
 
 
 func leave() -> void:
@@ -105,7 +110,10 @@ func deal() -> bool:
 
 
 func make_dealer(sockets: Array, charges: int, first: int) -> Round:
-	return Round.new(sockets, charges, {}, session.rng, first)
+	var round := Round.new(sockets, charges, {}, session.rng, first)
+	if session.args.has("items"): # testing: only this kind
+		round.kinds = [str(session.args.items)]
+	return round
 
 
 ## Whoever still has to pay, or a new hand.
@@ -123,13 +131,15 @@ func _next_hand() -> void:
 	_payer = -1
 	_payers = []
 	_ready_dealer()
+	var given: Array = _dealer.hand_out().events
 	var shaken: Dictionary = _dealer.shake()
 	if shaken.why != "":
 		session.log_line("no hand: %s" % shaken.why)
 		return
 	var lies := randi() # not from session.rng: this one goes to everyone, and the dice came from that
 	for s in session.table.sockets():
-		session.tell("hand", {"event": shaken.events[0], "turn": _dealer.turn, "mine": _dealer.told(s).mine, "lies": lies}, s)
+		session.tell("hand", {"event": shaken.events[0], "turn": _dealer.turn, "mine": _dealer.told(s).mine, "lies": lies,
+			"items": _dealer.items, "given": given[0].given if not given.is_empty() else {}}, s)
 
 
 func asked(socket: int, about: String, payload: Dictionary) -> void:
@@ -192,7 +202,7 @@ func receive(about: String, payload: Dictionary) -> void:
 			_hear_hand(payload)
 		"events":
 			for e in payload.events:
-				_hear(e, int(payload.turn))
+				_hear(e, int(payload.turn), payload.get("secret", {}))
 		"pay":
 			_turn_gun_to(int(payload.socket))
 		"peek":
@@ -207,27 +217,30 @@ func _hear_hand(payload: Dictionary) -> void:
 	var event: Dictionary = payload.event
 	seen.me = session.table.local_socket()
 	seen.hear(event, int(payload.turn), payload.mine)
+	seen.items = payload.items
 	_unpaid = []
 	session.log_line("hand %d: %s to open%s" % [event.number, session.table.name_of(event.starter), ", you have %s" % [seen.mine] if session.args.has("autoplay") else ""])
 	session.table.game_state().FreeLookCameraForAllUsers_Enable()
 	_screen.shaking(seen)
-	_cups.hand(event, seen.mine, int(payload.lies))
+	_cups.hand(event, seen.mine, int(payload.lies), payload.items, payload.given)
 	_cups.turn_to(seen.turn)
-	_cups.then(_show_turn.bind(seen.number, 0))
+	_cups.then(_show_turn.bind(seen.heard))
 	for a in playing():
 		a.on_hand(event)
 
 
-func _hear(event: Dictionary, turn: int) -> void:
+func _hear(event: Dictionary, turn: int, secret: Dictionary) -> void:
 	match event.type:
 		"bid":
 			seen.hear(event, turn)
 			session.log_line("%s bids %s" % [session.table.name_of(event.player), Bids.words(event.count, event.face)])
 			_cups.then(_voice.say.bind(event.player, Bids.spoken(event.count, event.face), SAY))
 			_cups.turn_to(turn)
-			_cups.then(_show_turn.bind(seen.number, seen.bids.size()))
+			_cups.then(_show_turn.bind(seen.heard))
 			for a in playing():
 				a.on_bid(event)
+		"item":
+			_on_item(event, secret)
 		"call":
 			seen.hear(event, turn)
 			_on_call(event)
@@ -240,6 +253,22 @@ func _hear(event: Dictionary, turn: int) -> void:
 				session.hud.show_note("%s left. This hand doesn't count." % session.table.name_of(event.player).capitalize(), 5.0)
 			for a in playing():
 				a.on_left(event)
+
+
+## `secret`: what only you get to know of it.
+func _on_item(event: Dictionary, secret: Dictionary) -> void:
+	var lost := seen.hear_item(event, secret)
+	session.log_line("%s uses the %s%s" % [session.table.name_of(event.player), Items.spec(event.item).name,
+		" on %s" % session.table.name_of(event.target) if event.target != event.player else ""])
+	_point(false)
+	_cups.then(_screen.show_item.bind(event))
+	_cups.use(event, secret)
+	_cups.turn_to(seen.turn)
+	_cups.then(_show_turn.bind(seen.heard))
+	if lost > 0:
+		_cups.then(_screen.show_lost.bind(lost))
+	for a in playing():
+		a.on_dice_item(event)
 
 
 ## You look under your cup for as long as you hold the key, and everyone can see that you do.
@@ -264,8 +293,8 @@ func _choose(move: Dictionary) -> void:
 
 
 ## Unless more has happened since.
-func _show_turn(number: int, bids: int) -> void:
-	if seen.number != number or seen.bids.size() != bids or seen.turn < 0:
+func _show_turn(heard: int) -> void:
+	if seen.heard != heard or seen.turn < 0:
 		return
 	_screen.show_turn(seen)
 	session.dev.debug_snapshots("dice_turn_%s" % ("mine" if seen.my_turn() else "theirs"), [0.9])
@@ -274,13 +303,13 @@ func _show_turn(number: int, bids: int) -> void:
 
 func _on_call(event: Dictionary) -> void:
 	session.log_line("%s calls %s %s on %s: there are %d, %s to pay" % [session.table.name_of(event.caller), session.table.name_of(event.bidder),
-		"a liar" if event.call == Round.Hand.LIAR else "spot on", Bids.words(event.count, event.face), event.found,
+		"a liar" if event.call == Hand.LIAR else "spot on", Bids.words(event.count, event.face), event.found,
 		", ".join(event.losers.map(session.table.name_of))])
 	_call = event
 	_unpaid = event.losers.duplicate()
 	_point(false)
 	_cups.then(_screen.show_call.bind(event))
-	_cups.then(_voice.say.bind(event.caller, "LIAR." if event.call == Round.Hand.LIAR else "SPOT ON.", Cups.CALLED))
+	_cups.then(_voice.say.bind(event.caller, "LIAR." if event.call == Hand.LIAR else "SPOT ON.", Cups.CALLED))
 	_cups.call_out(event)
 	_cups.then(func():
 		for a in playing():
@@ -344,14 +373,32 @@ func play_bot(socket: int, rng: RandomNumberGenerator) -> void:
 		await _bot_peek(socket, rng.randf_range(0.9, 1.7))
 		if bot_turn() != socket: # someone left
 			return
+	var told: Dictionary = _dealer.told(socket)
+	var item: Dictionary = _bots[socket].item(told)
+	if item.is_empty() and session.args.has("items") and not told.used: # testing: as soon as they can
+		item = _bots[socket].any_item(told)
+	if not item.is_empty():
+		await _bot_uses(socket, {"move": Round.ITEM, "item": item.item, "target": item.target})
+		return # their move is for the next time
 	var rigged: Dictionary = _dealer.spot_on_soon() if session.args.has("spot-on") else {} # testing
-	var move: Dictionary = _bots[socket].move(_dealer.told(socket)) if rigged.is_empty() else rigged
+	var move: Dictionary = _bots[socket].move(told) if rigged.is_empty() else rigged
 	if socket != seen.me:
 		asked(socket, "move", {"number": _dealer.number, "move": move})
 		return
 	if session.args.has("me-liar") and not seen.standing().is_empty(): # testing: you never believe anyone
-		move = {"move": Round.Hand.LIAR}
+		move = {"move": Hand.LIAR}
 	await session.dev.click_all(_screen.buttons_for(move)) # your own seat does it for real
 	if _screen.asking():
 		session.log_line("FAILED: clicking %s did nothing" % move)
+		asked(socket, "move", {"number": _dealer.number, "move": move})
+
+
+func _bot_uses(socket: int, move: Dictionary) -> void:
+	if socket == seen.me:
+		for step in 2: # the item, and then what to do with it
+			await session.dev.click_all(_screen.buttons_for(move))
+			session.dev.debug_snapshots("dice_picked", [0.1])
+		if _screen.asking():
+			session.log_line("FAILED: clicking %s did nothing" % move)
+	if _dealer != null and not _dealer.told(socket).used:
 		asked(socket, "move", {"number": _dealer.number, "move": move})

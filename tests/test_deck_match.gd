@@ -9,27 +9,6 @@ const Volley = preload("res://mod/sdk/gun/volley.gd")
 const LIAR := {"move": "liar"}
 
 
-class Rounds:
-	extends RefCounted
-	var ended := [] # what the host told it: [from whom, the winner]
-	func UserEndTurn_Packet(from_socket: int, passing: bool, empty: bool, winner: int) -> void:
-		if passing and empty:
-			ended.append([from_socket, winner])
-	func GetDirection(me: int, them: int) -> String:
-		return ["self", "left", "forward", "right"][posmod(them - me, 4)]
-
-
-class DeckGame:
-	extends "res://tests/hand_match.gd".Game
-	var roundManager := Rounds.new()
-
-
-class DeckTable:
-	extends "res://tests/hand_match.gd".Table
-	func _init() -> void:
-		game = DeckGame.new()
-
-
 class Mine:
 	extends Node
 	var chosen := []
@@ -75,7 +54,7 @@ class QuickFelt:
 
 ## A match, and the first hand's dealt unless you say otherwise.
 func match_of(charges := 1, dealt := true) -> Array:
-	var seats := seats_in("liars_deck", charges, DeckTable)
+	var seats := seats_in("liars_deck", charges)
 	for s in seats:
 		var felt := QuickFelt.new()
 		felt.session = s

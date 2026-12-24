@@ -34,6 +34,11 @@ func _init(style_name: String, dice_rng: RandomNumberGenerator) -> void:
 
 ## What it does on its turn, for round.gd's play().
 func move(told: Dictionary) -> Dictionary:
+	return weigh(told).move
+
+
+## That, and how likely it thinks it is to lose the hand with it: {move, risk}.
+func weigh(told: Dictionary) -> Dictionary:
 	var on_table := 0
 	var others := -1
 	for s in told.dice:
@@ -81,7 +86,7 @@ func move(told: Dictionary) -> Dictionary:
 				best = {"move": Hand.BID, "count": count, "face": face}
 			if called >= 1.0:
 				break # higher only gets worse
-	return best
+	return {"move": best, "risk": risk}
 
 
 ## How likely the next player is to call a bid that looks this likely from outside.

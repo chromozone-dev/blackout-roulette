@@ -2,8 +2,8 @@
 extends "table.gd"
 
 const Mode = preload("res://mod/modes/liars_dice/mode.gd")
-const Bot = preload("res://mod/modes/liars_dice/rules/bot.gd")
-const Round = preload("res://mod/modes/liars_dice/rules/round.gd")
+const Bot = preload("res://mod/modes/liars_dice/rules/item_bot.gd")
+const Round = preload("res://mod/modes/liars_dice/rules/item_round.gd")
 const Referee = preload("res://mod/mutations/last_call/liars_dice/referee.gd")
 const Rules = preload("res://mod/mutations/last_call/liars_dice/rulebook.gd")
 
@@ -34,7 +34,7 @@ func make_referee(preset: String):
 
 
 func tempo(rounds: int) -> String:
-	return "%.1f hands and %.1f bids a round" % [loads / float(rounds), _bids / float(rounds)]
+	return "%.1f hands, %.1f bids and %.1f items used a round" % [loads / float(rounds), _bids / float(rounds), item_uses / float(rounds)]
 
 
 func run(preset: String, players: int, with_charges: int, style_name: String, rounds: int, final: bool) -> Dictionary:
@@ -51,9 +51,15 @@ func play_load(players: int, turn: int, final: bool) -> int:
 		_round = Round.new(range(players), max_health, {}, rng, turn)
 		_bots = range(players).map(func(_s): return Bot.new(_style, rng))
 	send({"type": "load", "lives": 1, "blanks": 0, "round_index": 0, "final_round": final})
+	_round.hand_out()
 	send(_round.shake().events[0])
 	while _round.is_on():
-		for e in _round.play(_round.turn, _bots[_round.turn].move(_round.told(_round.turn))).events:
+		var bot = _bots[_round.turn]
+		var item: Dictionary = bot.item(_round.told(_round.turn))
+		if not item.is_empty():
+			item_uses += 1
+			send(_round.use(_round.turn, item.item, item.target).events[0])
+		for e in _round.play(_round.turn, bot.move(_round.told(_round.turn))).events:
 			match e.type:
 				"bid":
 					_bids += 1

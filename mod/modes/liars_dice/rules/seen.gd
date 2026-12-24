@@ -11,6 +11,7 @@ var turn := -1                      # -1: nobody's, the hand's over
 var dice := {}                      # socket -> how many, for whoever's in the hand
 var bids: Array[Dictionary] = []    # {player, count, face}
 var called := {}                    # the call that ended it, or {}
+var heard := 0                      # how much has happened
 
 
 func _init(socket := -1) -> void:
@@ -20,6 +21,7 @@ func _init(socket := -1) -> void:
 ## `whose_turn` it is after this, `own`: your dice, if these are new ones.
 func hear(event: Dictionary, whose_turn: int, own: Array = []) -> void:
 	turn = whose_turn
+	heard += 1
 	match event.type:
 		"hand":
 			number = event.number

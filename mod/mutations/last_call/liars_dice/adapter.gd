@@ -50,6 +50,10 @@ func on_bid(event: Dictionary) -> void:
 	_hear(event)
 
 
+func on_dice_item(event: Dictionary) -> void:
+	_hear(event)
+
+
 func on_call(event: Dictionary) -> void:
 	_hear(event)
 

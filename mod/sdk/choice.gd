@@ -12,7 +12,7 @@ var key := "":         # "ENTER"
 	set(v):
 		key = v
 		queue_redraw()
-var picked := false:   # the one you're on
+var picked := false:   # settled on, wherever the mouse is: gold corners
 	set(v):
 		picked = v
 		queue_redraw()
@@ -47,7 +47,7 @@ func _draw() -> void:
 		draw_string_outline(Hud.font(), at, key, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.SIZE_KEY, 4, Color.BLACK)
 		draw_string(Hud.font(), at, key, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.SIZE_KEY, Color(Hud.TEXT, 0.5 if disabled else 0.85))
 	if not disabled and (picked or is_hovered()):
-		corners(self, Rect2(0, 0, size.x, size.y - 14))
+		corners(self, Rect2(0, 0, size.x, size.y - 14), Hud.YOU if picked else Color.WHITE)
 
 
 ## The game has them around everything you can pick with a controller.

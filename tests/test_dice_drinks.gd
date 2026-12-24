@@ -4,6 +4,7 @@ extends "res://tests/test_case.gd"
 const Adapter = preload("res://mod/mutations/last_call/liars_dice/adapter.gd")
 const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Bot = preload("res://mod/modes/liars_dice/rules/bot.gd")
+const Items = preload("res://mod/modes/liars_dice/items/catalog.gd")
 const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
 const Options = preload("res://mod/mutations/last_call/options.gd")
 const Pot = preload("res://mod/mutations/last_call/liars_dice/pot.gd")
@@ -204,6 +205,36 @@ func test_getting_away_with_it() -> void:
 	eq(play(r, [[2, 3, 5], [0, 5, 5]], 2), [], "in any way")
 	c = find(play(r, [[0, 1, 2], [2, 3, 5], [3, 9, 5]], 0), "poker_face")
 	eq(c.subject, 2, "the last one who did")
+
+
+func used(by: int, item: String, target := -1) -> Dictionary:
+	return {"type": "item", "player": by, "item": item, "target": by if target < 0 else target, "dice": {}, "items": {}}
+
+
+## Nobody knows any more what they had when they bid it: it may have been true.
+func test_dice_that_have_changed_since() -> void:
+	for item in [Items.PLIERS, Items.RABBITS_FOOT]:
+		var by := 3 if item == Items.PLIERS else 2
+		var r := only("bald_faced_lie")
+		open(r, [[0, 2, 5], [2, 6, 5]])
+		eq(r.handle(used(by, item, 2)), [], "an item by itself isn't called")
+		eq(r.handle(called([2, 6, 5], 3)), [], "%s: they may have had one" % item)
+		r = only("poker_face")
+		open(r, [[2, 3, 5], [3, 4, 5]])
+		r.handle(used(by, item, 2))
+		eq(r.handle(called([3, 4, 5], 0)), [], "%s: nor for getting away with it" % item)
+	var r := only("bald_faced_lie")
+	open(r, [[0, 2, 5]])
+	r.handle(used(2, Items.RABBITS_FOOT))
+	r.handle({"type": "bid", "player": 2, "count": 6, "face": 5, "over": {"count": 2, "face": 5}})
+	eq(rules_of(r.handle(called([2, 6, 5], 3))), ["bald_faced_lie"], "new dice, and then a lie about those")
+	open(r, [[0, 2, 5], [2, 6, 5]])
+	r.handle(used(3, Items.PEEPHOLE, 2))
+	eq(rules_of(r.handle(called([2, 6, 5], 3))), ["bald_faced_lie"], "looking changes nothing")
+	open(r, [[0, 2, 5], [2, 6, 5]])
+	r.handle(used(3, Items.PLIERS, 0))
+	eq(rules_of(r.handle(called([2, 6, 5], 3))), ["bald_faced_lie"], "someone else's cup")
+	eq(rules_of(play(r, [[0, 2, 5], [2, 6, 5]], 3)), ["bald_faced_lie"], "and it's forgotten by the next hand")
 
 
 func test_one_bluff_a_hand_at_most() -> void:

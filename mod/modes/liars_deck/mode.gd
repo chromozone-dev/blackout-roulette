@@ -24,7 +24,6 @@ const INFO := {
 	"about": "Five cards and a revolver each. Play what the table asks for, or lie. Get caught, or call it wrong, and you pull your own trigger. Everyone needs the mod.",
 }
 const VOICE_LIFT := 10.0 # pixels: above your cards
-const SEATS := ["self", "left", "forward", "right"]
 
 var seen := Seen.new()
 var _felt: Felt
@@ -278,14 +277,6 @@ func round_won(winner: int) -> void:
 	seen.over()
 	_felt.clear()
 	super(winner)
-
-
-## You first, and then around the table from your left.
-func _around(sockets: Array) -> Array:
-	var rounds = session.table.intermediary().roundManager
-	var out := sockets.duplicate()
-	out.sort_custom(func(a, b): return SEATS.find(rounds.GetDirection(seen.me, a)) < SEATS.find(rounds.GetDirection(seen.me, b)))
-	return out
 
 
 # --- Bots (testing) ------------------------------------------------------------------------------------------------------

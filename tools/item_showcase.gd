@@ -35,6 +35,9 @@ const GUNS := {
 	"toe_tag": {"script": "res://mod/modes/russian_roulette/items/toe_tag.gd", "at": Vector3(6.5, 0, 2.6)},
 	"liars_dice": {"script": "res://tools/showcase_dice.gd"},
 	"liars_deck": {"script": "res://tools/showcase_deck.gd"},
+	"peephole": {"script": "res://tools/showcase_dice_item.gd"},
+	"rabbits_foot": {"script": "res://tools/showcase_dice_item.gd"},
+	"pliers": {"script": "res://tools/showcase_dice_item.gd"},
 }
 
 ## The game renders at 960x540; the window scales that up without smoothing.
@@ -294,6 +297,7 @@ func _ui() -> void:
 	root.add_child(layer)
 	title = _label(layer, 26, Vector2(0, 22))
 	desc = _label(layer, 15, Vector2(0, 58))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # there's a lot of it by now
 	hint = _label(layer, 12, Vector2(0, GAME_RES.y - 30))
 	hint.modulate = Color(1, 1, 1, 0.55)
 
@@ -323,8 +327,8 @@ func _select(i: int) -> void:
 	for s in stands:
 		s.visible = gun == null
 	if i < 0:
-		focus = Vector3(0, 1.6, -0.8)
-		dist = 12.0
+		focus = Vector3(0, 1.4, -0.8)
+		dist = 13.6
 		title.text = "BLACKOUT ROULETTE"
 		desc.text = "  ·  ".join(keys.map(func(k): return Items.name_of(k))) + "\n" + "  ·  ".join(guns.map(func(g): return g.title()))
 	elif gun != null:

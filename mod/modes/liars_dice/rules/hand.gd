@@ -22,12 +22,16 @@ var _cups := {}                  # socket -> dice. SECRET: never pass this on, p
 ## `dice`: {socket: how many}.
 func _init(dice: Dictionary, rng: RandomNumberGenerator) -> void:
 	for s in dice:
-		var cup: Array[int] = []
-		for i in dice[s]:
-			cup.append(rng.randi_range(1, Bids.SIDES))
-		cup.sort()
-		_cups[s] = cup
-		on_table += cup.size()
+		_cups[s] = _shaken(dice[s], rng)
+		on_table += _cups[s].size()
+
+
+static func _shaken(count: int, rng: RandomNumberGenerator) -> Array[int]:
+	var cup: Array[int] = []
+	for i in count:
+		cup.append(rng.randi_range(1, Bids.SIDES))
+	cup.sort()
+	return cup
 
 
 func own(socket: int) -> Array:
@@ -64,3 +68,29 @@ func lift() -> Dictionary:
 ## SECRET as well: how many there are under all the cups.
 func count(face: int) -> int:
 	return _cups.values().reduce(func(sum, cup): return sum + Bids.matching(cup, face), 0)
+
+
+# --- What an item does to it (item_round.gd) ----------------------------------------------------------------
+
+## How many are under each cup now: everyone can count.
+func under() -> Dictionary:
+	var out := {}
+	for s in _cups:
+		out[s] = _cups[s].size()
+	return out
+
+
+## SECRET, for one player only: what one of these shows. Not which one: they're sorted, so that would say more.
+func peep(socket: int, rng: RandomNumberGenerator) -> int:
+	return _cups[socket][rng.randi_range(0, _cups[socket].size() - 1)]
+
+
+## New ones, as many as they had.
+func shake_again(socket: int, rng: RandomNumberGenerator) -> void:
+	_cups[socket] = _shaken(_cups[socket].size(), rng)
+
+
+## One less. What it showed goes with it.
+func pull(socket: int, rng: RandomNumberGenerator) -> void:
+	_cups[socket].remove_at(rng.randi_range(0, _cups[socket].size() - 1))
+	on_table -= 1
