@@ -6,9 +6,6 @@
 ## taking it off the count. That keeps the public odds right even after inverters.
 extends RefCounted
 
-## Whether shooting yourself at exactly even odds is a bold move. Not here: it's common enough.
-const EVEN_IS_BRAVE := false
-
 const LIVE := "live"
 const BLANK := "blank"
 

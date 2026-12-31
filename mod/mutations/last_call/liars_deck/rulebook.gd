@@ -5,7 +5,7 @@ const Pot = preload("pot.gd")
 
 const ORDER := [
 	Pot.RULE, "bald_faced_lie", "lie_detector", "not_today", "bar_fight", "most_wanted", "empty_threat",
-	"flatline", "last_rites", "first_blood", "closing_time",
+	"flatline", "last_orders", "last_rites", "first_blood", "closing_time",
 ]
 
 const INFO := {
@@ -41,6 +41,10 @@ const INFO := {
 		"title": "FLATLINE", "who": "subject",
 		"desc": "Lose your last charge. If that leaves nobody, the whole table drinks it.",
 	},
+	"last_orders": {
+		"title": "LAST ORDERS", "who": "subject",
+		"desc": "That, in the last round of a match. OFF: it's a Flatline too.",
+	},
 }
 
 const DIALS := [{
@@ -62,33 +66,30 @@ func dials() -> Array:
 	return DIALS
 
 
-## The default, balanced like the other gamemodes': one to one and a half drinks (12 sips each) per player
-## per round, plus a shot for dying, at four players and one charge. After changing a number here, check the
+## The default, balanced like the other gamemodes': one to one and a half drinks (12 sips each) and about one shot per player
+## per game of three rounds, at four players and one charge. After changing a number here, check the
 ## average with tools/balance.ps1 -Mode liars_deck.
 func standard() -> Dictionary:
 	var r := common()
 	r.erase("took_a_live")  # with one charge each that's Flatline
 	r.erase("clean_sweep")  # every winner has all of their one charge left,
 	r.erase("by_a_thread")  # and it's always their last
-	r.last_rites.enabled = true # whoever's out has minutes to sit through: they get to toast the rest
 	r.merge({
-		Pot.RULE: rule(true, Drinks.SIP, 1),
-		"bald_faced_lie": rule(true, Drinks.SIP, 4),
-		"lie_detector": rule(true, Drinks.SIP, 3),
-		"not_today": rule(true, Drinks.SIP, 3),
-		"bar_fight": rule(true, Drinks.SIP, 2),
-		"most_wanted": rule(true, Drinks.SIP, 3),
-		"empty_threat": rule(true, Drinks.SIP, 3),
+		Pot.RULE: a_sip_every(3),
+		"bald_faced_lie": rule(true, Drinks.SIP, 2),
+		"lie_detector": rule(true, Drinks.SIP, 2),
+		"not_today": rule(true, Drinks.SIP, 2),
+		"bar_fight": rule(true, Drinks.SIP, 1),
+		"most_wanted": rule(true, Drinks.SIP, 2),
+		"empty_threat": rule(true, Drinks.SIP, 2),
 	})
 	return r
 
 
-## The pot alone is most of a drink, so there's little room for what everyone drinks. After Chaos they have the pot anyway.
 func casual() -> Dictionary:
-	var r := standard()
-	r.flatline = rule(true, Drinks.SIP, 3)
-	r.last_rites.enabled = false
-	r.bar_fight = rule(false, Drinks.SIP, 1)
+	var r := eased(standard())
+	r[Pot.RULE] = a_sip_every(4)
+	r.bar_fight.enabled = false # they have the pot anyway
 	for id in ["bald_faced_lie", "lie_detector", "not_today", "most_wanted", "empty_threat"]:
 		r[id].count = 1
 	return r

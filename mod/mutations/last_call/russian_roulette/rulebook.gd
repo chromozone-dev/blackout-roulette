@@ -5,7 +5,7 @@ const Pot = preload("pot.gd")
 
 const ORDER := [
 	Pot.RULE, "brave_blank", "short_straw", "untouchable", "silent_witness",
-	"moonshine", "liquid_courage", "round_on_the_house", "pour_one_out", "flatline",
+	"moonshine", "liquid_courage", "round_on_the_house", "pour_one_out", "flatline", "last_orders",
 	"last_rites", "took_a_live", "first_blood", "self_own", "pickpocket", "reversal", "clean_sweep", "by_a_thread", "closing_time",
 ]
 
@@ -59,30 +59,30 @@ func dials() -> Array:
 	return DIALS
 
 
-## The default, balanced like Buckshot Roulette's: one to one and a half drinks (12 sips each) per
-## player per round, plus a shot for dying, at four players and two charges with the new items on.
+## The default, balanced like Buckshot Roulette's: one to one and a half drinks (12 sips each) and about one shot per player
+## per game of three rounds, at four players and two charges with the new items on.
 ## After changing a number here, check the average with tools/balance.ps1 -Mode russian_roulette.
 func standard() -> Dictionary:
 	var r := common()
 	r.erase("smokers_cough") # no cigarettes here: the drinks take their place
 	r.pickpocket.enabled = false # adrenaline turns up all the time with so few kinds of item
 	r.merge({
-		Pot.RULE: rule(true, Drinks.SIP, 1),
-		"brave_blank": rule(true, Drinks.SIP, 2),
-		"short_straw": rule(true, Drinks.SIP, 2),
-		"untouchable": rule(true, Drinks.SIP, 2),
+		Pot.RULE: a_sip_every(3),
+		"brave_blank": rule(true, Drinks.SIP, 1),
+		"short_straw": rule(true, Drinks.SIP, 1),
+		"untouchable": rule(true, Drinks.SIP, 1),
 		"silent_witness": rule(true, Drinks.SIP, 1),
-		"reversal": rule(true, Drinks.SIP, 1),
+		"reversal": rule(false, Drinks.SIP, 1),
 	})
 	return r
 
 
 func casual() -> Dictionary:
 	var r := eased(standard())
-	r.brave_blank.count = 1
+	r[Pot.RULE] = a_sip_every(5)
 	r.short_straw.enabled = false
-	r.untouchable.count = 1
-	r.reversal.enabled = false
+	r.untouchable.enabled = false
+	r.silent_witness.enabled = false
 	return r
 
 

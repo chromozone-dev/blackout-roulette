@@ -9,9 +9,10 @@
 ```powershell
 ./tools/get-godot.ps1                    # Godot 4.1.1 (the game's engine) into .tools/, once
 ./tools/test.ps1                         # unit tests for the rules engine, no game needed
-./tools/balance.ps1                      # simulated rounds: sips per player, and from which rules;
+./tools/balance.ps1                      # simulated games: sips and shots per player, and from which rules;
                                          # -Preset casual, -Charges 5, -DoubleBarrel, -Mode russian_roulette
                                          # or liars_dice or liars_deck
+                                         # tools/replay_log.gd does it with the log of a real match
 ./tools/pace.ps1                         # a whole bot match with each mix of mutations, side by side:
                                          # script errors, and how long the round took
 ./tools/gun-shots.ps1                    # screenshots of the double barrel in use, in .tools/gun-shots

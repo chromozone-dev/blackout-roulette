@@ -9,7 +9,7 @@ const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
 const Moonshine = preload("res://mod/mutations/last_call/bar/moonshine.gd")
 const Items = preload("res://mod/mutations/last_call/bar/items.gd")
 
-## One drink. A shot or a chug is a whole drink, so it counts as this many sips.
+## One drink, and so a chug.
 const SIPS_PER_DRINK := 12
 
 const SAW := 1
@@ -49,8 +49,9 @@ var shells: Array[String] = []
 var clockwise := true
 var round_load := 0 # loads so far this round
 var _handed := {}   # item id -> how many of it were dealt this round
-var sips := {}      # socket -> sips this round, death drink left out
-var by_rule := {}   # rule -> sips over the whole run
+var sips := {}      # socket -> sips this round. A chug is a whole drink's worth
+var shots := {}     # socket -> shots this round
+var by_rule := {}   # rule -> [sips, shots] over the whole run
 var calls := {}     # rule -> times called
 var item_uses := 0
 var loads := 0
@@ -74,6 +75,11 @@ func more_charges() -> int:
 ## What this many players usually have.
 func usual(_players: int) -> int:
 	return charges()
+
+
+## Rounds in a game.
+func rounds() -> int:
+	return 3
 
 
 func make_referee(_preset: String):
@@ -122,19 +128,26 @@ func loot(_s: int) -> Array:
 
 # --- A run ---------------------------------------------------------------------------------------------------
 
-func run(preset: String, players: int, with_charges: int, style_name: String, rounds: int, final: bool) -> Dictionary:
+## Whole games. {sips, shots: [per player and game], ..}
+func run(preset: String, players: int, with_charges: int, style_name: String, games: int) -> Dictionary:
 	style = STYLES[style_name]
 	by_rule = {}
 	calls = {}
 	item_uses = 0
 	loads = 0
 	begin_run()
-	var samples := []
-	for i in rounds:
-		_play_round(preset, players, with_charges, final)
-		for s in sips:
-			samples.append(sips[s])
-	return {"samples": samples, "by_rule": by_rule, "calls": calls, "tempo": tempo(rounds)}
+	var out := {"sips": [], "shots": []}
+	for i in games:
+		var game := {"sips": {}, "shots": {}}
+		for n in rounds():
+			_play_round(preset, players, with_charges, n == rounds() - 1)
+			for s in players:
+				game.sips[s] = game.sips.get(s, 0) + sips.get(s, 0)
+				game.shots[s] = game.shots.get(s, 0) + shots.get(s, 0)
+		for kind in game:
+			out[kind].append_array(game[kind].values())
+	out.merge({"by_rule": by_rule, "calls": calls, "tempo": tempo(games * rounds())})
+	return out
 
 
 func begin_run() -> void:
@@ -156,12 +169,13 @@ func _play_round(preset: String, players: int, with_charges: int, final: bool) -
 	courage = {}
 	jammed = {}
 	clockwise = true
-	for of_everyone in [health, bags, sips]:
+	for of_everyone in [health, bags, sips, shots]:
 		of_everyone.clear()
 	for s in sockets:
 		health[s] = with_charges
 		bags[s] = []
 		sips[s] = 0
+		shots[s] = 0
 
 	var turn := rng.randi_range(0, players - 1)
 	while alive().size() > 1:
@@ -337,23 +351,20 @@ func send(event: Dictionary) -> void:
 	for call in referee.handle(event):
 		if call.rule != "closing_time":
 			calls[call.rule] = int(calls.get(call.rule, 0)) + 1
-		if call.rule == "flatline":
-			continue
 		for d in call.drinks:
-			_pour(d.socket, call.rule, _in_sips(d.kind, d.count))
+			_pour(d.socket, call.rule, d.kind, d.count)
 		if not call.handout.is_empty():
 			# Handed to one of the others, whoever they fancy.
 			var others := sips.keys().filter(func(o): return o != call.subject)
-			_pour(others[rng.randi_range(0, others.size() - 1)], call.rule, _in_sips(call.handout.kind, call.handout.count))
+			_pour(others[rng.randi_range(0, others.size() - 1)], call.rule, call.handout.kind, call.handout.count)
 
 
-func _pour(s: int, rule: String, n: int) -> void:
-	sips[s] += n
-	by_rule[rule] = int(by_rule.get(rule, 0)) + n
-
-
-func _in_sips(kind: String, count: int) -> int:
-	match kind:
-		Drinks.SHOT: return count * SIPS_PER_DRINK
-		Drinks.CHUG, Drinks.FINISH: return SIPS_PER_DRINK
-	return count
+func _pour(s: int, rule: String, kind: String, count: int) -> void:
+	var all: Array = by_rule.get(rule, [0, 0])
+	if kind == Drinks.SHOT:
+		shots[s] = shots.get(s, 0) + count
+		by_rule[rule] = [all[0], all[1] + count]
+	else:
+		var n := SIPS_PER_DRINK if kind in [Drinks.CHUG, Drinks.FINISH] else count
+		sips[s] += n
+		by_rule[rule] = [all[0] + n, all[1]]

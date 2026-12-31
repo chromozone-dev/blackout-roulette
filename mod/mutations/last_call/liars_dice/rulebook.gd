@@ -6,7 +6,7 @@ const Pot = preload("pot.gd")
 ## The bluffing ones, in the order the referee tries them: one a hand.
 const ORDER := [
 	Pot.RULE, "bullseye", "bald_faced_lie", "lie_detector", "long_shot", "dead_on", "poker_face",
-	"moonshine", "liquid_courage", "round_on_the_house", "pour_one_out", "flatline", "last_rites", "first_blood", "pickpocket", "clean_sweep", "by_a_thread", "closing_time",
+	"moonshine", "liquid_courage", "round_on_the_house", "pour_one_out", "flatline", "last_orders", "last_rites", "first_blood", "pickpocket", "clean_sweep", "by_a_thread", "closing_time",
 ]
 
 const INFO := {
@@ -59,8 +59,8 @@ func dials() -> Array:
 	return DIALS
 
 
-## The default, balanced like the other gamemodes': one to one and a half drinks (12 sips each) per player
-## per round, plus a shot for dying, at four players and two charges. After changing a number here, check the
+## The default, balanced like the other gamemodes': one to one and a half drinks (12 sips each) and about one shot per player
+## per game of three rounds, at four players and two charges (bots raise more than people do, so they drink more). After changing a number here, check the
 ## average with tools/balance.ps1 -Mode liars_dice.
 func standard() -> Dictionary:
 	var r := common()
@@ -69,22 +69,24 @@ func standard() -> Dictionary:
 	r.erase("self_own") # and nothing to invert
 	r.pickpocket.enabled = false # adrenaline turns up all the time with so few kinds of item
 	r.merge({
-		Pot.RULE: rule(true, Drinks.SIP, 1),
-		"bullseye": rule(true, Drinks.SIP, 4),
-		"bald_faced_lie": rule(true, Drinks.SIP, 4),
-		"lie_detector": rule(true, Drinks.SIP, 3),
-		"long_shot": rule(true, Drinks.SIP, 2),
-		"dead_on": rule(true, Drinks.SIP, 3),
-		"poker_face": rule(true, Drinks.SIP, 3),
+		Pot.RULE: a_sip_every(2), # people call early: a hand has one or two raises
+		"bullseye": rule(true, Drinks.SIP, 2),
+		"bald_faced_lie": rule(true, Drinks.SIP, 2),
+		"lie_detector": rule(true, Drinks.SIP, 1),
+		"long_shot": rule(true, Drinks.SIP, 1),
+		"dead_on": rule(true, Drinks.SIP, 1),
+		"poker_face": rule(true, Drinks.SIP, 1),
 	})
 	return r
 
 
 func casual() -> Dictionary:
 	var r := eased(standard())
-	r.bald_faced_lie.count = 2
-	r.bullseye.count = 2
-	for id in ["lie_detector", "long_shot", "dead_on", "poker_face"]:
+	r[Pot.RULE] = a_sip_every(3)
+	r.long_shot.enabled = false
+	r.poker_face.enabled = false
+	r.dead_on.enabled = false
+	for id in ["bullseye", "bald_faced_lie", "lie_detector"]:
 		r[id].count = 1
 	return r
 

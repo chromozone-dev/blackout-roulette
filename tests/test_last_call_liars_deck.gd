@@ -6,6 +6,7 @@ const Bot = preload("res://mod/modes/liars_deck/rules/bot.gd")
 const Cards = preload("res://mod/modes/liars_deck/rules/cards.gd")
 const Drinks = preload("res://mod/mutations/last_call/drinks.gd")
 const Hand = preload("res://mod/modes/liars_deck/rules/hand.gd")
+const HouseRules = preload("res://tests/house_rules.gd")
 const Pot = preload("res://mod/mutations/last_call/liars_deck/pot.gd")
 const Referee = preload("res://mod/mutations/last_call/liars_deck/referee.gd")
 const Round = preload("res://mod/modes/liars_deck/rules/round.gd")
@@ -16,13 +17,15 @@ const K := Cards.KING
 const Q := Cards.QUEEN
 const J := Cards.JOKER
 const ABOUT_CARDS := ["bald_faced_lie", "lie_detector", "bar_fight"]
+## Whoever's out gets toasted, too.
+const ON := {"last_rites": {"enabled": true}}
 const NOTHING: Array[Dictionary] = []
 
 
 class FakeMutation:
 	extends RefCounted
 	var heard := []
-	var config := Rules.new().standard()
+	var config := HouseRules.of(Rules.new(), "usual", ON)
 	func rules() -> Dictionary: return config
 	func judge(event: Dictionary, delay: float) -> void: heard.append([event.type, delay])
 
@@ -34,19 +37,19 @@ class FakeSession:
 	func add_child(n: Node) -> void: added.append(n)
 
 
-func ref(preset := "standard", overrides := {}, dials := {}, final_round := false) -> Referee:
-	var r := Referee.new(Rules.new().build(preset, overrides), dials)
+func ref(which := "usual", overrides := {}, dials := {}, final_round := false) -> Referee:
+	var r := Referee.new(HouseRules.of(Rules.new(), which, ON if overrides.is_empty() else overrides), dials)
 	r.set_players([0, 1, 2, 3])
 	load_up(r, 0, final_round)
 	return r
 
 
-## Only this rule, as Standard has it (switched on if it isn't).
+## Only this rule.
 func only(rule: String, dials := {}) -> Referee:
 	var off := {}
 	for id in Rules.ORDER:
 		off[id] = {"enabled": id == rule}
-	return ref("standard", off, dials)
+	return ref("usual", off, dials)
 
 
 func load_up(r: Referee, round_index := 0, final_round := false) -> Array:
@@ -141,7 +144,7 @@ func test_the_pot_stays_if_the_hand_is_called_off() -> void:
 
 
 func test_everyones_pot_is_the_referees() -> void:
-	var r := ref("degenerate", {}, {}, true)
+	var r := ref("everything", {}, {}, true)
 	var mine := Pot.new()
 	mine.hear({"type": "load", "round_index": 0, "final_round": true}, r.config)
 	mine.hear({"type": "hand"}, r.config)
@@ -243,7 +246,7 @@ func test_two_guns_on_you() -> void:
 
 
 func test_nothing_gives_a_shot_away() -> void:
-	var r := ref("degenerate")
+	var r := ref("everything")
 	open(r, [0, 1, 0, 1])
 	r.handle(called(1, 0, [Cards.CHAOS]))
 	eq(r.handle({"type": "shots", "shots": [[0, 1, true], [1, 0, false], [2, 1, false], [3, 1, false]].map(func(w):
@@ -266,7 +269,7 @@ func test_dying() -> void:
 
 
 func test_dying_together() -> void:
-	var r := ref("standard", {"first_blood": {"enabled": true}})
+	var r := ref("usual", {"first_blood": {"enabled": true}, "last_rites": {"enabled": true}})
 	r.handle(called(1, 0, [Cards.CHAOS]))
 	var calls := shots(r, [[0, 1, true], [1, 2, true], [2, 1, true], [3, 0, false]])
 	eq(rules_of(calls), ["first_blood", "flatline", "last_rites"], "a card each, not one for every body")
@@ -279,7 +282,7 @@ func test_dying_together() -> void:
 
 
 func test_nobody_left() -> void:
-	var r := ref("degenerate", {"flatline": {"kind": "shot"}})
+	var r := ref("everything", {"flatline": {"kind": "shot"}})
 	r.handle(called(1, 0, [Cards.CHAOS], [0, 1, 3]))
 	var calls := shots(r, [[0, 1, true], [1, 3, true], [3, 0, true]])
 	eq(rules_of(calls), ["flatline"], "one card says it all")
@@ -291,7 +294,7 @@ func test_nobody_left() -> void:
 
 
 func test_more_charges() -> void:
-	var r := ref("standard", {"first_blood": {"enabled": true}})
+	var r := ref("usual", {"first_blood": {"enabled": true}, "last_rites": {"enabled": true}})
 	r.handle(called(1, 0, [Cards.CHAOS]))
 	r.handle({"type": "shots", "shots": [[0, 1], [1, 0], [2, 1], [3, 2]].map(func(w): return {"shooter": w[0], "target": w[1], "live": w[1] == 1, "one_in": 6})})
 	var calls := []
@@ -319,7 +322,7 @@ func test_real_rounds() -> void:
 	rng.seed = 7
 	var seen := {}
 	for i in 60:
-		var r := ref("degenerate")
+		var r := ref("everything")
 		var players := 2 + i % 3
 		r.set_players(range(players))
 		var round := Round.new(range(players), 1, rng, i % players)
@@ -353,13 +356,13 @@ func test_real_rounds() -> void:
 						seen[id] = true
 		eq(flatlines.size(), players - round.in_play().size(), "a drink for everyone who died")
 		ok(firsts == 1 or round.in_play().is_empty(), "first blood: %d" % firsts)
-	eq(Rules.ORDER.filter(func(id): return not seen.has(id)), ["closing_time"], "they all come up")
+	eq(Rules.ORDER.filter(func(id): return not seen.has(id)), ["last_orders", "closing_time"], "they all come up, but for what's about the last round")
 
 
 # --- The rules ------------------------------------------------------------------------------------------------
 
 func test_closing_time() -> void:
-	var r := ref("standard", {"closing_time": {"enabled": true}})
+	var r := ref("usual", {"closing_time": {"enabled": true, "count": 2}})
 	eq(rules_of(load_up(r, 1, true)), ["closing_time"], "announced")
 	eq(load_up(r, 1, true), [], "once, not every hand")
 	open(r, [0, 1, 0])
@@ -376,7 +379,7 @@ func test_the_presets_go_up() -> void:
 	var totals := [0, 0, 0]
 	for id in Rules.ORDER:
 		var costs := ["casual", "standard", "degenerate"].map(func(p): return sips.call(book.preset(p)[id]))
-		ok(costs[0] <= costs[1] and costs[1] <= costs[2] and costs[2] > 0, "%s: %s" % [id, costs])
+		ok(costs[0] <= costs[1] and costs[1] <= costs[2], "%s: %s" % [id, costs])
 		for i in 3:
 			totals[i] += costs[i]
 		ok(id == "closing_time" or book.preset("sober")[id].kind == Drinks.WATER, "sober %s" % id)
@@ -395,9 +398,9 @@ func test_no_rule_for_what_always_or_never_happens() -> void:
 func test_how_the_menu_puts_it() -> void:
 	var page := RulesPage.new()
 	page._book = Rules.new()
-	page._config = page._book.standard()
+	page._config = HouseRules.of(page._book, "usual", {"the_pot": {"every": 3}})
 	page._menu = {"mutations": []}
-	for t in [["the_pot", "Every play puts one in: 1 SIP."], ["bar_fight", "Everyone drinks: 2 SIPS."], ["not_today", "You hand out: 3 SIPS."]]:
+	for t in [["the_pot", "Every third play puts one in: 1 SIP."], ["bar_fight", "Everyone drinks: 2 SIPS."], ["not_today", "You hand out: 3 SIPS."]]:
 		ok(page._describe(t[0]).ends_with(t[1]), page._describe(t[0]))
 
 

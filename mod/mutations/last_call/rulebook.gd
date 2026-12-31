@@ -1,22 +1,29 @@
 ## The drink rules of one gamemode: what they're called, what they cost in each preset, and the dials
 ## that tune them. Each gamemode Last Call supports has one: <gamemode>/rulebook.gd extends this.
 ##
-## A rule config is {enabled: bool, kind: String, count: int}. Who drinks is fixed per rule (see
+## A rule config is {enabled: bool, kind: String, count: int}, and for a pot (pot.gd) `every`: how many go in for each time that much. Who drinks is fixed per rule (see
 ## `who`), so the referee stays simple; presets only change whether a rule is on and how hard it hits.
 extends RefCounted
 
 const Drinks = preload("drinks.gd")
 
 const PRESETS := ["casual", "standard", "degenerate", "sober"]
+## Losing your last charge costs a round's Flatline, and more when there's no next round.
+const FLATLINE := "flatline"
+const LAST_ORDERS := "last_orders"
 ## The one rule that isn't a drink: in the last round of a longer match, every sip counts this many times.
 const MULTIPLIER := "closing_time"
 
 ## The rules that fit any table where you play for charges, round after round: losing them, and how a round is won.
 ## A rulebook starts from these (common()), and may leave some out or put them its own way.
 const COMMON := {
-	"flatline": {
+	FLATLINE: {
 		"title": "FLATLINE", "who": "subject",
 		"desc": "Lose your last charge.",
+	},
+	LAST_ORDERS: {
+		"title": "LAST ORDERS", "who": "subject",
+		"desc": "Lose your last charge in the last round of a match. OFF: that's a Flatline too.",
 	},
 	"last_rites": {
 		"title": "LAST RITES", "who": "others",
@@ -54,7 +61,7 @@ func ids() -> Array:
 ## else at the table, everyone = the subject too, handout = the subject hands the drinks out, pot = the subject drinks what everyone
 ## has put in, none = an announcement,
 ## each: (pot only) what puts one in,
-## needs: (optional) a mutation it's about, with: (optional) {mutation: desc while that's on}}
+## needs: (optional) a mutation it's about}
 func info(id: String) -> Dictionary:
 	return COMMON[id]
 
@@ -78,7 +85,7 @@ func standard() -> Dictionary:
 	return {}
 
 
-## Sips only, a bit under one drink a round.
+## Sips only.
 func casual() -> Dictionary:
 	return {}
 
@@ -98,37 +105,45 @@ func dials() -> Array:
 ## Standard's numbers for COMMON.
 func common() -> Dictionary:
 	return {
-		"flatline": rule(true, Drinks.SHOT, 1),
+		FLATLINE: rule(true, Drinks.SIP, 1),
+		LAST_ORDERS: rule(true, Drinks.SHOT, 1),
 		"last_rites": rule(false, Drinks.SIP, 1),
 		"took_a_live": rule(false, Drinks.SIP, 1),
 		"first_blood": rule(false, Drinks.SIP, 1),
-		"clean_sweep": rule(true, Drinks.SIP, 2),
-		"by_a_thread": rule(true, Drinks.SIP, 2),
+		"clean_sweep": rule(true, Drinks.SIP, 1),
+		"by_a_thread": rule(true, Drinks.SIP, 1),
 		MULTIPLIER: rule(false, Drinks.SIP, 2), # count = the sip multiplier
 	}
 
 
 ## Standard, turned down to Casual as far as COMMON goes: sips only, no shot for dying either.
 func eased(r: Dictionary) -> Dictionary:
-	r.flatline = rule(true, Drinks.SIP, 3)
-	r.clean_sweep.count = 1
-	r.by_a_thread.count = 1
+	r[LAST_ORDERS] = rule(true, Drinks.SIP, 2)
 	return r
 
 
-## Standard, turned up to Degenerate: everything on, and it all hits harder. The big ones cost a whole
-## drink.
+## Standard, turned up to Degenerate: it all hits harder, the last round twice as hard, and the big ones cost a whole drink.
+## What's off in Standard stays off: with everything on, a game would be ten drinks.
 func pushed(r: Dictionary) -> Dictionary:
 	for id in r:
-		r[id].enabled = true
 		if r[id].kind == Drinks.SIP and id != MULTIPLIER:
 			r[id].count += 1
-	r.flatline = rule(true, Drinks.CHUG)
+	r[MULTIPLIER].enabled = true
+	if r.has(FLATLINE): # not everywhere can you die
+		r[FLATLINE] = rule(true, Drinks.SHOT, 1)
+		r[LAST_ORDERS] = rule(true, Drinks.CHUG)
 	return r
 
 
 static func rule(enabled: bool, kind: String, count: int = 1) -> Dictionary:
 	return {"enabled": enabled, "kind": kind, "count": count}
+
+
+## A pot: a sip in it for every so many.
+static func a_sip_every(many: int) -> Dictionary:
+	var r := rule(true, Drinks.SIP, 1)
+	r["every"] = many
+	return r
 
 
 ## The same rules with water. For the designated driver's whole table.
@@ -145,14 +160,6 @@ static func watered(config: Dictionary) -> Dictionary:
 ## The rules that apply with these mutations in play.
 func ids_with(mutations: Array) -> Array:
 	return ids().filter(func(id): return not info(id).has("needs") or info(id).needs in mutations)
-
-
-func describe(id: String, mutations: Array) -> String:
-	var special: Dictionary = info(id).get("with", {})
-	for m in mutations:
-		if special.has(m):
-			return special[m]
-	return info(id).desc
 
 
 ## A preset with per-rule overrides applied on top ({id: {enabled?, kind?, count?}}).

@@ -12,8 +12,9 @@ const MAX_COUNT := 10
 const PAGE_ROWS := 14
 const WHO := {
 	"subject": "You drink", "others": "Everyone else drinks", "everyone": "Everyone drinks",
-	"handout": "You hand out", "pot": "Every {each} puts one in", "none": "",
+	"handout": "You hand out", "pot": "Every {nth}{each} puts one in", "none": "",
 }
+const NTH := {2: "second ", 3: "third ", 4: "fourth ", 5: "fifth "}
 const ITEMS_TEXT := {
 	Roster.AUTO: "IF ALL HAVE THE MOD", Roster.ON: "ALWAYS", Roster.OFF: "NEVER",
 }
@@ -22,7 +23,7 @@ const ITEMS_HELP := {
 	Roster.ON: "New items are always in the briefcase. A player without the mod will break when someone uses one.",
 	Roster.OFF: "No new items, ever.",
 }
-const PRESET_HELP := "Casual: sips only. Standard: your house rules. Degenerate: everything on, harder. Sober: water. Picking one resets the drink calls."
+const PRESET_HELP := "Casual: sips only. Standard: your house rules. Degenerate: it all hits harder, and every death is a shot. Sober: water. Picking one resets the drink calls."
 
 var _menu
 var _options: Options # while editing
@@ -130,8 +131,8 @@ func _rule_row(id: String) -> Control:
 
 func _describe(id: String) -> String:
 	var c: Dictionary = _config[id]
-	var words := _book.describe(id, _menu.mutations)
-	var who := String(WHO.get(_book.info(id).who, "")).format(_book.info(id))
+	var words: String = _book.info(id).desc
+	var who := String(WHO.get(_book.info(id).who, "")).format(_book.info(id)).format({"nth": NTH.get(int(c.get("every", 1)), "")})
 	if who != "" and c.enabled:
 		words += " %s: %s." % [who, Drinks.label(c.kind, int(c.count))]
 	return words

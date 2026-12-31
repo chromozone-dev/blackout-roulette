@@ -63,7 +63,7 @@ func _over() -> void:
 
 
 func _on_pot(plays: int, due: int, who: Array) -> Array[Dictionary]:
-	if plays == 0 or not _on(Pot.RULE):
+	if due == 0 or not _on(Pot.RULE):
 		return []
 	var how: String = {Hand.CHAOS: "IT'S CHAOS: EVERYONE STILL IN DRINKS THE POT", Hand.MASTER: "{subject} IS WHO THE MASTER PICKED"} \
 		.get(_verdict, "{subject} HAS TO PULL")
@@ -117,9 +117,10 @@ func _on_hits() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _hit.is_empty():
 		return out
+	var dying := _rule_for_dying()
 	if _verdict == Hand.CHAOS and _dead.size() == _shots.size(): # everyone who's in shoots
-		if _on("flatline"):
-			out.append(_call("flatline", _dead[0], "NOBODY'S LEFT. NOBODY WON. THIS ONE'S ON EVERYONE.", players))
+		if dying != "":
+			out.append(_call(dying, _dead[0], "NOBODY'S LEFT. NOBODY WON. THIS ONE'S ON EVERYONE.", players))
 		return out
 	if not _blood_drawn:
 		_blood_drawn = true
@@ -127,8 +128,8 @@ func _on_hits() -> Array[Dictionary]:
 			out.append(_together("first_blood", _hit, "{subject} LOST THE FIRST CHARGE OF THE ROUND.", "%d LOST THE FIRST CHARGE OF THE ROUND TOGETHER.", _hit))
 	if _dead.is_empty():
 		return out
-	if _on("flatline"):
-		out.append(_together("flatline", _dead, "{subject} IS OUT OF CHARGES.", "%d OUT OF CHARGES AT ONCE.", _dead))
+	if dying != "":
+		out.append(_together(dying, _dead, "{subject} IS OUT OF CHARGES.", "%d OUT OF CHARGES AT ONCE.", _dead))
 	if _on("last_rites"): # with more than one, they have each other to drink to
 		out.append(_together("last_rites", _dead, "A TOAST TO {subject}.", "A TOAST TO ALL %d OF THEM.", _others(_dead[0]) if _dead.size() == 1 else players))
 	return out

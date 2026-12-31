@@ -18,6 +18,7 @@ class FakeTable:
 	func menu_open() -> bool: return false
 	func round_index() -> int: return round_no
 	func is_final_round() -> bool: return false
+	func is_last_round() -> bool: return false
 	func visible_counts() -> Array[int]: return [1, 2]
 	func props(_socket: int): return null
 	func packets(): return null
@@ -58,8 +59,8 @@ class FakeSettings:
 	var mutations := ["loud", "strict"]
 	var items := "auto"
 	var recommended_settings := true
-	var options := {}
 	var in_the_lobby := false
+	var options := {}
 
 
 class FakeMod:

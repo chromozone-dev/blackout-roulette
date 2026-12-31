@@ -21,7 +21,7 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	var hit := _is_hit(e)
 	var sawed := bool(e.get("sawed", false))
 	var at_self := shooter == target
-	var threshold: float = dials.brave_blank_threshold
+	var threshold: float = dials.brave_blank_threshold - 0.005 # 57% is 4 in 7
 	var p: float = shells.p_live(shooter)
 	var informed: bool = shells.is_informed(shooter)
 
@@ -29,15 +29,16 @@ func _on_shot(e: Dictionary) -> Array[Dictionary]:
 	if bool(e.get("both", false)) and _on("both_barrels"):
 		out.append(_call("both_barrels", shooter, "{subject} LET BOTH BARRELS GO.", [shooter]))
 
-	var brave: bool = p > threshold or (shells.EVEN_IS_BRAVE and p >= threshold)
-	if at_self and not informed:
-		if not live and brave and _on("brave_blank"):
+	# The same bet, won or lost: even odds count both ways.
+	if at_self and not informed and p >= threshold:
+		if not live and _on("brave_blank"):
 			out.append(_call("brave_blank", shooter, "{subject} TOOK A %d%% SHOT AT THEMSELF AND LIVED." % pct, _others(shooter)))
-		elif hit and p >= threshold and _on("hubris"):
-			out.append(_call("hubris", shooter, "{subject} BET ON A %d%% BLANK AND LOST." % (100 - pct), [shooter]))
+		elif hit and _on("hubris"):
+			var bet := "BET ON A %d%% BLANK AND LOST" % (100 - pct) if pct < 100 else "KNEW IT WAS LIVE AND PULLED ANYWAY"
+			out.append(_call("hubris", shooter, "{subject} %s." % bet, [shooter]))
 
 	# Cold Feet mirrors Brave Blank: a blank was more likely, so the brave play was yourself.
-	var cold_feet := not at_self and not informed and p < 1.0 - threshold and _on("cold_feet")
+	var cold_feet: bool = not at_self and not informed and 1.0 - p > dials.brave_blank_threshold + 0.005 and _on("cold_feet")
 	if cold_feet:
 		var odds := "A SURE BLANK" if pct == 0 else "A %d%% BLANK" % (100 - pct)
 		out.append(_call("cold_feet", shooter, "{subject} PASSED ON %s." % odds, [shooter]))

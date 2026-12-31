@@ -22,8 +22,10 @@ func hear(event: Dictionary, rules: Dictionary) -> void:
 	_times = int(closing.count) if event.final_round and closing.get("enabled", false) else 1
 
 
-## What's in it: how many sips. Anything bigger than a sip is one drink, however much went in.
+## What's in it: how many sips. It may take more than one to fill it by that much (`every`, rulebook.gd). Anything bigger than a
+## sip is one drink, however much went in.
 func count(rule: Dictionary) -> int:
-	if inside == 0:
+	var filled := inside / int(rule.get("every", 1))
+	if filled == 0:
 		return 0
-	return inside * int(rule.count) * _times if rule.kind in [Drinks.SIP, Drinks.WATER] else int(rule.count)
+	return filled * int(rule.count) * _times if rule.kind in [Drinks.SIP, Drinks.WATER] else int(rule.count)

@@ -115,7 +115,7 @@ that takes 8 seconds too, add 1 minute to 6 hands. The numbers come from `tools/
 
 ## With Last Call
 
-Every raise puts a sip in the pot, and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it
+Raises fill the pot, and whoever loses the hand drinks it: after a right spot on that's everyone but the caller, all of it
 each. Getting caught on a lie nobody would have believed, winning with a long shot, seeing through people and calling it spot on have
 their own calls: [rules.md](rules.md#liars-dice).
 

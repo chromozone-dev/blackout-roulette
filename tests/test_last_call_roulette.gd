@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## Last Call in Russian Roulette.
 
 const GameItems = preload("res://mod/sdk/gun/game_items.gd")
+const HouseRules = preload("res://tests/house_rules.gd")
 const Own = preload("res://mod/modes/russian_roulette/items/catalog.gd")
 const Odds = preload("res://mod/modes/russian_roulette/odds.gd")
 const Pot = preload("res://mod/mutations/last_call/russian_roulette/pot.gd")
@@ -9,8 +10,8 @@ const Referee = preload("res://mod/mutations/last_call/russian_roulette/referee.
 const Rules = preload("res://mod/mutations/last_call/russian_roulette/rulebook.gd")
 
 
-func ref(preset := "standard", overrides := {}, dials := {}, final_round := false) -> Referee:
-	var r := Referee.new(Rules.new().build(preset, overrides), dials, Odds.new())
+func ref(which := "usual", overrides := {}, dials := {}, final_round := false) -> Referee:
+	var r := Referee.new(HouseRules.of(Rules.new(), which, overrides), dials, Odds.new())
 	r.set_players([0, 1, 2, 3])
 	load_up(r, 0, final_round)
 	return r
@@ -73,7 +74,7 @@ func test_the_pot_starts_empty_each_round() -> void:
 
 func test_what_the_pot_is_worth() -> void:
 	var pot := Pot.new()
-	var cfg := Rules.new().standard()
+	var cfg := HouseRules.of(Rules.new(), "usual", {"closing_time": {"count": 2}})
 	cfg.closing_time.enabled = true
 	pot.hear({"type": "load", "round_index": 0, "final_round": false}, cfg)
 	eq(pot.count(cfg.the_pot), 0, "empty")
@@ -86,8 +87,23 @@ func test_what_the_pot_is_worth() -> void:
 	eq(pot.count(cfg.the_pot), 2, "Closing Time")
 
 
+func test_a_pot_that_fills_slowly() -> void:
+	var r := ref("usual", {"the_pot": {"every": 3}})
+	clicks(r, [0, 1])
+	eq(rules_of(pull(r, 2, "live")), [], "two clicks aren't a sip yet")
+	load_up(r)
+	clicks(r, [3, 0, 1, 2])
+	var c := find(pull(r, 3, "live"), "the_pot")
+	eq(drinks_of(c), {3: "sip:1"}, "four are one")
+	ok("4 CLICKS" in c.detail, c.detail)
+	load_up(r)
+	clicks(r, [0, 1])
+	item(r, 2, GameItems.INVERTER)
+	eq(find(pull(r, 2, "live"), "the_pot"), {}, "and what was over is gone with it")
+
+
 func test_everyones_pot_is_the_referees() -> void:
-	var r := ref("degenerate", {}, {}, true)
+	var r := ref("everything", {}, {}, true)
 	var mine := Pot.new()
 	mine.hear({"type": "load", "round_index": 0, "final_round": true}, r.config)
 	for who in [0, 1, 2]:
@@ -114,7 +130,7 @@ func test_brave_blank_at_the_fifth() -> void:
 	eq(drinks_of(c), {0: "sip:2", 2: "sip:2", 3: "sip:2"}, "1 in 2")
 	ok("50%" in c.detail, c.detail)
 	for t in [[0.33, 4], [0.25, 3], [0.2, 2]]:
-		r = ref("standard", {}, {"brave_blank_threshold": t[0]})
+		r = ref("usual", {}, {"brave_blank_threshold": t[0]})
 		clicks(r, range(t[1] - 2))
 		eq(rules_of(pull(r, 2, "blank")), [], "the dial at %.2f: not yet" % t[0])
 		ok("brave_blank" in rules_of(pull(r, 3, "blank")), "from chamber %d" % t[1])
@@ -131,7 +147,7 @@ func test_six_clicks_in_a_row() -> void:
 	var r := ref()
 	clicks(r, [0, 0, 0, 0, 0, 1])
 	load_up(r)
-	eq(find(pull(r, 0, "blank"), "untouchable").handout, {"kind": "sip", "count": 2})
+	eq(find(pull(r, 0, "blank"), "untouchable").handout, {"kind": "sip", "count": 3})
 	load_up(r)
 	eq(rules_of(pull(r, 0, "blank")), [], "count again")
 	clicks(r, [1])

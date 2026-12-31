@@ -136,10 +136,18 @@ on top: Last Call (the drinking game, in all of them) and Double Barrel (Bucksho
   built from the use animation; sounds `<model>_pour.wav`). Any new drink belongs in `POURABLE`
   and needs `pour`/`neck` in `SPECS`. Test with `-Flags pour -Screenshots 1` (your seat goes first
   and presses X).
-- **Balance:** a drink is 12 sips. Per player per round at 4 players and 3 charges, Standard
-  averages 1 to 1.5 drinks plus a shot for dying, Casual up to 1 (Russian Roulette: at its 2 charges). After changing what a rule costs
+- **Balance:** a drink is 12 sips. Per player per **game** (three rounds, 4 players, recommended settings), Standard averages 1 to 1.5
+  drinks and about one shot, Casual about 1 and no shots, Degenerate 3 to 5 and a few shots. (Up to 0.6 that was per round: three times too much.)
+  So dying costs a shot only in the last round (`last_orders`), a pot fills by one for `every` so many, and a new rule is off in Standard
+  unless something else goes down for it. `tools/replay_log.gd` says what a real match's log would cost now: trust it over the simulation.
+  Referee tests have prices of their own (`tests/house_rules.gd`), so rebalancing doesn't touch them. After changing what a rule costs
   or adding one, run `./tools/balance.ps1` (`-Mode russian_roulette`, `-Mode liars_dice`, `-Mode liars_deck`) and update the table in docs/rules.md. A new gamemode needs a
   table in `tools/balance/`: it also shows how long a round is with players who use items well, which bots don't.
+- **Recommended match settings:** `needs(players)` of the gamemode, then of its mutations (later ones win: `sdk/match_settings.gd`). In the lobby
+  `ui/lobby_settings.gd` puts them into the game's own match customization, where the host sees and changes them; `mode.tune()` only fills in
+  what's random when there was no lobby (bots). Every gamemode needs `charges` and `items`: the host's leftovers would spoil it otherwise.
+- **Order of events:** what a mutation hears about a hand goes through the table's queue (`_felt.then`), all of it or none: the host's clock doesn't
+  wait for a table that's behind (in 0.6 the shots came before the call, and the pot was gone).
 - **Rules menu (F1):** `ui/rules_menu.gd` on `ui/terminal.gd` (the look), with Last Call's page in
   `last_call/rules_page.gd`. In the lobby it edits `settings` (saved as
   overrides on the preset via the rulebook's `overrides_between`); in a match it shows the host's rules,

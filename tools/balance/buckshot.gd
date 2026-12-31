@@ -1,8 +1,10 @@
-## Buckshot Roulette, for tools/balance_sim.gd.
+## Buckshot Roulette at its recommended settings, for tools/balance_sim.gd.
 extends "table.gd"
 
 const Referee = preload("res://mod/mutations/last_call/buckshot/referee.gd")
 const Rules = preload("res://mod/mutations/last_call/buckshot/rulebook.gd")
+const Mode = preload("res://mod/modes/buckshot/mode.gd")
+const Adapter = preload("res://mod/mutations/last_call/buckshot/adapter.gd")
 
 ## [lives, blanks] per player count. The game goes through them all before repeating one.
 const BATCHES := {
@@ -10,7 +12,6 @@ const BATCHES := {
 	3: [[2, 3], [3, 2], [3, 3], [4, 3], [2, 2], [3, 4], [4, 4], [4, 2], [3, 1], [1, 1]],
 	4: [[3, 4], [3, 2], [3, 3], [4, 3], [2, 2], [3, 4], [4, 4], [4, 2], [3, 1], [2, 1]],
 }
-const ITEMS_PER_LOAD := {2: [2, 4], 3: [3, 5], 4: [3, 4]}
 
 var sawed := false
 var _batches: Array = []
@@ -24,6 +25,14 @@ func make_referee(preset: String):
 	return Referee.new(Rules.new().preset(preset))
 
 
+func charges() -> int:
+	return Mode.NEEDS.charges
+
+
+func supplies() -> Array:
+	return [Adapter.NEEDS.supply]
+
+
 func left_out(players: int) -> Array:
 	return [REMOTE] if players == 2 else []
 
@@ -33,7 +42,7 @@ func begin_run() -> void:
 
 
 func play_load(players: int, turn: int, final: bool) -> int:
-	deal(rng.randi_range(ITEMS_PER_LOAD[players][0], ITEMS_PER_LOAD[players][1]), players)
+	deal(Mode.NEEDS.items[maxi(round_load - 1, 0) % 4], players)
 	if _batches.is_empty():
 		_batches = BATCHES[players].duplicate()
 	var batch: Array = _batches.pop_at(rng.randi_range(0, _batches.size() - 1))

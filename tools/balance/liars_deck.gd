@@ -33,9 +33,9 @@ func tempo(rounds: int) -> String:
 	return "%.1f hands and %.1f plays a round, nobody left after %.1f%%" % [loads / float(rounds), _plays / float(rounds), 100.0 * _nobody / rounds]
 
 
-func run(preset: String, players: int, with_charges: int, style_name: String, rounds: int, final: bool) -> Dictionary:
+func run(preset: String, players: int, with_charges: int, style_name: String, games: int) -> Dictionary:
 	_style = style_name
-	return super(preset, players, with_charges, style_name, rounds, final)
+	return super(preset, players, with_charges, style_name, games)
 
 
 func begin_run() -> void:

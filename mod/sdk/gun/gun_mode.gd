@@ -264,7 +264,7 @@ func load_started() -> void:
 	var counts: Array[int] = table.visible_counts()
 	var event := {
 		"type": "load", "lives": counts[0], "blanks": counts[1],
-		"round_index": _round, "final_round": table.is_final_round(),
+		"round_index": _round, "final_round": table.is_final_round(), "last_round": table.is_last_round(),
 	}
 	for a in playing():
 		a.on_load(event)

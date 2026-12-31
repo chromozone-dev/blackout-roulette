@@ -28,8 +28,8 @@ func test_buttons_change_rules_and_save() -> void:
 	var m := _menu(s)
 	_button(m, "MISFIRE", 0).pressed.emit() # ON/OFF
 	eq(s.options.last_call.overrides.buckshot, {"misfire": {"enabled": true}}, "misfire switched on")
-	_button(m, "FLATLINE", 1).pressed.emit() # SHOT -> CHUG
-	eq(s.options.last_call.overrides.buckshot.get("flatline"), {"kind": "chug"}, "flatline is a chug")
+	_button(m, "FLATLINE", 1).pressed.emit() # SIP -> SHOT
+	eq(s.options.last_call.overrides.buckshot.get("flatline"), {"kind": "shot"}, "flatline is a shot")
 	_button(m, "HUBRIS", 3).pressed.emit() # +
 	eq(s.options.last_call.rules("buckshot").hubris.count, 2, "hubris is 2 sips")
 	eq(s.options.last_call.label("buckshot"), "standard (tweaked)", "label says tweaked")

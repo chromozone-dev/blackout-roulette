@@ -62,7 +62,7 @@ favour.
 **Recommended settings** (a switch in the menu): 2 charges, 2 items for the first two loads and mostly 1
 after that. If you set the number of lives in the game's match customization, that many rounds go in, up to 5.
 
-With **Last Call** on, every click puts a sip in the pot, and the bang drinks it: see
+With **Last Call** on, clicks fill the pot, and the bang drinks it: see
 [rules.md](rules.md#russian-roulette). Its drinks take the cigarettes' place, one of each a round. A
 load only ever costs one charge, so with more ways to get one back a round wouldn't end.
 
@@ -88,7 +88,7 @@ Five dice each, under a cup. You only see your own: hold **E** (X on a controlle
 **Recommended settings:** 2 charges with four players, 3 with three, 4 with two, and an item each before the first two hands and every
 fourth one after that. A round takes about 8 minutes.
 
-With **Last Call** on, every raise puts a sip in the pot and whoever loses the hand drinks it: see [rules.md](rules.md#liars-dice). Its
+With **Last Call** on, raises fill the pot and whoever loses the hand drinks it: see [rules.md](rules.md#liars-dice). Its
 drinks take the cigarettes' place, one of each a round.
 
 All the rules, bidding on ones, the items exactly, and why losing costs what it does: [liars-dice.md](liars-dice.md).
@@ -106,7 +106,7 @@ Five cards and a revolver each, one live in its six chambers. The table asks for
 
 **Recommended settings:** 1 charge each. There are no items. A round takes about 14 minutes with four players.
 
-With **Last Call** on, every play puts a sip in the pot and whoever has to pull their own trigger drinks it: see
+With **Last Call** on, plays fill the pot and whoever has to pull their own trigger drinks it: see
 [rules.md](rules.md#liars-deck).
 
 All the rules: [liars-deck.md](liars-deck.md).

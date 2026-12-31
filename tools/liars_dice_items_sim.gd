@@ -68,9 +68,10 @@ func _row(title: String, players: int, name: String, plan: Array, kinds := [], o
 	table.plan = plan
 	table.kinds = kinds
 	table.only = only
-	table.run(_preset, players, table.usual(players), _style, _rounds, false)
+	var games := ceili(_rounds / float(table.rounds()))
+	table.run(_preset, players, table.usual(players), _style, games)
 	var sum := table.seen
-	var per := float(_rounds)
+	var per := float(games * table.rounds())
 	var ours: int = Own.ids().reduce(func(n, id): return n + sum.used.get(id, 0), 0)
 	print("%-36s %7.1f %5.1f %9.1f %18s %4.0f%% %5.0f%% %12s %14s %8.0f%%  %s" % [
 		"%d players, %s" % [players, name], sum.seconds / 60.0 / per, sum.hands / per, sum.bids / float(sum.hands),

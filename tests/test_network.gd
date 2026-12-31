@@ -146,6 +146,7 @@ func test_calls_reach_everyones_tab() -> void:
 	var h: Seat = seats[0]
 	var c: Seat = seats[1]
 	h.settings.options.last_call.preset = "degenerate"
+	h.settings.options.last_call.overrides.buckshot = {"took_a_live": {"enabled": true}}
 	h.update()
 	ack(c)
 	for s in seats: # the same thing happens on every machine; only the host judges it
@@ -157,7 +158,7 @@ func test_calls_reach_everyones_tab() -> void:
 	for socket in [0, 1]:
 		eq(c.mutation("last_call").tab.summary(socket), h.mutation("last_call").tab.summary(socket), "one tab for player %d" % socket)
 	ok(c.mutation("last_call").tab.summary(1) != "", "with something on it")
-	eq(c.mutation("last_call")._label, "degenerate", "by the host's rules")
+	eq(c.mutation("last_call")._label, "degenerate (tweaked)", "by the host's rules")
 	done(seats)
 
 
@@ -174,9 +175,11 @@ func test_every_screen_keeps_the_pot_the_host_calls() -> void:
 		b.on_load({"type": "load", "lives": 1, "blanks": 5, "round_index": 0, "final_round": false})
 	pull.call(0, "blank")
 	pull.call(1, "blank")
-	eq(pots.call(), ["2 SIPS", "2 SIPS"])
-	pull.call(0, "live")
-	eq(seats[1].mutation("last_call").tab.summary(0), "2 SIPS", "and that's what goes on the tab")
+	eq(pots.call(), ["EMPTY", "EMPTY"], "every third click")
+	pull.call(0, "blank")
+	eq(pots.call(), ["1 SIP", "1 SIP"])
+	pull.call(1, "live")
+	eq(seats[1].mutation("last_call").tab.summary(1), "1 SIP", "and that's what goes on the tab")
 	eq(pots.call(), ["EMPTY", "EMPTY"])
 	done(seats)
 

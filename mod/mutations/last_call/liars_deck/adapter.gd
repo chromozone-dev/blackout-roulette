@@ -17,7 +17,7 @@ func make_referee(rules: Dictionary, dials: Dictionary) -> Referee:
 
 
 func banner() -> Array:
-	return ["EVERY PLAY FILLS THE POT, WHOEVER PULLS DRINKS IT"] if mutation.rules().get(Pot.RULE, {}).get("enabled", false) else []
+	return ["PLAYS FILL THE POT, WHOEVER PULLS DRINKS IT"] if mutation.rules().get(Pot.RULE, {}).get("enabled", false) else []
 
 
 func enter() -> void:

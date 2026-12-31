@@ -21,13 +21,13 @@ players with the same zip).
 The mod tracks the real odds and what each player knows, and calls out who drinks the moment it
 happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 
-- **House rules:** Brave Blank (beat the odds on yourself, everyone else drinks), Bottoms Up
-  (beer = 4 sips), Flatline (lose your last charge = shot), and more: [docs/rules.md](docs/rules.md).
+- **House rules:** Brave Blank (survive a 50/50 or worse on yourself, everyone else drinks), Bottoms Up
+  (beer = 2 sips), Last Orders (die in the last round = shot), and more: [docs/rules.md](docs/rules.md).
 - **New items:** Moonshine (50% to regain 2 charges, otherwise lose 1; you drink either way),
   Liquid Courage (the next live you fire at yourself costs a drink, not a charge) and Round on
   the House (a charge back, everyone else drinks).
 - **Don't want it?** Press **X** on one of your own drinks to pour it out instead, for a sip.
-- **Presets:** Casual, Standard (a drink or so per round), Degenerate, Sober. Press **F1** in the lobby to change any
+- **Presets:** Casual, Standard (a drink or so and a shot per game), Degenerate, Sober. Press **F1** in the lobby to change any
   rule; in a match F1 shows the rules in play.
 - **The host referees.** Friends without the mod can still join; they just don't see calls.
   New items only appear when every player installed the same zip.
@@ -40,8 +40,8 @@ happens, on everyone's screen. Hold **Tab** for the match's bar tab.
 - **Both barrels:** once a round each, fire the two together for a sure hit. With Last Call on it
   costs you 4 sips.
 - **Magnifying glass, beer and inverter** work on the barrel you picked. No burner phone.
-- **Recommended settings:** 2 charges and 2 items every other load, unless you set your own in the
-  game's match customization.
+- **Recommended settings:** 2 charges and 2 items every other load. The mod puts them into the game's
+  CUSTOMIZE MATCH SETTINGS for you, whatever you play, and you can change them there.
 
 More in [docs/mutations.md](docs/mutations.md).
 

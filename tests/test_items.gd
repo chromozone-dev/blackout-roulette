@@ -69,7 +69,7 @@ func test_referee_moonshine_is_a_shot_with_the_outcome() -> void:
 	c = find(r.handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": -1}), "moonshine")
 	ok("LOSES" in c.detail, c.detail)
 	c = find(Referee.new(Rules.new().casual()).handle({"type": "item", "user": 0, "item": 7, "moonshine_delta": 0}), "moonshine")
-	eq(drinks_of(c), {0: "sip:4"}, "casual: 4 sips")
+	eq(drinks_of(c), {0: "sip:2"}, "casual: sips")
 
 
 ## The gamemode can change before a match starts: the items are in by then, and mustn't go in twice.
@@ -146,7 +146,7 @@ func test_courage_ends_with_the_round() -> void:
 
 
 func test_referee_courage_save_replaces_the_hit_rules() -> void:
-	var r := Referee.new(Rules.new().degenerate())
+	var r := Referee.new(Rules.new().build("degenerate", {"first_blood": {"enabled": true}, "took_a_live": {"enabled": true}, "last_rites": {"enabled": true}}))
 	r.set_players([0, 1, 2])
 	r.handle({"type": "load", "lives": 3, "blanks": 1, "round_index": 0})
 	var drink := r.handle({"type": "item", "user": 1, "item": Items.LIQUID_COURAGE, "health": 2, "max_health": 4})

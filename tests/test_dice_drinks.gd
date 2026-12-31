@@ -4,6 +4,7 @@ extends "res://tests/test_case.gd"
 const Adapter = preload("res://mod/mutations/last_call/liars_dice/adapter.gd")
 const Bids = preload("res://mod/modes/liars_dice/rules/bids.gd")
 const Bot = preload("res://mod/modes/liars_dice/rules/bot.gd")
+const HouseRules = preload("res://tests/house_rules.gd")
 const Items = preload("res://mod/modes/liars_dice/items/catalog.gd")
 const Mode = preload("res://mod/modes/liars_dice/mode.gd")
 const Bar = preload("res://mod/mutations/last_call/bar/items.gd")
@@ -25,7 +26,7 @@ const CUPS := {0: [5, 5, 5, 3, 4], 1: [1, 3, 3, 4, 6], 2: [6, 6, 4, 4, 3], 3: [5
 class FakeMutation:
 	extends RefCounted
 	var heard := []
-	var config := Rules.new().standard()
+	var config := HouseRules.of(Rules.new())
 	func rules() -> Dictionary: return config
 	func judge(event: Dictionary, delay: float) -> void: heard.append([event.type, delay])
 
@@ -37,19 +38,19 @@ class FakeSession:
 	func add_child(n: Node) -> void: added.append(n)
 
 
-func ref(preset := "standard", overrides := {}, dials := {}, final_round := false) -> Referee:
-	var r := Referee.new(Rules.new().build(preset, overrides), dials)
+func ref(which := "usual", overrides := {}, dials := {}, final_round := false) -> Referee:
+	var r := Referee.new(HouseRules.of(Rules.new(), which, overrides), dials)
 	r.set_players([0, 1, 2, 3])
 	load_up(r, 0, final_round)
 	return r
 
 
-## Only this rule, as Standard has it.
+## Only this rule.
 func only(rule: String, dials := {}) -> Referee:
 	var off := {}
 	for id in Rules.ORDER:
 		off[id] = {"enabled": id == rule}
-	return ref("standard", off, dials)
+	return ref("usual", off, dials)
 
 
 func load_up(r: Referee, round_index := 0, final_round := false) -> Array:
@@ -115,7 +116,7 @@ func test_the_pot_stays_if_the_hand_is_called_off() -> void:
 
 
 func test_everyones_pot_is_the_referees() -> void:
-	var r := ref("degenerate", {}, {}, true)
+	var r := ref("everything", {}, {}, true)
 	var mine := Pot.new()
 	mine.hear({"type": "load", "round_index": 0, "final_round": true}, r.config)
 	for over in [{}, {"count": 2, "face": 5}, {"count": 3, "face": 5}]:
@@ -245,7 +246,7 @@ func test_one_bluff_a_hand_at_most() -> void:
 	rng.seed = 7
 	var seen := {}
 	for i in 12:
-		var r := ref("degenerate")
+		var r := ref("everything")
 		var round := Round.new(range(4), 2, {}, rng, i % 4)
 		var bots := range(4).map(func(_s): return Bot.new("reckless", rng))
 		while not round.is_over():
@@ -268,7 +269,7 @@ func test_dying() -> void:
 	var calls := shot(r, 0, 0)
 	eq(rules_of(calls), ["flatline"])
 	eq(drinks_of(calls[0]), {0: "shot:1"})
-	r = ref("degenerate")
+	r = ref("everything")
 	eq(rules_of(shot(r, 1, 1)), ["first_blood"])
 	eq(rules_of(shot(r, 2, 1)), [], "only the first")
 
@@ -281,7 +282,7 @@ func test_winning() -> void:
 
 
 func test_closing_time() -> void:
-	var r := ref("standard", {"closing_time": {"enabled": true}})
+	var r := ref("usual", {"closing_time": {"enabled": true, "count": 2}})
 	eq(rules_of(load_up(r, 1, true)), ["closing_time"], "announced")
 	eq(load_up(r, 1, true), [], "once, not every hand")
 	eq(drinks_of(find(play(r, [[0, 2, 5], [2, 9, 5]], 1), "the_pot")), {2: "sip:2"})
@@ -299,7 +300,7 @@ func test_the_presets_go_up() -> void:
 	var totals := [0, 0, 0]
 	for id in Rules.ORDER:
 		var costs := ["casual", "standard", "degenerate"].map(func(p): return sips.call(book.preset(p)[id]))
-		ok(costs[0] <= costs[1] and costs[1] <= costs[2] and costs[2] > 0, "%s: %s" % [id, costs])
+		ok(costs[0] <= costs[1] and costs[1] <= costs[2], "%s: %s" % [id, costs])
 		for i in 3:
 			totals[i] += costs[i]
 	ok(totals[0] < totals[1] and totals[1] < totals[2], str(totals))
@@ -321,12 +322,12 @@ func item(by: int, id: int, more := {}) -> Dictionary:
 
 
 func test_the_bars_drinks() -> void:
-	var r := ref()
+	var r := ref("usual", {"pickpocket": {"enabled": false}})
 	eq(rules_of(r.handle(item(0, Bar.MOONSHINE, {"moonshine_delta": -1, "moonshine_good": false}))), ["moonshine"])
 	var c := find(r.handle(item(0, Bar.ROUND_ON_THE_HOUSE)), "round_on_the_house")
 	eq(drinks_of(c), {1: "sip:1", 2: "sip:1", 3: "sip:1"})
 	eq(rules_of(r.handle({"type": "discard", "user": 0, "item": Bar.MOONSHINE})), ["pour_one_out"])
-	eq(r.handle(item(0, 8, {"stolen_from": 2})), [], "robbing someone is free here")
+	eq(r.handle(item(0, 8, {"stolen_from": 2})), [], "robbing someone is free if that's off")
 	r.handle(item(1, Bar.LIQUID_COURAGE))
 	var shot_at_yourself := {"type": "shot", "shooter": 1, "target": 1, "shell": "live", "sawed": false, "damage": 0, "saved": true, "target_health_after": 2}
 	eq(drinks_of(find(r.handle(shot_at_yourself), "liquid_courage")), {1: "sip:4"}, "that's what they pay instead")
@@ -358,12 +359,12 @@ func test_the_menu_shows_items_only_where_there_are_any() -> void:
 
 
 func test_what_a_pot_says_puts_one_in() -> void:
-	for t in [["liars_dice", "Every raise puts one in: 1 SIP."], ["russian_roulette", "Every click puts one in: 1 SIP."]]:
+	for t in [["liars_dice", 4, "Every fourth raise puts one in: 1 SIP."], ["russian_roulette", 1, "Every click puts one in: 1 SIP."]]:
 		var page := RulesPage.new()
 		page._book = Options.book(t[0])
-		page._config = page._book.standard()
+		page._config = HouseRules.of(page._book, "usual", {"the_pot": {"every": t[1]}})
 		page._menu = {"mutations": []}
-		ok(page._describe("the_pot").ends_with(t[1]), page._describe("the_pot"))
+		ok(page._describe("the_pot").ends_with(t[2]), page._describe("the_pot"))
 
 
 # --- At the table ------------------------------------------------------------------------------------------------

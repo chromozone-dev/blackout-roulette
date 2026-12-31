@@ -25,7 +25,7 @@ func needs(_players := 4) -> Dictionary:
 
 
 func banner() -> Array:
-	return ["EVERY CLICK FILLS THE POT, THE BANG DRINKS IT"] if mutation.rules().get(Pot.RULE, {}).get("enabled", false) else []
+	return ["CLICKS FILL THE POT, THE BANG DRINKS IT"] if mutation.rules().get(Pot.RULE, {}).get("enabled", false) else []
 
 
 func enter() -> void:

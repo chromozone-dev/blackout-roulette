@@ -71,5 +71,5 @@ like bots: call more often, and hands get shorter.
 
 ## With Last Call
 
-Every play puts a sip in the pot (your first of each hand is free), and whoever has to pull their own trigger drinks it. Lying with
+Plays fill the pot (your first of each hand is free), and whoever has to pull their own trigger drinks it. Lying with
 nothing, catching liars, Chaos and a Master that only clicks have their own calls: [rules.md](rules.md#liars-deck).

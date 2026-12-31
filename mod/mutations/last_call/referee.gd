@@ -14,7 +14,8 @@ var config: Dictionary
 var dials: Dictionary
 ## Every socket at the table, eliminated players included (they're still drinking).
 var players: Array[int] = []
-var final_round := false
+var final_round := false   # of more than one
+var last_round := false    # also if it's the only one
 var round_index := -1
 var _blood_drawn := false # this round
 var _scratched := {}      # socket -> true: lost a charge this round, even if it healed since
@@ -94,6 +95,7 @@ func _on_round(e: Dictionary) -> Array[Dictionary]:
 		return []
 	round_index = idx
 	final_round = bool(e.get("final_round", false))
+	last_round = bool(e.get("last_round", final_round))
 	_on_new_round()
 	if not final_round or not _on(Rulebook.MULTIPLIER):
 		return []
@@ -121,11 +123,19 @@ func _hurt(target: int, named := false) -> Array[Dictionary]:
 ## They lost their last one.
 func _finished(target: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if _on("flatline"):
-		out.append(_call("flatline", target, "{subject} IS OUT OF CHARGES.", [target]))
+	var rule := _rule_for_dying()
+	if rule != "":
+		out.append(_call(rule, target, "{subject} IS OUT OF CHARGES.", [target]))
 	if _on("last_rites"):
 		out.append(_call("last_rites", target, "A TOAST TO {subject}.", _others(target)))
 	return out
+
+
+## Which one it is, or "" if it's free.
+func _rule_for_dying() -> String:
+	if last_round and _on(Rulebook.LAST_ORDERS):
+		return Rulebook.LAST_ORDERS
+	return Rulebook.FLATLINE if _on(Rulebook.FLATLINE) else ""
 
 
 func _on_round_won(e: Dictionary) -> Array[Dictionary]:

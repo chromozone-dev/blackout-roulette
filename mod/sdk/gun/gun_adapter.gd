@@ -2,7 +2,7 @@
 ## Override what you need.
 ##
 ## Events are Dictionaries with a "type", the same on every machine:
-##   load       {lives, blanks, round_index, final_round}
+##   load       {lives, blanks, round_index, final_round: the last of several, last_round: also if it's the only one}
 ##   shot       {shooter, target, shell, sawed, damage, target_health_after (on_shot only)}
 ##   item       {user, item, stolen_from, chamber, health, max_health, phone_index, phone_shell,
 ##              next_socket (the remote, host only: who was up next), next_after (who is now)}

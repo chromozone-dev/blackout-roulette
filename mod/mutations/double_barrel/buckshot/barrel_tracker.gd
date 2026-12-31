@@ -7,9 +7,6 @@
 ## Aim it at the barrel an event is about (look_at() does), then use it like the ordinary tracker.
 extends RefCounted
 
-## Two shells never make a live more likely than not, so here an even bet is a brave one.
-const EVEN_IS_BRAVE := true
-
 const LIVE := "live"
 const BLANK := "blank"
 const LEFT := 0

@@ -49,22 +49,22 @@ func common() -> Dictionary:
 	var r := super()
 	r.merge({
 		"moonshine": rule(true, Drinks.SHOT, 1),
-		"liquid_courage": rule(true, Drinks.SIP, 4),
+		"liquid_courage": rule(true, Drinks.SIP, 2),
 		"round_on_the_house": rule(true, Drinks.SIP, 1),
 		"pour_one_out": rule(true, Drinks.SIP, 1),
-		"smokers_cough": rule(true, Drinks.SIP, 1),
-		"self_own": rule(true, Drinks.SIP, 4),
-		"pickpocket": rule(true, Drinks.SIP, 1),
+		"smokers_cough": rule(false, Drinks.SIP, 1),
+		"self_own": rule(true, Drinks.SIP, 3),
+		"pickpocket": rule(false, Drinks.SIP, 1),
 	})
 	return r
 
 
 func eased(r: Dictionary) -> Dictionary:
 	super(r)
-	r.moonshine = rule(true, Drinks.SIP, 4)
-	r.liquid_courage.count = 2
+	r.moonshine = rule(true, Drinks.SIP, 2)
+	r.liquid_courage.count = 1
 	if r.has("self_own"): # not at every table
-		r.self_own.count = 2
+		r.self_own.count = 1
 	return r
 
 

@@ -47,7 +47,7 @@ func _on_new_round() -> void:
 
 
 func _on_pot(e: Dictionary, raises: int, due: int) -> Array[Dictionary]:
-	if raises == 0 or not _on(Pot.RULE):
+	if due == 0 or not _on(Pot.RULE):
 		return []
 	var everyone: bool = e.losers.size() > 1 # everyone else, that is
 	var subject := int(e.caller if everyone else e.losers[0])

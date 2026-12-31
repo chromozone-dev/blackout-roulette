@@ -82,10 +82,10 @@ func supplies() -> Array:
 	return [Mode.NEEDS.supply] + ([] if _dry else [Adapter.NEEDS.supply])
 
 
-func run(preset: String, players: int, with_charges: int, style_name: String, rounds: int, final: bool) -> Dictionary:
+func run(preset: String, players: int, with_charges: int, style_name: String, games: int) -> Dictionary:
 	_style = style_name
 	_dry = preset == DRY
-	return super(preset, players, with_charges, style_name, rounds, final)
+	return super(preset, players, with_charges, style_name, games)
 
 
 func begin_run() -> void:

@@ -24,15 +24,35 @@ func test_house_rules_are_on_by_default() -> void:
 	var s := Rules.new().standard()
 	ok(s.brave_blank.enabled, "brave blank")
 	ok(s.bottoms_up.enabled, "beer")
-	eq(s.flatline.kind, Drinks.SHOT, "death is a shot")
+	eq([s.last_orders.enabled, s.last_orders.kind], [true, Drinks.SHOT], "death is a shot, in the last round")
+	eq(s.flatline.kind, Drinks.SIP, "and not three times a game")
 
 
-## About one and a half drinks a round (tools/balance.ps1) leaves room for one big gamble.
+## About a drink and a shot a game (tools/balance.ps1) leaves room for one big gamble.
 func test_only_dying_and_moonshine_cost_a_whole_drink_in_standard() -> void:
 	for mode in Options.BOOKS:
 		var s: Dictionary = Options.book(mode).standard()
 		for id in s:
-			ok(s[id].kind == Drinks.SIP or id in ["flatline", "moonshine"], "%s: %s is %s" % [mode, id, s[id].kind])
+			ok(s[id].kind == Drinks.SIP or id in ["last_orders", "moonshine"], "%s: %s is %s" % [mode, id, s[id].kind])
+
+
+## Losing a round and losing the last one are next to each other in the menu, and the first is never the bigger one.
+func test_every_table_you_can_die_at_has_both() -> void:
+	for mode in Options.BOOKS:
+		var book = Options.book(mode)
+		var ids: Array = book.ids()
+		eq(ids.find("last_orders"), ids.find("flatline") + 1, mode)
+
+
+## A sip on the tab for every single click is where the drinks came from.
+func test_a_pot_fills_slowly_in_every_preset() -> void:
+	for mode in Options.BOOKS:
+		for p in Rules.PRESETS:
+			var cfg: Dictionary = Options.book(mode).preset(p)
+			if cfg.has("the_pot"):
+				ok(int(cfg.the_pot.every) >= 2 and RulesPage.NTH.has(int(cfg.the_pot.every)), "%s: %s" % [mode, p])
+	var built: Dictionary = Options.book("russian_roulette").build("standard", {"the_pot": {"count": 2}})
+	eq([int(built.the_pot.count), int(built.the_pot.every)], [2, 3], "also with something about it changed")
 
 
 func test_casual_has_no_chugs_or_shots() -> void:
