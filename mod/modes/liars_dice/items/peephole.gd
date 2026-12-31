@@ -159,8 +159,8 @@ func use(result: Dictionary) -> void:
 	create_tween().tween_property(_cover, "rotation:z", 0.0, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await wait(0.13)
 	sound("shut")
-	_look_away()
 	if mine:
+		_look_away()
 		looked.emit()
 	await wait(0.1)
 	sound("off")
@@ -190,7 +190,7 @@ func _nudge() -> void:
 
 
 ## One die, seen from just inside the leather. The cup has it at one of its places, the rest are left out: nobody here
-## knows them.
+## knows them. Only on the machine of whoever looks: on its owner's, the cup has their own dice in it.
 func _look_in(value: int) -> void:
 	var values := []
 	values.resize(maxi(cup.dice.size(), 1))

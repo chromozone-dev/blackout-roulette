@@ -93,6 +93,17 @@ func test_who_uses_it_sees_what_they_are_meant_to() -> void:
 		acts[key].free()
 
 
+## Whose cup it is has their own dice in it, and still does when someone's had a look.
+func test_looking_in_leaves_the_dice_alone() -> void:
+	Engine.time_scale = 4 * FAST
+	var act = _act("peephole")
+	act.cup.put([1, 2, 3, 4, 5], 3)
+	await act.use({"mine": false, "value": 0, "dice": []})
+	eq(act.cup.dice.map(func(d): return d.up()), [1, 2, 3, 4, 5])
+	act.free()
+	Engine.time_scale = 1.0
+
+
 ## Whose cup it is knows which four are left.
 func test_the_pliers_leave_the_other_four() -> void:
 	Engine.time_scale = 4 * FAST
