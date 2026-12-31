@@ -52,6 +52,31 @@ class QuickFelt:
 	func then(what: Callable) -> void: what.call()
 
 
+## One that hasn't got round to anything yet: the host's clock doesn't wait for it.
+class SlowFelt:
+	extends QuickFelt
+	var waiting: Array[Callable] = []
+	func then(what: Callable) -> void: waiting.append(what)
+	func fire(event: Dictionary) -> void: waiting.append(_fire_now.bind(event))
+	func _fire_now(event: Dictionary) -> void: super.fire(event)
+	func catch_up() -> void:
+		while not waiting.is_empty():
+			waiting.pop_front().call()
+
+
+class Ears:
+	extends "res://mod/modes/liars_deck/adapter.gd"
+	var heard := []
+	func on_play(_e: Dictionary) -> void: heard.append("play")
+	func on_call(_e: Dictionary) -> void: heard.append("call")
+	func on_shots(_e: Dictionary) -> void: heard.append("shots")
+
+
+class On:
+	extends RefCounted
+	var on := true
+
+
 ## A match, and the first hand's dealt unless you say otherwise.
 func match_of(charges := 1, dealt := true) -> Array:
 	var seats := seats_in("liars_deck", charges)
@@ -179,6 +204,23 @@ func test_a_lie_from_the_play_to_the_next_hand() -> void:
 	deal(seats)
 	eq([h.mode._dealer.number, c.mode.seen.number, c.mode.seen.turn], [2, 2, 0], "whoever paid opens the next one")
 	eq(c.mode.seen.clicks[0], 1, "and their gun's had one")
+	done(seats)
+
+
+## Or the pot's gone before anyone's been told to drink it.
+func test_mutations_hear_the_call_before_the_shots() -> void:
+	var seats := match_of()
+	for s in seats:
+		var felt := SlowFelt.new()
+		felt.session = s
+		swap(s, "_felt", felt)
+		var ears := Ears.new()
+		ears.mutation = On.new()
+		s.mode.adapters.append(ears)
+	caught_with(seats, some_card(seats, false))
+	for s in seats:
+		s.mode._felt.catch_up()
+		eq(s.mode.adapters[-1].heard, ["play", "call", "shots"])
 	done(seats)
 
 

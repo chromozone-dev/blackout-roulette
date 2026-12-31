@@ -266,10 +266,11 @@ func _on_shots(event: Dictionary) -> void:
 	for s in event.shots:
 		session.log_line("%s shoots %s at 1 in %d: %s" % [session.table.name_of(s.shooter),
 			session.table.name_of(s.target) if s.target != s.shooter else "themselves", s.one_in, "live" if s.live else "click"])
-	for a in playing():
-		a.on_shots(event)
 	_point(false)
 	_felt.then(_screen.show_nothing)
+	_felt.then(func(): # after the call, however far behind this table is
+		for a in playing():
+			a.on_shots(event))
 	_felt.fire(event)
 
 
