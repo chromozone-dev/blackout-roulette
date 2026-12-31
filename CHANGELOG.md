@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.6.0...v0.7.0) (2026-12-31)
+
+
+### Features
+
+* a game with Last Call is about a drink and a shot each ([cdc017d](https://github.com/chromozone-dev/blackout-roulette/commit/cdc017d85b7d10a54e1d4a4a013383b2ba3cf079))
+
+
+### Bug Fixes
+
+* a 50/50 on yourself always counts as a Brave Blank, like Hubris if you lose it ([cdc017d](https://github.com/chromozone-dev/blackout-roulette/commit/cdc017d85b7d10a54e1d4a4a013383b2ba3cf079))
+* looking under someone's cup with the Peephole leaves their dice alone ([c9a25c5](https://github.com/chromozone-dev/blackout-roulette/commit/c9a25c5fd41678560073be2dd639caafa87c8f8b))
+* recommended match settings go into CUSTOMIZE MATCH SETTINGS ([81429f4](https://github.com/chromozone-dev/blackout-roulette/commit/81429f42ad1b2e46f84688f83c09fa0ce3f18e34))
+* the pot in Liar's Deck is drunk again ([05223f9](https://github.com/chromozone-dev/blackout-roulette/commit/05223f93f3c6a331484ae674adef030aec8418b4))
+
 ## [0.6.0](https://github.com/chromozone-dev/blackout-roulette/compare/v0.5.0...v0.6.0) (2026-12-29)
 
 
