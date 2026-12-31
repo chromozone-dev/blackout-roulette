@@ -5,7 +5,7 @@
 ##   {
 ##     "mode": "buckshot",               the gamemode (catalog.gd)
 ##     "mutations": ["last_call"],       what changes the game (catalog.gd)
-##     "recommended_settings": true,     fill in the match settings that suit them
+##     "recommended_settings": true,     set the match up the way that suits them (ui/lobby_settings.gd)
 ##     "items": "auto",                  new items: auto (only if everyone has the mod) | on | off
 ##     "last_call": { ... }              a mutation's own options (its OPTIONS script)
 ##   }
@@ -20,6 +20,7 @@ var mode := Catalog.DEFAULT_MODE
 var mutations: Array = Catalog.defaults()
 var recommended_settings := true
 var items := Roster.AUTO
+var in_the_lobby := false # not saved: the recommended ones are in the lobby's own match settings by now
 var options := {} # mutation id -> its options object
 var error := ""
 

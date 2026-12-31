@@ -7,6 +7,7 @@ const Catalog = preload("../catalog.gd")
 const Autoplay = preload("autoplay.gd")
 const Devtools = preload("devtools.gd")
 const LobbyRow = preload("../ui/lobby_row.gd")
+const LobbySettings = preload("../ui/lobby_settings.gd")
 const Liquid = preload("../sdk/fx/liquid.gd")
 const GameItems = preload("../sdk/gun/game_items.gd")
 
@@ -266,6 +267,16 @@ func _preview_rules_menu() -> void:
 		await _click(menu.return_button)
 		mod.log_line("a click on RETURN closed the rules=%s" % not menu.is_open())
 		await screenshot("lobby_after")
+		# What it does when you host. There's no lobby on Steam here, so the game keeps it to itself.
+		var manager = mod.lobby.get_node(LobbySettings.MANAGER)
+		for mutation in ["", "double_barrel"]:
+			if mutation != "":
+				mod.settings.toggle_mutation(mutation)
+			mod.lobby_settings.keep(manager, mod.settings, 4, mod.table.vars())
+			manager.lobby_ui.EnterMatchCustomization()
+			await get_tree().create_timer(0.3).timeout
+			await screenshot("customize%s" % ("" if mutation == "" else "_" + mutation))
+			manager.lobby_ui.ExitMatchCustomization()
 		if args.has("quit"):
 			get_tree().quit()
 		return

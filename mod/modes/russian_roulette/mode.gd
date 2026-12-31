@@ -29,7 +29,7 @@ const INFO := {
 ## The handsaw, magnifying glass and beer work a shotgun, and skipping someone's turn would be a favour.
 ## A load only ever costs one charge, so with a steady supply of ways to get one back a round wouldn't end.
 const NEEDS := {
-	"charges": 2, "items": [2, 1, 1, 1], "text": "2 charges and few items",
+	"charges": 2, "items": [2, 1, 1, 1],
 	"without": [GameItems.HANDSAW, GameItems.MAGNIFIER, GameItems.JAMMER, GameItems.BEER],
 	"supply": {GameItems.CIGARETTES: 1},
 }
@@ -59,7 +59,7 @@ static func new_items() -> Array:
 	return Items.specs(ActItem, ACTS)
 
 
-func needs() -> Dictionary:
+func needs(_players := 4) -> Dictionary:
 	return NEEDS
 
 

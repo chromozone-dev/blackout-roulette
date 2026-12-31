@@ -52,7 +52,8 @@ mod/
    everyone (`state`), again after every change.
 3. Before the first round is rolled the host waits up to 8 seconds for anyone it needs, then
    settles: what's in play is final. A gamemode that needs everyone gives way to the first in the catalog
-   if someone lacks the mod. `needs()` fills in match settings left on random.
+   if someone lacks the mod. What `needs()` recommends has been in the lobby's match settings since the host picked it (`ui/lobby_settings.gd`,
+   `sdk/match_settings.gd`); items it can't have go out now.
 4. The hooks report to the gamemode. It turns that into an event and passes it to the adapters in
    play, in catalog order. This runs on every machine; only the host decides anything.
 5. The scene goes, and the session with it. Nothing carries over.
@@ -135,7 +136,7 @@ loaded, `targets()` who may be shot, `turn_over()` whose turn is next and when t
 
 `modes/liars_dice/` and `modes/liars_deck/` are examples of one with **turns of its own**, where the gun is only what losing costs.
 Both extend `sdk/gun/hand_mode.gd`, which has what they share: the host's round and who hears what, someone leaving in the middle, and an
-empty briefcase, unless your `needs()` says how many `items` there are.
+empty briefcase, unless your `needs()` has some `items`.
 
 - `deal()` returns true: the game asked for a load, and this gamemode does something else with it. The game waits until a
   shot is fired, then asks for the next one.

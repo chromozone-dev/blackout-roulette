@@ -60,6 +60,8 @@ func test_mutations_switch_and_save() -> void:
 	m.toggle_mutation("double_barrel")
 	eq(s.mutations, ["last_call", "double_barrel"], "both on")
 	ok(_button(m, "BOTH BARRELS", 0) != null, "and its rule shows up")
+	var says := func(what: String) -> bool: return m.mutes.find_children("*", "Label", true, false).any(func(l): return l.text == what and not l.is_queued_for_deletion() and not l.get_parent().is_queued_for_deletion())
+	ok(says.call("(2 CHARGES, ITEMS A LOAD: 2-0-2-0)"), "what suits the two of them")
 	_button(m, "RECOMMENDED MATCH SETTINGS", 0).pressed.emit()
 	ok(not s.recommended_settings, "recommended settings off")
 	m.toggle_mutation("last_call")

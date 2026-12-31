@@ -11,6 +11,7 @@
 extends "terminal.gd"
 
 const Catalog = preload("../catalog.gd")
+const MatchSettings = preload("../sdk/match_settings.gd")
 
 const LEFT := Rect2(130, 34, 350, 450)
 const RIGHT := Rect2(500, 34, 350, 380)
@@ -20,6 +21,7 @@ const IDLE_HELP := "Point at anything to see what it does."
 
 var version := ""   # shown on top, so friends can compare
 var mode := ""      # the gamemode chosen, or being played
+var players := 0    # in the lobby
 var settings        # settings.gd while editing
 var shared := {}    # the view: mutation id -> what the host shared
 var mutations: Array = [] # ids: switched on, or in play
@@ -125,6 +127,7 @@ func refresh() -> void:
 		mutes.add_child(check_row(info.title, id in mutations, info.about, toggle_mutation.bind(id)))
 	if editable and _recommended() != "":
 		mutes.add_child(_recommended_row())
+		mutes.add_child(text("(%s)" % (_recommended() if settings.recommended_settings else "WHAT YOU SET YOURSELF"), SIZE_SMALL))
 	for id in here:
 		if not id in mutations and Catalog.info(id).has("off"):
 			mutes.add_child(gap())
@@ -160,13 +163,13 @@ func toggle_mutation(id: String) -> void:
 
 ## The match settings that suit the gamemode and the mutations that are on ("" if none asks for any).
 func _recommended() -> String:
-	return ", ".join(([Catalog.mode_recommended_text(mode)] + mutations.map(func(id): return Catalog.recommended_text(id, mode))).filter(func(t): return t != ""))
+	return MatchSettings.words(MatchSettings.together(Catalog.needs(mode, mutations, players if players > 1 else 4)))
 
 
-## Fill in the match settings that suit them, or leave them to the game.
+## Set the match up the way that suits them, or leave it to the host (lobby_settings.gd).
 func _recommended_row() -> Control:
 	var on: bool = settings.recommended_settings
-	var help := "Fills in what you left alone in the match customization: %s. Anything you set there yourself wins. Your own settings are back after the match." % _recommended()
+	var help := "Puts these into CUSTOMIZE MATCH SETTINGS. Change them there afterwards and yours count, until you pick another gamemode or mutation."
 	return check_row("RECOMMENDED MATCH SETTINGS", on, help, func():
 		settings.recommended_settings = not on
 		save())

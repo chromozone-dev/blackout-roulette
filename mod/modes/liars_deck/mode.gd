@@ -32,8 +32,8 @@ var _call := {}        # the one being shown
 var _firing := false   # host: the shots are on everyone's screen, and the turn isn't over yet
 
 
-func needs() -> Dictionary:
-	return {"charges": 1, "text": "1 charge each"}
+func needs(_players := 4) -> Dictionary:
+	return {"charges": 1, "items": [0, 0, 0, 0]}
 
 
 func banner() -> Array:

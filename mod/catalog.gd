@@ -34,11 +34,7 @@ static func supports(id: String, mode: String) -> bool:
 	return MUTATIONS[id].ADAPTERS.has(mode)
 
 
-## What a gamemode's recommended match settings fill in, for the menu ("" if nothing).
-static func mode_recommended_text(mode: String) -> String:
-	return MODES[mode].new().needs().get("text", "")
-
-
-## What a mutation's recommended match settings fill in, for the menu ("" if nothing).
-static func recommended_text(id: String, mode: String) -> String:
-	return MUTATIONS[id].ADAPTERS[mode].new().needs().get("text", "") if supports(id, mode) else ""
+## The match settings that suit this gamemode with these mutations, each one's needs() (sdk/match_settings.gd puts them together).
+static func needs(mode: String, mutations: Array, players: int) -> Array:
+	return [MODES[mode].new().needs(players)] + clean(mutations).filter(func(id): return supports(id, mode)) \
+		.map(func(id): return MUTATIONS[id].ADAPTERS[mode].new().needs(players))

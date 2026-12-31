@@ -59,6 +59,7 @@ class FakeSettings:
 	var items := "auto"
 	var recommended_settings := true
 	var options := {}
+	var in_the_lobby := false
 
 
 class FakeMod:

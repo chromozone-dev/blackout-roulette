@@ -50,7 +50,6 @@ const NEEDS := {
 	"items": [1, 0, 0, 0],
 	"without": [GameItems.HANDSAW, GameItems.MAGNIFIER, GameItems.JAMMER, GameItems.BEER, GameItems.PHONE, GameItems.INVERTER],
 	"supply": {GameItems.CIGARETTES: 1},
-	"text": "2 charges each (3 with three players, 4 with two), an item each before the first two hands, and another every fourth hand after that",
 }
 
 ## Seconds, for the host.
@@ -89,8 +88,7 @@ static func new_items() -> Array:
 	return Items.specs(ActItem, ACTS)
 
 
-func needs() -> Dictionary:
-	var players: int = session.table.sockets().size() if session != null else 4
+func needs(players := 4) -> Dictionary:
 	var out := NEEDS.duplicate()
 	out["charges"] = CHARGES.get(players, 2)
 	return out

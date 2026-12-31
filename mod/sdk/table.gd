@@ -39,6 +39,11 @@ func packets() -> Node:
 	return i.packets if i != null else null
 
 
+## In the lobby, before a match. Bot matches don't have one.
+func players_in_lobby() -> int:
+	return steam().LOBBY_MEMBERS.size()
+
+
 func is_host() -> bool:
 	return steam().STEAM_ID == steam().HOST_ID or vars().mp_debugging
 

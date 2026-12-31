@@ -22,7 +22,7 @@ func make_referee(rules: Dictionary, dials: Dictionary) -> Referee:
 	return Referee.new(rules, dials)
 
 
-func needs() -> Dictionary:
+func needs(_players := 4) -> Dictionary:
 	return NEEDS
 
 

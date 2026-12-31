@@ -30,9 +30,9 @@ var _bots := {}
 
 
 ## No items, whatever the host set, unless yours says what to do with them (`items` in needs()): the game's are for the gun.
-func tune(customization: Dictionary, recommended: bool) -> Dictionary:
-	var out := super(customization, recommended)
-	if needs().has("items"):
+func tune(customization: Dictionary, fill: bool) -> Dictionary:
+	var out := super(customization, fill)
+	if needs().get("items", []).any(func(n): return n > 0):
 		return out
 	for round_props in out.get("round_property_array", []):
 		for shell_load in round_props.get("shell_load_properties", []):

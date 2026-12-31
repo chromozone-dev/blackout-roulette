@@ -19,6 +19,7 @@ const Hud = preload("sdk/hud.gd")
 const Session = preload("sdk/session.gd")
 const RulesMenu = preload("ui/rules_menu.gd")
 const LobbyRow = preload("ui/lobby_row.gd")
+const LobbySettings = preload("ui/lobby_settings.gd")
 const TableGuard = preload("ui/table_guard.gd")
 const Dev = preload("dev/dev.gd")
 
@@ -42,6 +43,7 @@ var table: Table
 var settings: Settings
 var hud: Hud
 var rules_menu: RulesMenu
+var lobby_settings: LobbySettings
 var dev: Dev
 var session: Session = null # the match being played
 var lobby: Node = null      # the multiplayer lobby's scene while it's open
@@ -67,6 +69,9 @@ func _ready() -> void:
 	rules_menu = RulesMenu.new()
 	rules_menu.version = VERSION
 	add_child(rules_menu)
+	lobby_settings = LobbySettings.new()
+	lobby_settings.mod = self
+	add_child(lobby_settings)
 	get_tree().node_added.connect(_on_node_added)
 	dev = Dev.new()
 	dev.mod = self
@@ -101,6 +106,7 @@ func in_lobby() -> bool:
 
 
 func edit_rules() -> void:
+	rules_menu.players = table.players_in_lobby()
 	rules_menu.open_editor(settings, lobby)
 
 

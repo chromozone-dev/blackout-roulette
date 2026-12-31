@@ -9,6 +9,7 @@ const Discard = preload("discard.gd")
 const GameItems = preload("game_items.gd")
 const ItemInstaller = preload("items/installer.gd")
 const Roster = preload("../roster.gd")
+const MatchSettings = preload("../match_settings.gd")
 
 var discard := Discard.new() # host: the one being answered
 var loads := 0
@@ -26,27 +27,9 @@ func leave() -> void:
 	_deal([])
 
 
-func tune(customization: Dictionary, recommended: bool) -> Dictionary:
-	return fill_settings(customization, [needs()] + playing().map(func(a): return a.needs()), recommended)
-
-
-## The game's match customization with these needs (gun_adapter.gd) filled in, as a copy. -1 is the
-## game's "random", which is what every setting is until the host changes it.
-static func fill_settings(customization: Dictionary, needs: Array, recommended: bool) -> Dictionary:
-	var out := customization.duplicate(true)
-	for need in needs:
-		for round_props in out.get("round_property_array", []):
-			for ip in round_props.get("item_properties", []):
-				if int(ip.item_id) in need.get("without", []):
-					ip.is_ingame = false
-			if not recommended:
-				continue
-			if need.has("charges") and int(round_props.get("starting_health", -1)) == -1:
-				round_props.starting_health = int(need.charges)
-			for shell_load in round_props.get("shell_load_properties", []) if need.has("items") else []:
-				if int(shell_load.get("number_of_items", -1)) == -1:
-					shell_load.number_of_items = int(need.items[int(shell_load.sequence_index) % 4])
-	return out
+func tune(customization: Dictionary, fill: bool) -> Dictionary:
+	var players: int = session.table.sockets().size()
+	return MatchSettings.ready(customization, MatchSettings.together([needs(players)] + playing().map(func(a): return a.needs(players))), fill)
 
 
 ## How long the game's lists by item id have to be. In play or not: it makes them before anyone knows what is.

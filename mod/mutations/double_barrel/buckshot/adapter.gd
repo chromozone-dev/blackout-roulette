@@ -12,7 +12,7 @@ const BarrelHud = preload("barrel_hud.gd")
 const Gun = preload("../gun/double_barrel_gun.gd")
 
 const NEEDS := {
-	"charges": 2, "items": [2, 0, 2, 0], "text": "2 charges and 2 items every other load",
+	"charges": 2, "items": [2, 0, 2, 0],
 	"without": [GameItems.PHONE], # it has nothing to say with two shells or fewer
 }
 ## Always the same two shells, so no need to study them: seconds they stay up.
@@ -24,7 +24,7 @@ var _gun: Gun
 var _shell_show := -1.0 # the game's own
 
 
-func needs() -> Dictionary:
+func needs(_players := 4) -> Dictionary:
 	return NEEDS
 
 

@@ -143,7 +143,7 @@ func test_a_bang_ends_the_load() -> void:
 
 class Bar:
 	extends "res://mod/sdk/gun/gun_adapter.gd"
-	func needs() -> Dictionary: return {"supply": {7: 2}}
+	func needs(_players := 4) -> Dictionary: return {"supply": {7: 2}}
 
 
 func test_the_briefcase_runs_out() -> void:

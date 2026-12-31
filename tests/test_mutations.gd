@@ -2,18 +2,6 @@ extends "res://tests/test_case.gd"
 
 const Catalog = preload("res://mod/catalog.gd")
 const Settings = preload("res://mod/settings.gd")
-const GunMode = preload("res://mod/sdk/gun/gun_mode.gd")
-const DoubleBarrel = preload("res://mod/mutations/double_barrel/buckshot/adapter.gd")
-
-
-func custom(charges: int = -1, items: int = -1) -> Dictionary:
-	var loads := []
-	for i in 4:
-		loads.append({"sequence_index": i, "number_of_blanks": -1, "number_of_lives": -1, "number_of_items": items})
-	return {"number_of_rounds": 1, "round_property_array": [{
-		"round_index": 0, "starting_health": charges, "shell_load_properties": loads,
-		"item_properties": [{"item_id": 2, "is_ingame": true}, {"item_id": 6, "is_ingame": true}],
-	}]}
 
 
 func test_last_call_is_on_by_default() -> void:
@@ -33,25 +21,6 @@ func test_the_catalog_is_complete() -> void:
 	for id in Catalog.MODES:
 		eq(Catalog.MODES[id].INFO.id, id, "%s says who it is" % id)
 	ok(Catalog.MODES.has(Catalog.DEFAULT_MODE), "there's a mode to play")
-
-
-func test_recommended_settings_fill_the_gaps() -> void:
-	var before := custom()
-	var r: Dictionary = GunMode.fill_settings(before, [DoubleBarrel.NEEDS], true).round_property_array[0]
-	eq(r.starting_health, 2, "2 charges")
-	eq(r.shell_load_properties.map(func(l): return l.number_of_items), [2, 0, 2, 0], "items every other load")
-	eq(r.item_properties.map(func(i): return i.is_ingame), [true, false], "no burner phone")
-	eq(before.round_property_array[0].starting_health, -1, "the host's own settings aren't touched")
-	ok(Catalog.recommended_text("double_barrel", "buckshot") != "", "and the menu says what it fills in")
-
-
-func test_the_hosts_own_settings_win() -> void:
-	var r: Dictionary = GunMode.fill_settings(custom(5, 3), [DoubleBarrel.NEEDS], true).round_property_array[0]
-	eq([r.starting_health, r.shell_load_properties[1].number_of_items], [5, 3], "kept")
-	r = GunMode.fill_settings(custom(), [DoubleBarrel.NEEDS], false).round_property_array[0]
-	eq([r.starting_health, r.shell_load_properties[0].number_of_items], [-1, -1], "recommended settings off: the game's own")
-	ok(not r.item_properties[1].is_ingame, "but still no phone")
-	eq(GunMode.fill_settings(custom(), [{}], true), custom(), "a mutation with no needs changes nothing")
 
 
 func test_switching() -> void:

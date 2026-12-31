@@ -45,8 +45,8 @@ func on_roster() -> void:
 	pass
 
 
-## Match settings that suit it (see gun/gun_adapter.gd), like a mutation's.
-func needs() -> Dictionary:
+## Match settings that suit it, with this many players (see gun/gun_adapter.gd), like a mutation's.
+func needs(_players := 4) -> Dictionary:
 	return {}
 
 
@@ -55,9 +55,9 @@ func banner() -> Array:
 	return []
 
 
-## Host, before the first round: the game's own match customization, with what this mode and its
-## mutations need filled in. Returns a copy.
-func tune(customization: Dictionary, _recommended: bool) -> Dictionary:
+## Host, before the first round: the game's own match customization, less what makes no sense here. `fill`: also fill in what
+## suits this mode and its mutations (if the lobby hasn't, ui/lobby_settings.gd). Returns a copy.
+func tune(customization: Dictionary, _fill: bool) -> Dictionary:
 	return customization.duplicate(true)
 
 

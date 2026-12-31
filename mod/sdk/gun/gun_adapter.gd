@@ -15,11 +15,10 @@ extends "../adapter.gd"
 
 # --- What it changes ---------------------------------------------------------------------------------
 
-## Match settings that suit it: {charges, items: [per load, for the game's four repeating loads],
-## text: what the menu says it fills in, without: [item ids that make no sense with it], supply:
-## {item id: how many of it the briefcase holds each round}}. The first two only fill in what the host
-## left on random.
-func needs() -> Dictionary:
+## Match settings that suit it, with this many players: {charges, items: [per load, for the game's four repeating loads],
+## rounds, without: [item ids that make no sense with it], supply: {item id: how many of it the briefcase holds each
+## round}}. The first three are what's recommended, and the host can change them (../match_settings.gd); the others always hold.
+func needs(_players := 4) -> Dictionary:
 	return {}
 
 

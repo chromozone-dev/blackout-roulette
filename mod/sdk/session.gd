@@ -325,7 +325,7 @@ func before_round() -> void:
 	var custom: Dictionary = table.vars().active_match_customization_dictionary
 	if not custom.is_empty():
 		_own_customization = custom
-		table.vars().active_match_customization_dictionary = mode.tune(custom, settings.recommended_settings)
+		table.vars().active_match_customization_dictionary = mode.tune(custom, settings.recommended_settings and not settings.in_the_lobby)
 
 
 ## Everyone, from the gamemode: the first round is under way.

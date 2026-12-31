@@ -31,8 +31,8 @@ The shotgun becomes a side-by-side. Every load is one live and one blank.
   as hard. You'll feel the kick.
 - **Burner phone:** left out, since it would have nothing to say.
 
-**Recommended settings** (a switch in the menu): 2 charges, and 2 items every other load. They only
-fill in what you left on random in the game's match customization, and only for that match.
+**Recommended settings** (a switch in the menu): 2 charges, and 2 items every other load. They go
+into the game's CUSTOMIZE MATCH SETTINGS, where you can change them: [settings.md](settings.md#recommended-match-settings).
 
 With Last Call on as well:
 
